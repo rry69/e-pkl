@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -33,6 +34,17 @@ Route::middleware('auth')->group(function () {
         Route::get('roles/{role}/edit', [RoleController::class, 'edit'])->name('roles.edit');
         Route::patch('roles/{role}', [RoleController::class, 'update'])->name('roles.update');
         Route::delete('roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
+    });
+
+    Route::get('academic-years', [AcademicYearController::class, 'index'])
+        ->middleware('permission:academic_years.view')
+        ->name('academic-years.index');
+
+    Route::middleware('permission:academic_years.manage')->group(function () {
+        Route::post('academic-years', [AcademicYearController::class, 'store'])->name('academic-years.store');
+        Route::patch('academic-years/settings', [AcademicYearController::class, 'updateSettings'])->name('academic-years.settings');
+        Route::patch('academic-years/{academicYear}', [AcademicYearController::class, 'update'])->name('academic-years.update');
+        Route::delete('academic-years/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
     });
 });
 
