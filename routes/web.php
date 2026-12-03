@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MajorController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +47,20 @@ Route::middleware('auth')->group(function () {
         Route::patch('academic-years/settings', [AcademicYearController::class, 'updateSettings'])->name('academic-years.settings');
         Route::patch('academic-years/{academicYear}', [AcademicYearController::class, 'update'])->name('academic-years.update');
         Route::delete('academic-years/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
+    });
+
+    Route::middleware('permission:classes.manage')->group(function () {
+        Route::get('classrooms', [ClassroomController::class, 'index'])->name('classrooms.index');
+        Route::post('classrooms', [ClassroomController::class, 'store'])->name('classrooms.store');
+        Route::patch('classrooms/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
+        Route::delete('classrooms/{classroom}', [ClassroomController::class, 'destroy'])->name('classrooms.destroy');
+    });
+
+    Route::middleware('permission:majors.manage')->group(function () {
+        Route::get('majors', [MajorController::class, 'index'])->name('majors.index');
+        Route::post('majors', [MajorController::class, 'store'])->name('majors.store');
+        Route::patch('majors/{major}', [MajorController::class, 'update'])->name('majors.update');
+        Route::delete('majors/{major}', [MajorController::class, 'destroy'])->name('majors.destroy');
     });
 });
 
