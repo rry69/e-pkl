@@ -1,6 +1,7 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Pencil, RotateCcw } from 'lucide-react';
 import { GeneratedPasswordAlert } from '@/components/generated-password-alert';
+import { HoldButton } from '@/components/kokonutui/hold-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +13,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/use-permissions';
+import type { Auth } from '@/types/auth';
 
 export type UserRow = {
     id: number;
@@ -29,11 +31,16 @@ type Props = {
 
 export default function UsersIndex({ users }: Props) {
     const { can } = usePermissions();
+    const auth = usePage<{ auth: Auth }>().props.auth;
 
     const resetPassword = (user: UserRow) => {
         if (confirm(`Reset password untuk ${user.username}?`)) {
             router.post(`/users/${user.id}/reset-password`);
         }
+    };
+
+    const destroyUser = (user: UserRow) => {
+        router.delete(`/users/${user.id}`);
     };
 
     return (
@@ -127,7 +134,7 @@ export default function UsersIndex({ users }: Props) {
                                     </TableCell>
                                     {can('users.manage') && (
                                         <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
+                                            <div className="flex items-center justify-end gap-1.5">
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
@@ -150,6 +157,19 @@ export default function UsersIndex({ users }: Props) {
                                                 >
                                                     <RotateCcw />
                                                 </Button>
+                                                {user.id !== auth.user?.id && (
+                                                    <HoldButton
+                                                        size="sm"
+                                                        variant="red"
+                                                        holdingLabel="Tahan..."
+                                                        completeLabel="Dihapus"
+                                                        onHoldComplete={() =>
+                                                            destroyUser(user)
+                                                        }
+                                                    >
+                                                        Hapus
+                                                    </HoldButton>
+                                                )}
                                             </div>
                                         </TableCell>
                                     )}

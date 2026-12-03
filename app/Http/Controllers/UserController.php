@@ -75,6 +75,11 @@ class UserController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Akun berhasil dibuat.')]);
 
         if ($data['password_mode'] === 'generate') {
+            $request->session()->flash('generated_password', [
+                'username' => $user->username,
+                'password' => $password,
+            ]);
+
             Inertia::flash('generated_password', [
                 'username' => $user->username,
                 'password' => $password,
@@ -170,12 +175,35 @@ class UserController extends Controller
             $this->revokeAccess($user);
         });
 
+        $request->session()->flash('generated_password', [
+            'username' => $user->username,
+            'password' => $password,
+        ]);
+
         Inertia::flash('generated_password', [
             'username' => $user->username,
             'password' => $password,
         ]);
 
         return back();
+    }
+
+    /**
+     * Delete a user account.
+     */
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        if ($user->is($request->user())) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menghapus akun Anda sendiri.')]);
+
+            return back();
+        }
+
+        $user->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pengguna berhasil dihapus.')]);
+
+        return to_route('users.index');
     }
 
     /**

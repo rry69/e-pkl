@@ -42,15 +42,17 @@ Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang te
 ### Skenario B: Manajemen Peran (`/roles`)
 1. Buka menu **Peran & Hak Akses** (`/roles`).
 2. **Cek proteksi peran admin**:
-   - Klik aksi pada baris **Admin**.
-   - Peran admin tidak dapat diubah namanya maupun dihapus.
+   - Peran admin terkunci dan tidak memiliki tombol hapus.
 3. **Buat peran baru**:
    - Klik tombol **Tambah Peran**.
    - Kode peran: `wali_kelas`
    - Nama tampilan: `Wali Kelas`
    - Centang permission: `dashboard.view_assigned` dan `users.view`.
    - Klik **Simpan**.
-4. **Ekspektasi**: Peran `Wali Kelas` muncul di tabel.
+4. **Hapus peran (Komponen Kokonut UI Hold Button)**:
+   - Pada baris `Wali Kelas` yang belum dipakai, tekan dan tahan (hold) tombol **Hapus**.
+   - Tombol akan terisi warna merah secara dinamis dan berubah status menjadi *Dihapus*.
+   - Peran terhapus dari daftar.
 
 ---
 
@@ -62,12 +64,13 @@ Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang te
    - Username: `guru_budi`
    - Email: `budi@smk.test`
    - Peran: pilih **Guru Pembimbing**
-   - Password: centang **Generate password acak**
+   - Password: centang **Buat password otomatis**
    - Status: **Aktif**
    - Klik **Simpan**.
 4. **Ekspektasi**:
-   - Muncul alert hijau berisi password acak sementara.
-   - Kolom status menampilkan badge **Wajib Ganti Password**.
+   - Muncul banner hijau Kokonut UI di atas tabel berisi info **Password Sementara Dibuat**.
+   - Menampilkan username & password dengan tombol **Salin Kredensial**.
+   - Kolom status menampilkan badge **Wajib ganti password**.
    - Salin password sementara tersebut untuk pengujian Skenario D.
 
 ---
@@ -93,15 +96,23 @@ Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang te
 ### Skenario E: Reset Password Pengguna oleh Admin
 1. Logout dan login kembali sebagai `admin`.
 2. Buka menu **Pengguna** (`/users`).
-3. Cari baris `guru_budi`, klik tombol **Reset Password**.
+3. Cari baris `guru_budi`, klik tombol **Reset Password** (ikon putar balik).
 4. Konfirmasi dialog reset.
 5. **Ekspektasi**:
-   - Password baru di-generate dan ditampilkan di layar.
-   - Status akun `guru_budi` kembali menjadi **Wajib Ganti Password**.
+   - Muncul banner hijau Kokonut UI dengan password baru hasil reset dan tombol salin.
+   - Status akun `guru_budi` kembali menjadi **Wajib ganti password**.
 
 ---
 
-### Skenario F: Nonaktifkan Akun
+### Skenario F: Hapus Pengguna (Komponen Kokonut UI Hold Button)
+1. Pada tabel `/users`, cari akun target (selain akun admin diri sendiri).
+2. Tekan dan tahan (press & hold) tombol **Hapus** (warna merah).
+3. Tombol terisi progres animasi, label berubah menjadi *Tahan...* lalu *Dihapus*.
+4. Akun pengguna terhapus dari sistem. Akun admin diri sendiri tidak menampilkan tombol hapus.
+
+---
+
+### Skenario G: Nonaktifkan Akun
 1. Masih sebagai `admin`, klik **Edit** pada akun `guru_budi`.
 2. Ubah Status Akun menjadi **Nonaktif**.
 3. Klik **Simpan**.

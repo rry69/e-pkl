@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
+import { HoldButton } from '@/components/kokonutui/hold-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -92,7 +93,7 @@ export default function RolesIndex({ roles }: Props) {
                                     </TableCell>
                                     {can('roles.manage') && (
                                         <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
+                                            <div className="flex items-center justify-end gap-1.5">
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
@@ -106,16 +107,17 @@ export default function RolesIndex({ roles }: Props) {
                                                     </Link>
                                                 </Button>
                                                 {role.name !== 'admin' && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        title="Hapus"
-                                                        onClick={() =>
+                                                    <HoldButton
+                                                        size="sm"
+                                                        variant="red"
+                                                        holdingLabel="Tahan..."
+                                                        completeLabel="Dihapus"
+                                                        onHoldComplete={() =>
                                                             destroy(role)
                                                         }
                                                     >
-                                                        <Trash2 />
-                                                    </Button>
+                                                        Hapus
+                                                    </HoldButton>
                                                 )}
                                             </div>
                                         </TableCell>

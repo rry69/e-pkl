@@ -1,6 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
 import InputError from '@/components/input-error';
+import { HoldButton } from '@/components/kokonutui/hold-button';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -188,13 +189,23 @@ export function UserForm({ roles, user, isSelf = false }: Props) {
                 </div>
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={form.processing}>
                     Simpan
                 </Button>
                 <Button variant="ghost" asChild>
                     <Link href="/users">Batal</Link>
                 </Button>
+                {isEdit && !isSelf && user && (
+                    <HoldButton
+                        variant="red"
+                        holdingLabel="Tahan..."
+                        completeLabel="Dihapus"
+                        onHoldComplete={() => router.delete(`/users/${user.id}`)}
+                    >
+                        Hapus akun
+                    </HoldButton>
+                )}
             </div>
         </form>
     );

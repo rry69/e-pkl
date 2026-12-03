@@ -39,6 +39,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'flash' => [
+                'toast' => fn () => $request->session()->get('toast'),
+                'generated_password' => fn () => $request->session()->get('generated_password'),
+            ],
             'auth' => [
                 'user' => function () use ($request): ?array {
                     $user = $request->user();

@@ -170,6 +170,43 @@ class UserManagementTest extends TestCase
             ->assertSessionHasErrors('password');
     }
 
+    public function test_admins_can_delete_another_user()
+    {
+        $admin = $this->admin();
+        $target = User::factory()->create();
+        $target->assignRole('guru');
+
+        $this->actingAs($admin)
+            ->delete(route('users.destroy', $target))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseMissing('users', ['id' => $target->id]);
+    }
+
+    public function test_admins_can_not_delete_themselves()
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->delete(route('users.destroy', $admin))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_users_without_permission_can_not_delete_users()
+    {
+        $user = User::factory()->create();
+        $user->assignRole('guru');
+        $target = User::factory()->create();
+
+        $this->actingAs($user)
+            ->delete(route('users.destroy', $target))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id' => $target->id]);
+    }
+
     private function admin(): User
     {
         $admin = User::factory()->create();

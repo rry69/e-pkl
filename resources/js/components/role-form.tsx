@@ -1,6 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
 import InputError from '@/components/input-error';
+import { HoldButton } from '@/components/kokonutui/hold-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -134,13 +135,23 @@ export function RoleForm({ role, permissionGroups, locked = false }: Props) {
             </div>
 
             {!locked && (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <Button type="submit" disabled={form.processing}>
                         Simpan
                     </Button>
                     <Button variant="ghost" asChild>
                         <Link href="/roles">Batal</Link>
                     </Button>
+                    {isEdit && role && role.name !== 'admin' && (
+                        <HoldButton
+                            variant="red"
+                            holdingLabel="Tahan..."
+                            completeLabel="Dihapus"
+                            onHoldComplete={() => router.delete(`/roles/${role.id}`)}
+                        >
+                            Hapus peran
+                        </HoldButton>
+                    )}
                 </div>
             )}
         </form>
