@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Eye, Pencil, RotateCcw } from 'lucide-react';
-import { GeneratedPasswordAlert } from '@/components/generated-password-alert';
+import { Eye, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
+import { CreateUserDialog } from '@/components/kokonutui/create-user-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,13 +30,15 @@ export type UserRow = {
 
 type Props = {
     users: UserRow[];
+    roles?: { name: string; label: string }[];
 };
 
-export default function UsersIndex({ users }: Props) {
+export default function UsersIndex({ users, roles = [] }: Props) {
     const { can } = usePermissions();
     const auth = usePage<{ auth: Auth }>().props.auth;
     const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
     const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+    const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
     const resetPassword = (user: UserRow) => {
         if (confirm(`Reset password untuk ${user.username}?`)) {
@@ -63,13 +66,14 @@ export default function UsersIndex({ users }: Props) {
                     </div>
 
                     {can('users.manage') && (
-                        <Button asChild>
-                            <Link href="/users/create">Tambah pengguna</Link>
+                        <Button onClick={() => setCreateDialogOpen(true)} className="gap-2 shadow-xs">
+                            <Plus className="size-4" />
+                            Tambah pengguna
                         </Button>
                     )}
                 </div>
 
-                <GeneratedPasswordAlert />
+                <GeneratedPasswordBanner />
 
                 <div className="rounded-xl border">
                     <Table>
@@ -206,6 +210,12 @@ export default function UsersIndex({ users }: Props) {
                     open={accountDialogOpen}
                     onOpenChange={setAccountDialogOpen}
                     account={selectedAccount}
+                />
+
+                <CreateUserDialog
+                    open={createDialogOpen}
+                    onOpenChange={setCreateDialogOpen}
+                    roles={roles}
                 />
             </div>
         </>

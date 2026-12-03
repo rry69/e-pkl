@@ -36,6 +36,7 @@ class UserController extends Controller
 
         return Inertia::render('users/index', [
             'users' => $users,
+            'roles' => $this->roleOptions(),
         ]);
     }
 

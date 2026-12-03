@@ -61,6 +61,7 @@ class StudentController extends Controller
             'academicYears' => AcademicYear::select('id', 'name', 'is_active')->orderBy('name')->get(),
             'classrooms' => Classroom::select('id', 'name', 'is_active')->orderBy('name')->get(),
             'majors' => Major::select('id', 'name', 'is_active')->orderBy('name')->get(),
+            'defaultAcademicYearId' => $academicYearId ?: AcademicYear::where('is_active', true)->value('id'),
             'can' => [
                 'manage' => (bool) $request->user()->can('students.manage'),
             ],

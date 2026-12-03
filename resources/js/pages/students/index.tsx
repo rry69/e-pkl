@@ -16,6 +16,7 @@ import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
 import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
+import { CreateStudentDialog } from '@/components/kokonutui/create-student-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -73,6 +74,7 @@ type Props = {
     academicYears: OptionItem[];
     classrooms: OptionItem[];
     majors: OptionItem[];
+    defaultAcademicYearId?: number;
     can: {
         manage: boolean;
     };
@@ -84,6 +86,7 @@ export default function StudentsIndex({
     academicYears,
     classrooms,
     majors,
+    defaultAcademicYearId,
     can,
 }: Props) {
     const [search, setSearch] = useState(filters.search || '');
@@ -92,6 +95,7 @@ export default function StudentsIndex({
     const [majorId, setMajorId] = useState(filters.major_id || 'all');
     const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
     const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+    const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
     const handleShowAccount = (item: StudentItem) => {
         setSelectedAccount({
@@ -171,11 +175,13 @@ export default function StudentsIndex({
                                     Import Excel
                                 </Link>
                             </Button>
-                            <Button asChild className="gap-2 shadow-sm">
-                                <Link href="/students/create">
-                                    <Plus className="size-4" />
-                                    Tambah Peserta
-                                </Link>
+                            <Button
+                                type="button"
+                                onClick={() => setCreateDialogOpen(true)}
+                                className="gap-2 shadow-sm"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Peserta
                             </Button>
                         </div>
                     )}
@@ -416,6 +422,16 @@ export default function StudentsIndex({
                     open={accountDialogOpen}
                     onOpenChange={setAccountDialogOpen}
                     account={selectedAccount}
+                />
+
+                {/* Create Student Dialog */}
+                <CreateStudentDialog
+                    open={createDialogOpen}
+                    onOpenChange={setCreateDialogOpen}
+                    academicYears={academicYears}
+                    classrooms={classrooms}
+                    majors={majors}
+                    defaultAcademicYearId={defaultAcademicYearId}
                 />
             </div>
         </>
