@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Admin\StoreUserRequest;
+use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class UserController extends Controller
+{
+    /**
+     * Display staff accounts.
+     */
+    public function index(): Response
+    {
+        $users = User::with('roles')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'is_active' => $user->is_active,
+                'must_change_password' => $user->must_change_password,
+                'role' => $this->roleData($user),
+            ]);
+
+        return Inertia::render('users/index', [
+            'users' => $users,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a staff account.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('users/create', [
+            'roles' => $this->roleOptions(),
+        ]);
+    }
+
+    /**
+     * Store a new staff account.
+     */
+    public function store(StoreUserRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $password = $data['password_mode'] === 'generate' ? Str::password(12) : $data['password'];
+
+        $user = DB::transaction(function () use ($data, $password): User {
+            $user = User::create([
+                'name' => $data['name'],
+                'username' => $data['username'],
+                'email' => $data['email'] ?? null,
+                'password' => $password,
+                'is_active' => (bool) $data['is_active'],
+                'must_change_password' => true,
+            ]);
+
+            $user->assignRole($data['role']);
+
+            return $user;
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Akun berhasil dibuat.')]);
+
+        if ($data['password_mode'] === 'generate') {
+            Inertia::flash('generated_password', [
+                'username' => $user->username,
+                'password' => $password,
+            ]);
+        }
+
+        return to_route('users.index');
+    }
+
+    /**
+     * Show the form for editing a staff account.
+     */
+    public function edit(Request $request, User $user): Response
+    {
+        return Inertia::render('users/edit', [
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'is_active' => $user->is_active,
+                'must_change_password' => $user->must_change_password,
+                'role' => $this->roleData($user),
+            ],
+            'roles' => $this->roleOptions(),
+            'isSelf' => $user->is($request->user()),
+        ]);
+    }
+
+    /**
+     * Update a staff account.
+     */
+    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    {
+        $data = $request->validated();
+        $currentRole = $user->getRoleNames()->first();
+
+        if ($user->is($request->user()) && ($data['role'] !== $currentRole || (bool) $data['is_active'] !== $user->is_active)) {
+            throw ValidationException::withMessages([
+                'role' => __('Anda tidak dapat mengubah peran atau status akun sendiri.'),
+            ]);
+        }
+
+        $removesActiveAdmin = $user->is_active
+            && $currentRole === 'admin'
+            && ($data['role'] !== 'admin' || ! $data['is_active']);
+
+        if ($removesActiveAdmin && ! $this->hasOtherActiveAdmin($user)) {
+            throw ValidationException::withMessages([
+                'role' => __('Minimal harus ada satu admin aktif.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $data): void {
+            $user->update([
+                'name' => $data['name'],
+                'username' => $data['username'],
+                'email' => $data['email'] ?? null,
+                'is_active' => (bool) $data['is_active'],
+            ]);
+
+            $user->syncRoles([$data['role']]);
+
+            if (! $data['is_active']) {
+                $this->revokeAccess($user);
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Akun diperbarui.')]);
+
+        return to_route('users.index');
+    }
+
+    /**
+     * Issue a new temporary password for an account.
+     */
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        if ($user->is($request->user())) {
+            throw ValidationException::withMessages([
+                'password' => __('Gunakan halaman keamanan untuk mengganti password sendiri.'),
+            ]);
+        }
+
+        $password = Str::password(12);
+
+        DB::transaction(function () use ($user, $password): void {
+            $user->forceFill([
+                'password' => $password,
+                'must_change_password' => true,
+            ])->save();
+
+            $this->revokeAccess($user);
+        });
+
+        Inertia::flash('generated_password', [
+            'username' => $user->username,
+            'password' => $password,
+        ]);
+
+        return back();
+    }
+
+    /**
+     * @return array{name: string, label: string}|null
+     */
+    private function roleData(User $user): ?array
+    {
+        $role = $user->roles->first();
+
+        if (! $role instanceof Role) {
+            return null;
+        }
+
+        return ['name' => $role->name, 'label' => $role->label ?? $role->name];
+    }
+
+    /**
+     * @return list<array{name: string, label: string}>
+     */
+    private function roleOptions(): array
+    {
+        $options = [];
+
+        foreach (Role::query()->orderBy('label')->get() as $role) {
+            $options[] = ['name' => $role->name, 'label' => $role->label ?? $role->name];
+        }
+
+        return $options;
+    }
+
+    private function hasOtherActiveAdmin(User $user): bool
+    {
+        return User::role('admin')
+            ->where('is_active', true)
+            ->where('id', '!=', $user->getKey())
+            ->exists();
+    }
+
+    private function revokeAccess(User $user): void
+    {
+        $user->forceFill(['remember_token' => null])->save();
+
+        DB::table(config('session.table', 'sessions'))
+            ->where('user_id', $user->id)
+            ->delete();
+    }
+}

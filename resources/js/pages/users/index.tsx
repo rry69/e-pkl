@@ -1,0 +1,173 @@
+import { Head, Link, router } from '@inertiajs/react';
+import { Pencil, RotateCcw } from 'lucide-react';
+import { GeneratedPasswordAlert } from '@/components/generated-password-alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { usePermissions } from '@/hooks/use-permissions';
+
+export type UserRow = {
+    id: number;
+    name: string;
+    username: string;
+    email: string | null;
+    is_active: boolean;
+    must_change_password: boolean;
+    role: { name: string; label: string } | null;
+};
+
+type Props = {
+    users: UserRow[];
+};
+
+export default function UsersIndex({ users }: Props) {
+    const { can } = usePermissions();
+
+    const resetPassword = (user: UserRow) => {
+        if (confirm(`Reset password untuk ${user.username}?`)) {
+            router.post(`/users/${user.id}/reset-password`);
+        }
+    };
+
+    return (
+        <>
+            <Head title="Pengguna" />
+
+            <div className="flex flex-1 flex-col gap-6 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight">
+                            Pengguna
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            Akun staf sekolah dan pembimbing lapangan.
+                        </p>
+                    </div>
+
+                    {can('users.manage') && (
+                        <Button asChild>
+                            <Link href="/users/create">Tambah pengguna</Link>
+                        </Button>
+                    )}
+                </div>
+
+                <GeneratedPasswordAlert />
+
+                <div className="rounded-xl border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Nama</TableHead>
+                                <TableHead>Nama pengguna</TableHead>
+                                <TableHead>Peran</TableHead>
+                                <TableHead>Status</TableHead>
+                                {can('users.manage') && (
+                                    <TableHead className="text-right">
+                                        Aksi
+                                    </TableHead>
+                                )}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {users.length === 0 && (
+                                <TableRow>
+                                    <TableCell
+                                        colSpan={5}
+                                        className="py-8 text-center text-muted-foreground"
+                                    >
+                                        Belum ada pengguna.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+
+                            {users.map((user) => (
+                                <TableRow key={user.id}>
+                                    <TableCell>
+                                        <div className="font-medium">
+                                            {user.name}
+                                        </div>
+                                        {user.email && (
+                                            <div className="text-xs text-muted-foreground">
+                                                {user.email}
+                                            </div>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="font-mono text-sm">
+                                        {user.username}
+                                    </TableCell>
+                                    <TableCell>
+                                        {user.role?.label ?? '-'}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-wrap gap-1">
+                                            <Badge
+                                                variant={
+                                                    user.is_active
+                                                        ? 'secondary'
+                                                        : 'destructive'
+                                                }
+                                            >
+                                                {user.is_active
+                                                    ? 'Aktif'
+                                                    : 'Nonaktif'}
+                                            </Badge>
+                                            {user.must_change_password && (
+                                                <Badge variant="outline">
+                                                    Wajib ganti password
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    {can('users.manage') && (
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    asChild
+                                                    title="Ubah"
+                                                >
+                                                    <Link
+                                                        href={`/users/${user.id}/edit`}
+                                                    >
+                                                        <Pencil />
+                                                    </Link>
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    title="Reset password"
+                                                    onClick={() =>
+                                                        resetPassword(user)
+                                                    }
+                                                >
+                                                    <RotateCcw />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                    )}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+        </>
+    );
+}
+
+UsersIndex.layout = {
+    breadcrumbs: [
+        {
+            title: 'Pengguna',
+            href: '/users',
+        },
+    ],
+};

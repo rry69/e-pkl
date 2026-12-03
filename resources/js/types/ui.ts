@@ -13,6 +13,14 @@ export type FlashToast = {
     message: string;
 };
 
+export type Flash = {
+    toast?: FlashToast;
+    generated_password?: {
+        username: string;
+        password: string;
+    };
+};
+
 export type AuthLayoutProps = {
     children?: ReactNode;
     name?: string;

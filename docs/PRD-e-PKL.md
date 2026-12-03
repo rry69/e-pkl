@@ -5,9 +5,9 @@
 | Item | Keterangan |
 |---|---|
 | Nama produk | e-PKL |
-| Versi dokumen | 1.0 (draf) |
+| Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Menunggu persetujuan |
+| Status | Disetujui; implementasi Fase 1 berjalan |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -296,12 +296,12 @@ Hosting produksi adalah **shared hosting cPanel**, sehingga:
 | UI | Inertia 3 + React 19 + TypeScript |
 | Styling | Tailwind CSS v4 + shadcn/ui + Kokonut UI (registry shadcn) |
 | Animasi | Motion |
-| Build | Vite; aset di-build di lokal dan `public/build` di-commit karena cPanel tidak menjalankan Node |
+| Build | Vite (`vp build`); aset di-build di lokal dan `public/build` di-commit karena cPanel tidak menjalankan Node; dijalankan lewat `start.bat` |
 | Peta | Leaflet + OpenStreetMap (`react-leaflet`) |
 | Excel | `maatwebsite/excel` |
 | PDF | `spatie/laravel-pdf` dengan driver DOMPDF (Browsershot tidak bisa di shared hosting) |
 | Database | MySQL 8 / MariaDB |
-| Lokal | Laragon 8.8, PHP 8.4 |
+| Lokal | Laragon 8.8, PHP 8.4.28, MySQL 8.4, Node 26 |
 
 ### 9.3 Performa
 
@@ -430,6 +430,25 @@ Fase 1 dinyatakan selesai jika:
 8. Data terpisah per tahun ajaran dan periode lama dapat diakses sebagai arsip.
 9. Pengujian dasar keamanan (RBAC, CSRF, upload) dan performa (100 check-in bersamaan) lulus.
 10. Backup harian berjalan dan prosedur pemulihan terdokumentasi.
+
+---
+
+## 15. Status implementasi
+
+Per 3 Desember 2026:
+
+| Item | Status |
+|---|---|
+| Scaffold aplikasi | Selesai — Laravel 13.45.0, PHP 8.4.28, Inertia 3, React 19, TypeScript, Tailwind CSS v4, shadcn/ui |
+| Database lokal | Selesai — MySQL 8.4, database `e_pkl`, migrasi bawaan berjalan |
+| Aset frontend | Selesai — `npm run build` sukses, `public/build` di-commit |
+| Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
+| Test | Lulus — 49 test, 215 assertion |
+| Peran & RBAC | Selesai — login username, akun staf, peran dinamis, katalog permission, `php artisan pkl:admin` |
+| Skema database Fase 1 | Sebagian — `users`, `roles`, `permissions`; tabel PKL menyusul |
+| Dependensi Fase 1 | Belum — `maatwebsite/excel`, `react-leaflet`, Kokonut UI, `spatie/laravel-pdf` |
+
+Dokumentasi setup dan deploy ada di `README.md`.
 
 ---
 

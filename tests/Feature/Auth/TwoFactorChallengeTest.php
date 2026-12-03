@@ -21,9 +21,7 @@ class TwoFactorChallengeTest extends TestCase
 
     public function test_two_factor_challenge_redirects_to_login_when_not_authenticated(): void
     {
-        $response = $this->get(route('two-factor.login'));
-
-        $response->assertRedirect(route('login'));
+        $this->get(route('two-factor.login'))->assertRedirect(route('login'));
     }
 
     public function test_two_factor_challenge_can_be_rendered(): void
@@ -35,8 +33,8 @@ class TwoFactorChallengeTest extends TestCase
 
         $user = User::factory()->withTwoFactor()->create();
 
-        $this->post(route('login'), [
-            'email' => $user->email,
+        $this->post(route('login.store'), [
+            'username' => $user->username,
             'password' => 'password',
         ]);
 

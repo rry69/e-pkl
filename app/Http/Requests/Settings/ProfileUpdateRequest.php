@@ -16,9 +16,15 @@ class ProfileUpdateRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if (config('fortify.lowercase_usernames') && is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
+        if (! is_string($this->input('email'))) {
+            $this->merge(['email' => null]);
+
+            return;
         }
+
+        $email = Str::lower(trim($this->input('email')));
+
+        $this->merge(['email' => $email === '' ? null : $email]);
     }
 
     /**

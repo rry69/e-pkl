@@ -1,0 +1,148 @@
+import { Link, useForm } from '@inertiajs/react';
+import { FormEvent } from 'react';
+import InputError from '@/components/input-error';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+export type PermissionGroups = Record<
+    string,
+    { value: string; label: string }[]
+>;
+
+export type RoleDetail = {
+    id: number;
+    name: string;
+    label: string;
+    permissions: string[];
+};
+
+type Props = {
+    role?: RoleDetail;
+    permissionGroups: PermissionGroups;
+    locked?: boolean;
+};
+
+export function RoleForm({ role, permissionGroups, locked = false }: Props) {
+    const isEdit = role !== undefined;
+
+    const form = useForm({
+        name: role?.name ?? '',
+        label: role?.label ?? '',
+        permissions: role?.permissions ?? [],
+    });
+
+    const togglePermission = (value: string, checked: boolean) => {
+        form.setData(
+            'permissions',
+            checked
+                ? [...form.data.permissions, value]
+                : form.data.permissions.filter((item) => item !== value),
+        );
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (isEdit) {
+            form.patch(`/roles/${role.id}`);
+        } else {
+            form.post('/roles');
+        }
+    };
+
+    return (
+        <form onSubmit={submit} className="max-w-2xl space-y-6">
+            {locked && (
+                <Alert>
+                    <AlertTitle>Peran admin terkunci</AlertTitle>
+                    <AlertDescription>
+                        Peran admin selalu memiliki seluruh hak akses dan tidak
+                        dapat diubah atau dihapus.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            <div className="grid gap-2">
+                <Label htmlFor="label">Nama peran</Label>
+                <Input
+                    id="label"
+                    value={form.data.label}
+                    onChange={(e) => form.setData('label', e.target.value)}
+                    disabled={locked}
+                    required
+                />
+                <InputError message={form.errors.label} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="name">Kode peran</Label>
+                <Input
+                    id="name"
+                    value={form.data.name}
+                    onChange={(e) => form.setData('name', e.target.value)}
+                    disabled={isEdit || locked}
+                    required
+                />
+                <p className="text-xs text-muted-foreground">
+                    Huruf kecil dan garis bawah, contoh: wakil_kepala_sekolah.
+                </p>
+                <InputError message={form.errors.name} />
+            </div>
+
+            <div className="space-y-4">
+                <Label>Hak akses</Label>
+
+                {Object.entries(permissionGroups).map(
+                    ([group, permissions]) => (
+                        <div key={group} className="rounded-lg border p-4">
+                            <p className="mb-3 text-sm font-medium">{group}</p>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                {permissions.map((permission) => (
+                                    <div
+                                        key={permission.value}
+                                        className="flex items-start gap-3"
+                                    >
+                                        <Checkbox
+                                            id={permission.value}
+                                            checked={form.data.permissions.includes(
+                                                permission.value,
+                                            )}
+                                            onCheckedChange={(checked) =>
+                                                togglePermission(
+                                                    permission.value,
+                                                    checked === true,
+                                                )
+                                            }
+                                            disabled={locked}
+                                        />
+                                        <Label
+                                            htmlFor={permission.value}
+                                            className="font-normal"
+                                        >
+                                            {permission.label}
+                                        </Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ),
+                )}
+                <InputError message={form.errors.permissions} />
+            </div>
+
+            {!locked && (
+                <div className="flex items-center gap-3">
+                    <Button type="submit" disabled={form.processing}>
+                        Simpan
+                    </Button>
+                    <Button variant="ghost" asChild>
+                        <Link href="/roles">Batal</Link>
+                    </Button>
+                </div>
+            )}
+        </form>
+    );
+}

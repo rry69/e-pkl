@@ -1,0 +1,40 @@
+import { Head } from '@inertiajs/react';
+import { UserForm } from '@/components/user-form';
+
+type Props = {
+    roles: { name: string; label: string }[];
+};
+
+export default function UsersCreate({ roles }: Props) {
+    return (
+        <>
+            <Head title="Tambah pengguna" />
+
+            <div className="flex flex-1 flex-col gap-6 p-4">
+                <div>
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        Tambah pengguna
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        Akun baru wajib mengganti password saat pertama masuk.
+                    </p>
+                </div>
+
+                <UserForm roles={roles} />
+            </div>
+        </>
+    );
+}
+
+UsersCreate.layout = {
+    breadcrumbs: [
+        {
+            title: 'Pengguna',
+            href: '/users',
+        },
+        {
+            title: 'Tambah',
+            href: '/users/create',
+        },
+    ],
+};
