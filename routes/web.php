@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -69,6 +70,9 @@ Route::middleware('auth')->group(function () {
         ->name('students.index');
 
     Route::middleware('permission:students.manage')->group(function () {
+        Route::get('students/import', [StudentImportController::class, 'show'])->name('students.import');
+        Route::post('students/import', [StudentImportController::class, 'store'])->name('students.import.store');
+        Route::get('students/import/template', [StudentImportController::class, 'downloadTemplate'])->name('students.import.template');
         Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
         Route::post('students', [StudentController::class, 'store'])->name('students.store');
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');

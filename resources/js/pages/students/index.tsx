@@ -9,6 +9,7 @@ import {
     School,
     Calendar,
     Users,
+    FileSpreadsheet,
 } from 'lucide-react';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
@@ -141,6 +142,12 @@ export default function StudentsIndex({
 
                     {can.manage && (
                         <div className="flex items-center gap-2">
+                            <Button asChild variant="outline" className="gap-2 shadow-sm">
+                                <Link href="/students/import">
+                                    <FileSpreadsheet className="size-4" />
+                                    Import Excel
+                                </Link>
+                            </Button>
                             <Button asChild className="gap-2 shadow-sm">
                                 <Link href="/students/create">
                                     <Plus className="size-4" />
