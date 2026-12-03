@@ -1,5 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, ShieldCheck, Users } from 'lucide-react';
+import {
+    LayoutGrid,
+    ShieldCheck,
+    Users,
+    CalendarDays,
+    GraduationCap,
+    School,
+    BookOpen,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -25,6 +33,42 @@ export function AppSidebar() {
             href: dashboard(),
             icon: LayoutGrid,
         },
+        ...(can('academic_years.view')
+            ? [
+                  {
+                      title: 'Tahun Ajaran',
+                      href: '/academic-years',
+                      icon: CalendarDays,
+                  },
+              ]
+            : []),
+        ...(can('students.view')
+            ? [
+                  {
+                      title: 'Peserta PKL',
+                      href: '/students',
+                      icon: GraduationCap,
+                  },
+              ]
+            : []),
+        ...(can('classes.manage')
+            ? [
+                  {
+                      title: 'Master Kelas',
+                      href: '/classrooms',
+                      icon: School,
+                  },
+              ]
+            : []),
+        ...(can('majors.manage')
+            ? [
+                  {
+                      title: 'Master Jurusan',
+                      href: '/majors',
+                      icon: BookOpen,
+                  },
+              ]
+            : []),
         ...(can('users.view')
             ? [
                   {

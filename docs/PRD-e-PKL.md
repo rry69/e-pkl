@@ -445,9 +445,10 @@ Per 4 Desember 2026:
 | Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
 | Test suite | Lulus — 52 test, 222 assertion, PHPStan level 5 (0 error), Pint clean |
 | Fase 1 (Autentikasi & RBAC) | **Selesai** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
-| Skema database Fase 1 | Selesai untuk fondasi akun (`users`, `roles`, `permissions`, `role_has_permissions`, `sessions`); tabel PKL (master data & absensi) menyusul di iterasi berikutnya |
-| Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`), `motion`, `lucide-react` |
-| Dependensi Lanjutan | Menyusul pada modul PKL — `maatwebsite/excel`, `react-leaflet`, `spatie/laravel-pdf` |
+| Fase 1.2 (Data Master & Peserta) | **Selesai** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
+| Skema database | Selesai untuk fondasi akun & master peserta (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `settings`); tabel PKL tempat magang & absensi menyusul pada fase berikutnya |
+| Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
+| Dependensi Lanjutan | `maatwebsite/excel` selesai terpasang; menyusul modul peta/cetak: `react-leaflet`, `spatie/laravel-pdf` |
 
 Dokumentasi setup dan deploy ada di `README.md`.
 

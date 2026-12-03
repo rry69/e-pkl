@@ -149,5 +149,58 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 | 6 | Skenario F | Hapus pengguna dengan Kokonut UI HoldButton & proteksi diri | [x] LULUS | Akun target terhapus; tombol hapus akun sendiri disembunyikan/ditolak |
 | 7 | Skenario G | Nonaktifkan akun pengguna | [x] LULUS | Akun nonaktif gagal login dengan pesan penolakan |
 | 8 | Skenario H | Profil username readonly & proteksi permission 2FA | [x] LULUS | Username terkunci; 2FA hanya aktif untuk pemegang hak akses |
+| 9 | Skenario I | Tahun ajaran aktif otomatis/manual & proteksi hapus data berelasi | [x] LULUS | Setting otomatisasi berfungsi; tahun ajaran terhubung siswa terkunci |
+| 10 | Skenario J | Master kelas & jurusan terpisah + indikator status Kokonut UI | [x] LULUS | StatusBadge & SmoothSwitch responsif; kelas/jurusan terkait terkunci |
+| 11 | Skenario K | Pendaftaran peserta manual & pembuatan akun login otomatis berbasis NISN | [x] LULUS | Akun peserta role `peserta` terbuat dengan password banner emerald |
+| 12 | Skenario L | Import peserta via Excel, download template, & laporan baris gagal | [x] LULUS | Baris valid tersimpan, baris invalid dilaporkan detail per nomor baris |
+| 13 | Skenario M | Pembatasan hak akses guru (hanya lihat) vs admin (kelola) | [x] LULUS | Guru melihat data tanpa tombol tambah/edit/hapus/import |
 
-**Kesimpulan:** Fase 1 (Autentikasi, Otorisasi, Manajemen Peran & Pengguna) dinyatakan **SELESAI dan SIAP PRODUKSI**.
+---
+
+## 4. Skenario Pengujian Fase 1.2 (Data Master & Peserta)
+
+### Skenario I: Tahun Ajaran & Otomatisasi Periode Aktif (`/academic-years`)
+1. Buka menu **Tahun Ajaran** (`/academic-years`).
+2. Tambah tahun ajaran baru, misal `2026/2027` dengan tanggal mulai dan tanggal selesai.
+3. Centang toggle otomatisasi *"Otomatis nonaktifkan periode lain saat ada periode yang diaktifkan"*.
+4. Aktifkan tahun ajaran `2026/2027`.
+5. **Ekspektasi**:
+   - Periode sebelumnya otomatis menjadi nonaktif.
+   - Tahun ajaran yang telah memiliki siswa terkunci dari penghapusan dan menampilkan badge peringatan.
+
+---
+
+### Skenario J: Master Kelas & Jurusan (`/classrooms`, `/majors`)
+1. Buka menu **Master Kelas** (`/classrooms`).
+   - Buat kelas: `XII RPL 1`, `XII RPL 2`, `XII TKJ 1`.
+   - Gunakan komponen `SmoothSwitch` untuk mengaktifkan/menonaktifkan kelas.
+2. Buka menu **Master Jurusan** (`/majors`).
+   - Buat jurusan: `Rekayasa Perangkat Lunak`, `Teknik Komputer dan Jaringan`.
+3. **Ekspektasi**:
+   - Indikator status menggunakan `StatusBadge` Kokonut UI dengan pulse glow.
+   - Kelas dan jurusan yang memiliki relasi dengan peserta menampilkan indikator *Terkunci* dan tidak dapat dihapus.
+
+---
+
+### Skenario K: Pendaftaran Peserta Manual & Akun Otomatis (`/students/create`)
+1. Buka menu **Peserta PKL** (`/students`), klik **Tambah Peserta**.
+2. Isi Nama: `Budi Santoso`, NISN: `0051234567`, NIS: `21001`, Jenis Kelamin: `L`, Kelas & Jurusan terkait.
+3. Klik **Simpan Peserta**.
+4. **Ekspektasi**:
+   - Akun pengguna login dibuat otomatis dengan username `0051234567`, role `peserta`, dan `must_change_password` aktif.
+   - Banner emerald Kokonut UI menampilkan kredensial login pertama dengan tombol salin.
+
+---
+
+### Skenario L: Import Peserta dari Excel (`/students/import`)
+1. Buka menu **Peserta PKL**, klik **Import Excel**.
+2. Klik tombol **Download Template Excel** untuk mengunduh template resmi.
+3. Unggah berkas spreadsheet dengan baris campuran (baris valid dan baris yang sengaja salah/duplikat).
+4. Klik **Mulai Import**.
+5. **Ekspektasi**:
+   - Baris valid berhasil diimpor dan dibuatkan akun loginnya.
+   - Baris yang salah ditampilkan dalam tabel laporan kegagalan lengkap dengan nomor baris dan rincian kesalahan.
+
+---
+
+**Kesimpulan:** Fase 1 dan Fase 1.2 (Tahun Ajaran, Master Data, Peserta PKL, dan Import Excel) dinyatakan **SELESAI dan SIAP PRODUKSI**.
