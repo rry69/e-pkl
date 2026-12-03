@@ -1,0 +1,13 @@
+/vendor/
+/node_modules/
+/public/build/
+/public/storage/
+/storage/*.key
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
