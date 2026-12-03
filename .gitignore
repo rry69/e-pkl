@@ -1,7 +1,8 @@
 /vendor/
 /node_modules/
-/public/build/
+# public/build tidak diabaikan: cPanel tidak punya Node, aset di-build di lokal.
 /public/storage/
+/public/hot/
 /storage/*.key
 .env
 .env.*

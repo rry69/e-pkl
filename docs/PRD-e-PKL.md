@@ -282,13 +282,26 @@ Prioritas: **P0** wajib fase 1, **P1** penting fase 1, **P2** fase 2.
 
 Hosting produksi adalah **shared hosting cPanel**, sehingga:
 
-- Stack wajib berjalan di **PHP 8.1+ dan MySQL 8 / MariaDB**.
+- Stack wajib berjalan di **PHP 8.4 dan MySQL 8 / MariaDB**.
 - Tidak ada Node.js server, Docker, atau worker queue permanen.
 - Tugas terjadwal memakai **cron cPanel**; notifikasi diproses langsung (sinkron) atau lewat cron.
 - Penyimpanan file memakai disk lokal cPanel; ukuran upload dibatasi.
 - **HTTPS wajib aktif** karena geolocation browser hanya berjalan di HTTPS.
 
-**Usulan teknis (bukan keputusan final):** Laravel + Blade + Bootstrap/Tailwind (aset dikompilasi lokal), PhpSpreadsheet untuk Excel, Leaflet + OpenStreetMap untuk peta, DomPDF untuk dokumen fase 2.
+**Stack final (disepakati 3 Desember 2026):**
+
+| Lapisan | Teknologi |
+|---|---|
+| Backend | Laravel 13, PHP 8.4 (Laravel 13 mendukung PHP 8.3–8.5; 8.6 tidak dipakai) |
+| UI | Inertia 3 + React 19 + TypeScript |
+| Styling | Tailwind CSS v4 + shadcn/ui + Kokonut UI (registry shadcn) |
+| Animasi | Motion |
+| Build | Vite; aset di-build di lokal dan `public/build` di-commit karena cPanel tidak menjalankan Node |
+| Peta | Leaflet + OpenStreetMap (`react-leaflet`) |
+| Excel | `maatwebsite/excel` |
+| PDF | `spatie/laravel-pdf` dengan driver DOMPDF (Browsershot tidak bisa di shared hosting) |
+| Database | MySQL 8 / MariaDB |
+| Lokal | Laragon 8.8, PHP 8.4 |
 
 ### 9.3 Performa
 
