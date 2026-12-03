@@ -53,6 +53,7 @@ php artisan pkl:admin
 Perintah ini meminta nama, username, email opsional, dan password, lalu memberi peran `admin`.
 Admin dapat menambah akun staf lain dari menu Pengguna dan mengatur peran dari menu Peran & Hak
 Akses. Detail katalog permission ada di [docs/PERMISSIONS.md](docs/PERMISSIONS.md).
+Panduan langkah demi langkah untuk menguji seluruh alur autentikasi dan hak akses ada di [docs/PANDUAN-PENGUJIAN.md](docs/PANDUAN-PENGUJIAN.md).
 
 ## Build aset
 
