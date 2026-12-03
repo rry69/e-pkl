@@ -10,10 +10,12 @@ import {
     Calendar,
     Users,
     FileSpreadsheet,
+    Eye,
 } from 'lucide-react';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
+import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -42,7 +44,7 @@ export type StudentItem = {
     academic_year: { id: number; name: string; is_active: boolean };
     classroom: { id: number; name: string };
     major: { id: number; name: string };
-    user: { id: number; username: string; is_active: boolean } | null;
+    user: { id: number; username: string; email?: string | null; is_active: boolean; must_change_password?: boolean } | null;
 };
 
 type PaginatedData<T> = {
@@ -88,6 +90,27 @@ export default function StudentsIndex({
     const [academicYearId, setAcademicYearId] = useState(filters.academic_year_id || 'all');
     const [classroomId, setClassroomId] = useState(filters.classroom_id || 'all');
     const [majorId, setMajorId] = useState(filters.major_id || 'all');
+    const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
+    const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+
+    const handleShowAccount = (item: StudentItem) => {
+        setSelectedAccount({
+            name: item.name,
+            username: item.user?.username ?? item.nisn,
+            email: item.user?.email ?? null,
+            role: 'Peserta PKL',
+            is_active: item.user?.is_active ?? true,
+            must_change_password: item.user?.must_change_password ?? false,
+            nisn: item.nisn,
+            nis: item.nis,
+            gender: item.gender,
+            phone: item.phone,
+            classroom: item.classroom?.name,
+            major: item.major?.name,
+            academic_year: item.academic_year?.name,
+        });
+        setAccountDialogOpen(true);
+    };
 
     const handleFilterChange = (params: {
         search?: string;
@@ -248,14 +271,14 @@ export default function StudentsIndex({
                                 <TableHead>Kelas & Jurusan</TableHead>
                                 <TableHead>Tahun Ajaran</TableHead>
                                 <TableHead>Status Akun</TableHead>
-                                {can.manage && <TableHead className="text-right">Aksi</TableHead>}
+                                <TableHead className="text-right">Aksi</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {students.data.length === 0 ? (
                                 <TableRow>
                                     <TableCell
-                                        colSpan={can.manage ? 6 : 5}
+                                        colSpan={6}
                                         className="h-32 text-center text-muted-foreground"
                                     >
                                         <div className="flex flex-col items-center justify-center gap-1">
@@ -308,45 +331,58 @@ export default function StudentsIndex({
                                                 <StatusBadge
                                                     status={userActive ? 'active' : 'inactive'}
                                                     label={userActive ? 'Aktif' : 'Nonaktif'}
+                                                    showDot={false}
                                                 />
                                             </TableCell>
-                                            {can.manage && (
-                                                <TableCell className="text-right">
-                                                    <div className="flex items-center justify-end gap-1.5">
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() => handleResetPassword(item)}
-                                                            title="Reset Password Akun"
-                                                            className="size-8 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
-                                                        >
-                                                            <KeyRound className="size-4" />
-                                                        </Button>
+                                            <TableCell className="text-right">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => handleShowAccount(item)}
+                                                        title="Lihat Detail Akun"
+                                                        className="size-8 text-sky-600 hover:text-sky-700 hover:bg-sky-500/10"
+                                                    >
+                                                        <Eye className="size-4" />
+                                                    </Button>
 
-                                                        <Button
-                                                            asChild
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            title="Ubah Data"
-                                                            className="size-8"
-                                                        >
-                                                            <Link href={`/students/${item.id}/edit`}>
-                                                                <Pencil className="size-4" />
-                                                            </Link>
-                                                        </Button>
+                                                    {can.manage && (
+                                                        <>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() => handleResetPassword(item)}
+                                                                title="Reset Password Akun"
+                                                                className="size-8 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
+                                                            >
+                                                                <KeyRound className="size-4" />
+                                                            </Button>
 
-                                                        <HoldButton
-                                                            size="sm"
-                                                            variant="red"
-                                                            holdingLabel="..."
-                                                            completeLabel="Dihapus"
-                                                            onHoldComplete={() => handleDelete(item)}
-                                                        >
-                                                            Hapus
-                                                        </HoldButton>
-                                                    </div>
-                                                </TableCell>
-                                            )}
+                                                            <Button
+                                                                asChild
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                title="Ubah Data"
+                                                                className="size-8"
+                                                            >
+                                                                <Link href={`/students/${item.id}/edit`}>
+                                                                    <Pencil className="size-4" />
+                                                                </Link>
+                                                            </Button>
+
+                                                            <HoldButton
+                                                                size="sm"
+                                                                variant="red"
+                                                                holdingLabel="..."
+                                                                completeLabel="Dihapus"
+                                                                onHoldComplete={() => handleDelete(item)}
+                                                            >
+                                                                Hapus
+                                                            </HoldButton>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </TableCell>
                                         </TableRow>
                                     );
                                 })
@@ -375,6 +411,12 @@ export default function StudentsIndex({
                         </div>
                     </div>
                 )}
+                {/* Account Detail Dialog */}
+                <AccountDetailDialog
+                    open={accountDialogOpen}
+                    onOpenChange={setAccountDialogOpen}
+                    account={selectedAccount}
+                />
             </div>
         </>
     );

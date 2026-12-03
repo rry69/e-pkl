@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
@@ -8,9 +8,12 @@ import {
     CheckCircle2,
     AlertTriangle,
     Info,
+    X,
+    FileCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { StatusBadge } from '@/components/kokonutui/status-badge';
 import {
     Select,
     SelectContent,
@@ -64,6 +67,8 @@ export default function StudentsImport({
     importResult,
 }: Props) {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm({
         academic_year_id: defaultAcademicYearId ? String(defaultAcademicYearId) : '',
@@ -74,6 +79,36 @@ export default function StudentsImport({
         const file = e.target.files?.[0] || null;
         setSelectedFile(file);
         form.setData('file', file);
+    };
+
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+            setSelectedFile(file);
+            form.setData('file', file);
+            if (fileInputRef.current) {
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                fileInputRef.current.files = dataTransfer.files;
+            }
+        }
+    };
+
+    const handleClearFile = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setSelectedFile(null);
+        form.setData('file', null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    const formatFileSize = (bytes: number): string => {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -210,22 +245,90 @@ export default function StudentsImport({
 
                             <div className="space-y-2">
                                 <Label htmlFor="file_upload">File Spreadsheet (.xlsx / .xls) *</Label>
-                                <div className="flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-8 hover:bg-muted/30 transition-colors">
-                                    <FileSpreadsheet className="size-10 text-muted-foreground mb-2" />
-                                    <p className="text-sm font-medium">
-                                        {selectedFile ? selectedFile.name : 'Pilih atau letakkan file Excel di sini'}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground mt-1">
-                                        Format XLSX/XLS, ukuran maksimal 5 MB.
-                                    </p>
+                                <div
+                                    onDragOver={(e) => {
+                                        e.preventDefault();
+                                        setIsDragging(true);
+                                    }}
+                                    onDragLeave={() => setIsDragging(false)}
+                                    onDrop={handleDrop}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className={`relative flex flex-col items-center justify-center text-center border-2 border-dashed rounded-xl p-8 cursor-pointer transition-all duration-200 ${
+                                        isDragging
+                                            ? 'border-primary bg-primary/5 scale-[1.01]'
+                                            : selectedFile
+                                              ? 'border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10'
+                                              : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/30'
+                                    }`}
+                                >
                                     <input
+                                        ref={fileInputRef}
                                         id="file_upload"
                                         type="file"
                                         accept=".xlsx,.xls"
                                         onChange={handleFileChange}
-                                        className="mt-4 text-sm"
-                                        required
+                                        className="sr-only"
+                                        required={!selectedFile}
                                     />
+
+                                    {selectedFile ? (
+                                        <div className="flex flex-col items-center justify-center gap-2.5 w-full max-w-md animate-in fade-in-50 zoom-in-95 duration-200">
+                                            <div className="flex size-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-xs">
+                                                <FileCheck className="size-7" />
+                                            </div>
+                                            <div className="space-y-1 w-full text-center">
+                                                <p className="text-sm font-semibold text-foreground truncate px-4">
+                                                    {selectedFile.name}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Ukuran: {formatFileSize(selectedFile.size)}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center justify-center gap-2 pt-1">
+                                                <StatusBadge
+                                                    status="active"
+                                                    label="Berkas Siap"
+                                                    showDot={false}
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={handleClearFile}
+                                                    className="h-7 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 gap-1 rounded-full"
+                                                >
+                                                    <X className="size-3.5" />
+                                                    Batalkan
+                                                </Button>
+                                            </div>
+                                            <p className="text-[11px] text-muted-foreground/80 mt-1">
+                                                Klik untuk mengganti dengan berkas lain
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-center space-y-3">
+                                            <div className="flex size-14 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground border shadow-2xs group-hover:scale-105 transition-transform">
+                                                <FileSpreadsheet className="size-7 text-primary" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <p className="text-sm font-semibold text-foreground">
+                                                    Pilih atau seret berkas Excel ke sini
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Format XLSX atau XLS (ukuran maksimal 5 MB)
+                                                </p>
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="gap-2 rounded-lg text-xs font-medium shadow-2xs hover:bg-background"
+                                            >
+                                                <UploadCloud className="size-3.5" />
+                                                Pilih Berkas Excel
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                                 <InputError message={form.errors.file} />
                             </div>

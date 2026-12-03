@@ -25,7 +25,7 @@ class StudentController extends Controller
         abort_unless($request->user()?->can('students.view'), 403);
 
         $query = Student::query()
-            ->with(['academicYear:id,name,is_active', 'classroom:id,name', 'major:id,name', 'user:id,username,is_active'])
+            ->with(['academicYear:id,name,is_active', 'classroom:id,name', 'major:id,name', 'user:id,username,email,is_active,must_change_password'])
             ->latest('id');
 
         if ($search = $request->input('search')) {

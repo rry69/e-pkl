@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Pencil, RotateCcw } from 'lucide-react';
+import { Eye, Pencil, RotateCcw } from 'lucide-react';
 import { GeneratedPasswordAlert } from '@/components/generated-password-alert';
 import { HoldButton } from '@/components/kokonutui/hold-button';
+import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +34,8 @@ type Props = {
 export default function UsersIndex({ users }: Props) {
     const { can } = usePermissions();
     const auth = usePage<{ auth: Auth }>().props.auth;
+    const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
+    const [accountDialogOpen, setAccountDialogOpen] = useState(false);
 
     const resetPassword = (user: UserRow) => {
         if (confirm(`Reset password untuk ${user.username}?`)) {
@@ -138,6 +142,25 @@ export default function UsersIndex({ users }: Props) {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
+                                                    title="Lihat Akun"
+                                                    className="size-8 text-sky-600 hover:text-sky-700 hover:bg-sky-500/10"
+                                                    onClick={() => {
+                                                        setSelectedAccount({
+                                                            name: user.name,
+                                                            username: user.username,
+                                                            email: user.email,
+                                                            role: user.role?.label ?? 'Pengguna',
+                                                            is_active: user.is_active,
+                                                            must_change_password: user.must_change_password,
+                                                        });
+                                                        setAccountDialogOpen(true);
+                                                    }}
+                                                >
+                                                    <Eye className="size-4" />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
                                                     asChild
                                                     title="Ubah"
                                                 >
@@ -178,6 +201,12 @@ export default function UsersIndex({ users }: Props) {
                         </TableBody>
                     </Table>
                 </div>
+
+                <AccountDetailDialog
+                    open={accountDialogOpen}
+                    onOpenChange={setAccountDialogOpen}
+                    account={selectedAccount}
+                />
             </div>
         </>
     );
