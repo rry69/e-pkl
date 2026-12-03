@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Pencil, Calendar, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Calendar, AlertCircle } from 'lucide-react';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
@@ -87,12 +87,6 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
         }
     };
 
-    const handleToggleSetting = (checked: boolean) => {
-        router.patch('/academic-years/settings', {
-            auto_deactivate: checked,
-        });
-    };
-
     const handleDelete = (year: AcademicYearRow) => {
         router.delete(`/academic-years/${year.id}`);
     };
@@ -129,33 +123,6 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
                         </Button>
                     )}
                 </div>
-
-                {can.manage && (
-                    <div className="rounded-xl border bg-card p-4 shadow-xs">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex items-start gap-3">
-                                <div className="mt-0.5 rounded-lg bg-emerald-500/10 p-2 text-emerald-600 dark:text-emerald-400">
-                                    <SettingsIcon className="size-4" />
-                                </div>
-                                <div>
-                                    <div className="font-medium text-sm">
-                                        Otomatis Nonaktifkan Periode Lama
-                                    </div>
-                                    <div className="text-xs text-muted-foreground">
-                                        Saat periode baru diaktifkan, periode yang sedang aktif akan otomatis dinonaktifkan.
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 self-end sm:self-auto">
-                                <SmoothSwitch
-                                    checked={settings.auto_deactivate}
-                                    onCheckedChange={handleToggleSetting}
-                                    id="auto-deactivate-toggle"
-                                />
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 <div className="rounded-xl border bg-card shadow-xs overflow-hidden">
                     <Table>

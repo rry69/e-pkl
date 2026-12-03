@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AdminSettingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -20,6 +21,9 @@ Route::middleware(['auth'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/admin', [AdminSettingController::class, 'edit'])->name('settings.admin');
+    Route::patch('settings/admin', [AdminSettingController::class, 'update'])->name('settings.admin.update');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useForm } from "@inertiajs/react";
-import { UserPlus, Sparkles, KeyRound, Check, Shield } from "lucide-react";
 import {
     Dialog,
     DialogContent,
@@ -63,22 +62,15 @@ export function CreateUserDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg p-0 overflow-hidden border-border/80 shadow-2xl rounded-2xl">
-                {/* Header Kokonut UI */}
-                <div className="relative px-6 pt-6 pb-5 bg-gradient-to-b from-muted/60 via-muted/20 to-transparent border-b">
+                {/* Header Clean */}
+                <div className="px-6 pt-6 pb-4 border-b">
                     <DialogHeader className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20 ring-2 ring-emerald-500/20">
-                                <UserPlus className="size-5" />
-                            </div>
-                            <div>
-                                <DialogTitle className="text-lg font-bold tracking-tight">
-                                    Tambah Pengguna Baru
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                                    Buat akun staf atau pembimbing untuk akses sistem.
-                                </DialogDescription>
-                            </div>
-                        </div>
+                        <DialogTitle className="text-lg font-semibold tracking-tight">
+                            Tambah Pengguna Baru
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground">
+                            Buat akun staf atau pembimbing untuk akses sistem.
+                        </DialogDescription>
                     </DialogHeader>
                 </div>
 
@@ -147,8 +139,7 @@ export function CreateUserDialog({
                         <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
                             <div className="flex items-center justify-between">
                                 <div className="space-y-0.5">
-                                    <Label className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
-                                        <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    <Label className="text-xs font-medium cursor-pointer">
                                         Generate Password Otomatis
                                     </Label>
                                     <p className="text-[11px] text-muted-foreground">
@@ -221,7 +212,7 @@ export function CreateUserDialog({
                             type="submit"
                             size="sm"
                             disabled={form.processing}
-                            className="rounded-lg text-xs gap-1.5 shadow-sm"
+                            className="rounded-lg text-xs shadow-xs"
                         >
                             {form.processing ? "Menyimpan..." : "Simpan Pengguna"}
                         </Button>

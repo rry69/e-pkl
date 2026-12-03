@@ -4,32 +4,43 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { usePermissions } from '@/hooks/use-permissions';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profil',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Keamanan',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Tampilan',
-        href: editAppearance(),
-        icon: null,
-    },
-];
-
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { can } = usePermissions();
+
+    const sidebarNavItems: NavItem[] = [
+        {
+            title: 'Profil',
+            href: edit(),
+            icon: null,
+        },
+        {
+            title: 'Keamanan',
+            href: editSecurity(),
+            icon: null,
+        },
+        {
+            title: 'Tampilan',
+            href: editAppearance(),
+            icon: null,
+        },
+        ...(can('academic_years.manage')
+            ? [
+                  {
+                      title: 'Pengaturan Admin',
+                      href: '/settings/admin',
+                      icon: null,
+                  },
+              ]
+            : []),
+    ];
 
     return (
         <div className="px-4 py-6">

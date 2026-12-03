@@ -1,7 +1,6 @@
 "use client";
 
 import { useForm } from "@inertiajs/react";
-import { UserPlus, GraduationCap, School, Calendar, Sparkles } from "lucide-react";
 import {
     Dialog,
     DialogContent,
@@ -73,22 +72,15 @@ export function CreateStudentDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-xl p-0 overflow-hidden border-border/80 shadow-2xl rounded-2xl">
-                {/* Header Kokonut UI */}
-                <div className="relative px-6 pt-6 pb-5 bg-gradient-to-b from-muted/60 via-muted/20 to-transparent border-b">
+                {/* Header Clean */}
+                <div className="px-6 pt-6 pb-4 border-b">
                     <DialogHeader className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20 ring-2 ring-emerald-500/20">
-                                <GraduationCap className="size-5" />
-                            </div>
-                            <div>
-                                <DialogTitle className="text-lg font-bold tracking-tight">
-                                    Tambah Peserta PKL Baru
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                                    Akun login akan dibuat otomatis menggunakan nomor NISN.
-                                </DialogDescription>
-                            </div>
-                        </div>
+                        <DialogTitle className="text-lg font-semibold tracking-tight">
+                            Tambah Peserta PKL Baru
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground">
+                            Akun login akan dibuat otomatis menggunakan nomor NISN.
+                        </DialogDescription>
                     </DialogHeader>
                 </div>
 
@@ -267,7 +259,7 @@ export function CreateStudentDialog({
                             type="submit"
                             size="sm"
                             disabled={form.processing}
-                            className="rounded-lg text-xs gap-1.5 shadow-sm"
+                            className="rounded-lg text-xs shadow-xs"
                         >
                             {form.processing ? "Menyimpan..." : "Simpan Peserta"}
                         </Button>
