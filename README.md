@@ -4,6 +4,13 @@ Sistem manajemen Praktik Kerja Lapangan (PKL) untuk satu SMK. Requirement lengka
 
 Web responsif (mobile-first), Laravel 13 + Inertia 3 + React 19 + TypeScript + Tailwind CSS v4, MySQL.
 
+## Status Pengembangan
+
+- [x] **Fase 1.1 — Fondasi Autentikasi & RBAC**: Selesai & Terverifikasi (login username, peran dinamis, Kokonut UI hold-to-delete user & role, banner emerald password sementara, CLI `php artisan pkl:admin`, 52 test lulus).
+- [ ] **Fase 1.2 — Data Master & Penempatan**: Tahun ajaran, import peserta, tempat magang, pembimbing, pengajuan & persetujuan penempatan.
+- [ ] **Fase 1.3 — Absensi GPS & Jurnal Harian**: Check-in/out radius, koreksi guru, validasi jurnal harian, dashboard monitoring.
+- [ ] **Fase 2 — Penilaian & Dokumen**: Penilaian dua komponen berbobot, cetak sertifikat & surat otomatis PDF.
+
 ## Prasyarat
 
 - PHP 8.4 (lokal: Laragon `C:\laragon\bin\php\php-8.4.28-Win32-vs17-x64`)

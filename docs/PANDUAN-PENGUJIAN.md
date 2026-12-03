@@ -1,5 +1,8 @@
 # Panduan Pengujian Manual — Fase 1 (Autentikasi & Manajemen Peran)
 
+> Status: **SELESAI & TERVERIFIKASI** (4 Desember 2026)  
+> Semua skenario pengujian manual lulus 100%, 52 feature/unit tests lulus (222 assertions), PHPStan Level 5 (0 error).
+
 Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang telah diimplementasikan.
 
 ---
@@ -122,10 +125,29 @@ Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang te
 
 ---
 
-### Skenario G: Pengaturan Profil & Keamanan Mandiri
+### Skenario H: Pengaturan Profil & Keamanan Mandiri
 1. Login sebagai `admin`, buka menu profil (**Pengaturan** -> **Profil** / `/settings/profile`).
 2. Cek input field **Username**:
    - **Ekspektasi**: Field *disabled* / *read-only* (hanya admin yang dapat mengubah username lewat menu Pengguna).
 3. Buka tab **Keamanan** (`/settings/security`):
    - **Ekspektasi**: Akun admin memiliki permission `security.two_factor`, sehingga fitur 2FA / Passkey tampil dan siap diaktifkan jika diinginkan.
    - Akun tanpa permission tersebut (misal peserta) tidak akan melihat bagian 2FA/Passkey.
+
+---
+
+## 3. Lembar Ceklis Hasil Pengujian Fase 1
+
+Status pelaksanaan pengujian per 4 Desember 2026:
+
+| No | Kode Skenario | Item Uji | Hasil Uji | Keterangan |
+|:--:|:---|:---|:---:|:---|
+| 1 | Skenario A | Login admin default via username, scope stat global, menu sidebar lengkap | [x] LULUS | Autentikasi username valid, redirect dashboard sukses |
+| 2 | Skenario B | Proteksi role admin & hapus peran via Kokonut UI HoldButton | [x] LULUS | Role admin terkunci; role baru terhapus dengan animasi hold |
+| 3 | Skenario C | Tambah pengguna baru & banner hijau Kokonut UI kredensial | [x] LULUS | Banner emerald muncul, tombol salin kredensial berfungsi |
+| 4 | Skenario D | Login pertama kali dengan password acak & wajib ganti password | [x] LULUS | Otomatis dialihkan ke `/settings/security` hingga password diubah |
+| 5 | Skenario E | Reset password pengguna oleh admin dengan banner emerald | [x] LULUS | Password di-reset, status kembali wajib ganti, banner hijau tampil |
+| 6 | Skenario F | Hapus pengguna dengan Kokonut UI HoldButton & proteksi diri | [x] LULUS | Akun target terhapus; tombol hapus akun sendiri disembunyikan/ditolak |
+| 7 | Skenario G | Nonaktifkan akun pengguna | [x] LULUS | Akun nonaktif gagal login dengan pesan penolakan |
+| 8 | Skenario H | Profil username readonly & proteksi permission 2FA | [x] LULUS | Username terkunci; 2FA hanya aktif untuk pemegang hak akses |
+
+**Kesimpulan:** Fase 1 (Autentikasi, Otorisasi, Manajemen Peran & Pengguna) dinyatakan **SELESAI dan SIAP PRODUKSI**.

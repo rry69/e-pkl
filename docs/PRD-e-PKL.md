@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; implementasi Fase 1 berjalan |
+| Status | Disetujui; Fase 1 (Autentikasi & Manajemen Pengguna/Peran) SELESAI |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -87,12 +87,12 @@ Semua peran memiliki akun dan login. Detail hak akses ada di Lampiran A.
 
 ### Fase 1 — Monitoring inti
 
-1. Autentikasi & manajemen peran
-2. Tahun ajaran dan data master (peserta, tempat magang, pembimbing)
-3. Penempatan siswa (pengajuan → persetujuan)
-4. Absensi harian + validasi GPS + izin + koreksi
-5. Jurnal harian + validasi guru + target minimal
-6. Dashboard monitoring, notifikasi dalam aplikasi, ekspor rekap
+- [x] **Autentikasi & manajemen peran** (SELESAI: login username, RBAC dinamis, Kokonut UI hold-to-delete user & role, banner emerald kredensial, proteksi self-delete & admin)
+- [ ] Tahun ajaran dan data master (peserta, tempat magang, pembimbing)
+- [ ] Penempatan siswa (pengajuan → persetujuan)
+- [ ] Absensi harian + validasi GPS + izin + koreksi
+- [ ] Jurnal harian + validasi guru + target minimal
+- [ ] Dashboard monitoring, notifikasi dalam aplikasi, ekspor rekap
 
 ### Fase 2 — Administrasi & penilaian
 
@@ -388,8 +388,8 @@ Hosting produksi adalah **shared hosting cPanel**, sehingga:
 
 ### Fase 1 — Monitoring inti
 
-1. **Fondasi:** autentikasi, peran, tahun ajaran, pengaturan.
-2. **Data master:** import peserta, tempat magang, pembimbing.
+1. **Fondasi:** [x] autentikasi, peran dinamis, manajemen pengguna, Kokonut UI hold-to-delete & password banner (SELESAI).
+2. **Data master:** import peserta, tempat magang, pembimbing, tahun ajaran.
 3. **Penempatan:** pengajuan siswa dan persetujuan guru.
 4. **Absensi:** check-in/out GPS, izin, koreksi.
 5. **Jurnal:** entri, validasi guru, target.
@@ -435,7 +435,7 @@ Fase 1 dinyatakan selesai jika:
 
 ## 15. Status implementasi
 
-Per 3 Desember 2026:
+Per 4 Desember 2026:
 
 | Item | Status |
 |---|---|
@@ -443,10 +443,11 @@ Per 3 Desember 2026:
 | Database lokal | Selesai — MySQL 8.4, database `e_pkl`, migrasi bawaan berjalan |
 | Aset frontend | Selesai — `npm run build` sukses, `public/build` di-commit |
 | Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
-| Test | Lulus — 49 test, 215 assertion |
-| Peran & RBAC | Selesai — login username, akun staf, peran dinamis, katalog permission, `php artisan pkl:admin` |
-| Skema database Fase 1 | Sebagian — `users`, `roles`, `permissions`; tabel PKL menyusul |
-| Dependensi Fase 1 | Belum — `maatwebsite/excel`, `react-leaflet`, Kokonut UI, `spatie/laravel-pdf` |
+| Test suite | Lulus — 52 test, 222 assertion, PHPStan level 5 (0 error), Pint clean |
+| Fase 1 (Autentikasi & RBAC) | **Selesai** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
+| Skema database Fase 1 | Selesai untuk fondasi akun (`users`, `roles`, `permissions`, `role_has_permissions`, `sessions`); tabel PKL (master data & absensi) menyusul di iterasi berikutnya |
+| Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`), `motion`, `lucide-react` |
+| Dependensi Lanjutan | Menyusul pada modul PKL — `maatwebsite/excel`, `react-leaflet`, `spatie/laravel-pdf` |
 
 Dokumentasi setup dan deploy ada di `README.md`.
 
