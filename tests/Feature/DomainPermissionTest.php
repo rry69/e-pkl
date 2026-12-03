@@ -1,0 +1,80 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Permission as PermissionEnum;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
+use Tests\TestCase;
+
+class DomainPermissionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolePermissionSeeder::class);
+    }
+
+    public function test_all_domain_permissions_are_registered(): void
+    {
+        $expected = [
+            'academic_years.view',
+            'academic_years.manage',
+            'students.view',
+            'students.manage',
+            'classes.manage',
+            'majors.manage',
+        ];
+
+        foreach ($expected as $permission) {
+            $this->assertDatabaseHas('permissions', [
+                'name' => $permission,
+                'guard_name' => 'web',
+            ]);
+            $this->assertContains($permission, PermissionEnum::values());
+        }
+    }
+
+    public function test_admin_has_all_domain_permissions(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->assertTrue($admin->can('academic_years.view'));
+        $this->assertTrue($admin->can('academic_years.manage'));
+        $this->assertTrue($admin->can('students.view'));
+        $this->assertTrue($admin->can('students.manage'));
+        $this->assertTrue($admin->can('classes.manage'));
+        $this->assertTrue($admin->can('majors.manage'));
+    }
+
+    public function test_guru_has_students_view_permission_only_from_master_domain(): void
+    {
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+
+        $this->assertTrue($guru->can('students.view'));
+        $this->assertFalse($guru->can('academic_years.manage'));
+        $this->assertFalse($guru->can('students.manage'));
+        $this->assertFalse($guru->can('classes.manage'));
+        $this->assertFalse($guru->can('majors.manage'));
+    }
+
+    public function test_peserta_has_no_master_domain_permissions(): void
+    {
+        $peserta = User::factory()->create();
+        $peserta->assignRole('peserta');
+
+        $this->assertFalse($peserta->can('academic_years.view'));
+        $this->assertFalse($peserta->can('academic_years.manage'));
+        $this->assertFalse($peserta->can('students.view'));
+        $this->assertFalse($peserta->can('students.manage'));
+        $this->assertFalse($peserta->can('classes.manage'));
+        $this->assertFalse($peserta->can('majors.manage'));
+    }
+}

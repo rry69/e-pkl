@@ -16,6 +16,15 @@ enum Permission: string
 
     case SecurityTwoFactor = 'security.two_factor';
 
+    case AcademicYearsView = 'academic_years.view';
+    case AcademicYearsManage = 'academic_years.manage';
+
+    case StudentsView = 'students.view';
+    case StudentsManage = 'students.manage';
+
+    case ClassesManage = 'classes.manage';
+    case MajorsManage = 'majors.manage';
+
     public function label(): string
     {
         return match ($this) {
@@ -27,6 +36,12 @@ enum Permission: string
             self::RolesView => 'Lihat peran',
             self::RolesManage => 'Kelola peran dan hak akses',
             self::SecurityTwoFactor => 'Kelola 2FA dan passkey',
+            self::AcademicYearsView => 'Lihat tahun ajaran',
+            self::AcademicYearsManage => 'Kelola tahun ajaran',
+            self::StudentsView => 'Lihat data peserta',
+            self::StudentsManage => 'Kelola data peserta',
+            self::ClassesManage => 'Kelola master kelas',
+            self::MajorsManage => 'Kelola master jurusan',
         };
     }
 
@@ -41,6 +56,12 @@ enum Permission: string
             self::RolesView,
             self::RolesManage => 'Peran & Hak Akses',
             self::SecurityTwoFactor => 'Keamanan',
+            self::AcademicYearsView,
+            self::AcademicYearsManage => 'Tahun Ajaran',
+            self::StudentsView,
+            self::StudentsManage => 'Peserta',
+            self::ClassesManage,
+            self::MajorsManage => 'Data Master',
         };
     }
 
