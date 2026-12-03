@@ -16,7 +16,7 @@ class ClassroomFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->unique()->randomElement(['X', 'XI', 'XII']) . ' ' . fake()->unique()->word(),
+            'name' => fake()->unique()->randomElement(['X', 'XI', 'XII']).' '.fake()->unique()->word(),
             'is_active' => true,
         ];
     }

@@ -5,6 +5,7 @@ use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,6 +62,19 @@ Route::middleware('auth')->group(function () {
         Route::post('majors', [MajorController::class, 'store'])->name('majors.store');
         Route::patch('majors/{major}', [MajorController::class, 'update'])->name('majors.update');
         Route::delete('majors/{major}', [MajorController::class, 'destroy'])->name('majors.destroy');
+    });
+
+    Route::get('students', [StudentController::class, 'index'])
+        ->middleware('permission:students.view')
+        ->name('students.index');
+
+    Route::middleware('permission:students.manage')->group(function () {
+        Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
+        Route::post('students', [StudentController::class, 'store'])->name('students.store');
+        Route::get('students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
+        Route::patch('students/{student}', [StudentController::class, 'update'])->name('students.update');
+        Route::delete('students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
+        Route::post('students/{student}/reset-password', [StudentController::class, 'resetPassword'])->name('students.reset-password');
     });
 });
 

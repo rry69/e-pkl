@@ -18,9 +18,9 @@ class AcademicYearFactory extends Factory
         $year = fake()->unique()->numberBetween(2020, 2035);
 
         return [
-            'name' => "{$year}/" . ($year + 1),
+            'name' => "{$year}/".($year + 1),
             'start_date' => "{$year}-07-01",
-            'end_date' => ($year + 1) . '-06-30',
+            'end_date' => ($year + 1).'-06-30',
             'is_active' => false,
         ];
     }

@@ -6,7 +6,6 @@ use App\Enums\Permission as PermissionEnum;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class DomainPermissionTest extends TestCase

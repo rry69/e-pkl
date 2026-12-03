@@ -31,7 +31,7 @@ class AcademicYearController extends Controller
                 'auto_deactivate' => $autoDeactivate,
             ],
             'can' => [
-                'manage' => $request->user()?->can('academic_years.manage') ?? false,
+                'manage' => (bool) $request->user()->can('academic_years.manage'),
             ],
         ]);
     }
