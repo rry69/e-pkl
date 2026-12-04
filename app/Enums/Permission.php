@@ -25,6 +25,9 @@ enum Permission: string
     case ClassesManage = 'classes.manage';
     case MajorsManage = 'majors.manage';
 
+    case PlacesView = 'places.view';
+    case PlacesManage = 'places.manage';
+
     public function label(): string
     {
         return match ($this) {
@@ -42,6 +45,8 @@ enum Permission: string
             self::StudentsManage => 'Kelola data peserta',
             self::ClassesManage => 'Kelola master kelas',
             self::MajorsManage => 'Kelola master jurusan',
+            self::PlacesView => 'Lihat tempat magang',
+            self::PlacesManage => 'Kelola tempat magang',
         };
     }
 
@@ -62,6 +67,8 @@ enum Permission: string
             self::StudentsManage => 'Peserta',
             self::ClassesManage,
             self::MajorsManage => 'Data Master',
+            self::PlacesView,
+            self::PlacesManage => 'Tempat Magang',
         };
     }
 

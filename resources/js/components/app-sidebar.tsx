@@ -7,6 +7,7 @@ import {
     GraduationCap,
     School,
     BookOpen,
+    Building2,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -66,6 +67,15 @@ export function AppSidebar() {
                       title: 'Master Jurusan',
                       href: '/majors',
                       icon: BookOpen,
+                  },
+              ]
+            : []),
+        ...(can('places.view') || can('places.manage')
+            ? [
+                  {
+                      title: 'Tempat Magang',
+                      href: '/places',
+                      icon: Building2,
                   },
               ]
             : []),

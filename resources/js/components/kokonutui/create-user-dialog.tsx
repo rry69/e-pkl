@@ -135,15 +135,14 @@ export function CreateUserDialog({
                             <InputError message={form.errors.email} />
                         </div>
 
-                        {/* Mode Password Card */}
-                        <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
-                            <div className="flex items-center justify-between">
+                        <div className="rounded-lg border bg-muted/20 divide-y">
+                            <div className="flex items-center justify-between gap-4 p-4">
                                 <div className="space-y-0.5">
-                                    <Label className="text-xs font-medium cursor-pointer">
+                                    <Label className="text-sm font-medium">
                                         Generate Password Otomatis
                                     </Label>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        Sistem akan membuat password acak aman 12 karakter.
+                                    <p className="text-xs text-muted-foreground">
+                                        Sistem membuat password acak aman 12 karakter.
                                     </p>
                                 </div>
                                 <SmoothSwitch
@@ -154,8 +153,24 @@ export function CreateUserDialog({
                                 />
                             </div>
 
+                            <div className="flex items-center justify-between gap-4 p-4">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="create-user-active" className="text-sm font-medium cursor-pointer">
+                                        Status Akun Aktif
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Pengguna dapat langsung masuk ke aplikasi jika aktif.
+                                    </p>
+                                </div>
+                                <SmoothSwitch
+                                    id="create-user-active"
+                                    checked={form.data.is_active}
+                                    onCheckedChange={(checked) => form.setData("is_active", checked)}
+                                />
+                            </div>
+
                             {form.data.password_mode === "manual" && (
-                                <div className="pt-3 border-t space-y-3 animate-in fade-in-50 duration-150">
+                                <div className="p-4 space-y-3 animate-in fade-in-50 duration-150">
                                     <div className="space-y-2">
                                         <Label htmlFor="create-user-pwd">Password Baru *</Label>
                                         <PasswordInput
@@ -177,23 +192,6 @@ export function CreateUserDialog({
                                     </div>
                                 </div>
                             )}
-                        </div>
-
-                        {/* Switch Status Aktif */}
-                        <div className="flex items-center justify-between rounded-xl border p-3.5 bg-muted/20">
-                            <div className="space-y-0.5">
-                                <Label htmlFor="create-user-active" className="cursor-pointer text-xs font-medium">
-                                    Status Akun Aktif
-                                </Label>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Pengguna dapat langsung masuk ke aplikasi jika aktif.
-                                </p>
-                            </div>
-                            <SmoothSwitch
-                                id="create-user-active"
-                                checked={form.data.is_active}
-                                onCheckedChange={(checked) => form.setData("is_active", checked)}
-                            />
                         </div>
                     </div>
 

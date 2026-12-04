@@ -6,6 +6,11 @@ import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
 import { Button } from '@/components/ui/button';
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
     Table,
     TableBody,
     TableCell,
@@ -92,10 +97,19 @@ export default function ClassroomsIndex({ classrooms }: Props) {
                         </p>
                     </div>
 
-                    <Button onClick={openCreateDialog} className="gap-2 shadow-sm">
-                        <Plus className="size-4" />
-                        Tambah Kelas
-                    </Button>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                onClick={openCreateDialog}
+                                size="icon"
+                                aria-label="Tambah Kelas"
+                                className="shadow-sm"
+                            >
+                                <Plus className="size-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Tambah Kelas</TooltipContent>
+                    </Tooltip>
                 </div>
 
                 <div className="rounded-xl border bg-card shadow-xs overflow-hidden">
@@ -130,6 +144,7 @@ export default function ClassroomsIndex({ classrooms }: Props) {
                                                 <StatusBadge
                                                     status={item.is_active ? 'active' : 'inactive'}
                                                     label={item.is_active ? 'Aktif' : 'Nonaktif'}
+                                                    showDot={false}
                                                 />
                                             </TableCell>
                                             <TableCell>

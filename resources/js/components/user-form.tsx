@@ -25,6 +25,8 @@ type Props = {
     roles: RoleOption[];
     user?: UserRow;
     isSelf?: boolean;
+    onSuccess?: () => void;
+    onCancel?: () => void;
 };
 
 type FormData = {
@@ -38,7 +40,7 @@ type FormData = {
     password_confirmation: string;
 };
 
-export function UserForm({ roles, user, isSelf = false }: Props) {
+export function UserForm({ roles, user, isSelf = false, onSuccess, onCancel }: Props) {
     const isEdit = user !== undefined;
 
     const form = useForm<FormData>({
@@ -56,9 +58,9 @@ export function UserForm({ roles, user, isSelf = false }: Props) {
         event.preventDefault();
 
         if (isEdit) {
-            form.patch(`/users/${user.id}`);
+            form.patch(`/users/${user.id}`, { onSuccess });
         } else {
-            form.post('/users');
+            form.post('/users', { onSuccess });
         }
     };
 
@@ -193,9 +195,15 @@ export function UserForm({ roles, user, isSelf = false }: Props) {
                 <Button type="submit" disabled={form.processing}>
                     Simpan
                 </Button>
-                <Button variant="ghost" asChild>
-                    <Link href="/users">Batal</Link>
-                </Button>
+                {onCancel ? (
+                    <Button type="button" variant="ghost" onClick={onCancel}>
+                        Batal
+                    </Button>
+                ) : (
+                    <Button variant="ghost" asChild>
+                        <Link href="/users">Batal</Link>
+                    </Button>
+                )}
                 {isEdit && !isSelf && user && (
                     <HoldButton
                         variant="red"

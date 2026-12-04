@@ -15,7 +15,7 @@ export function StatusBadge({
     status,
     label,
     className,
-    showDot = true,
+    showDot = false,
 }: StatusBadgeProps) {
     const config = {
         active: {

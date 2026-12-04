@@ -30,4 +30,29 @@ class PasswordConfirmationTest extends TestCase
 
         $response->assertRedirect(route('login'));
     }
+
+    public function test_settings_confirm_password_returns_to_requested_page()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('settings.password.confirm'), [
+                'password' => 'password',
+                'return_to' => route('security.edit'),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('security.edit'));
+    }
+
+    public function test_settings_confirm_password_rejects_cross_origin_return_url()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('settings.password.confirm'), [
+                'password' => 'password',
+                'return_to' => 'https://evil.test/steal',
+            ])
+            ->assertForbidden();
+    }
 }

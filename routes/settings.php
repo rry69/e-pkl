@@ -4,10 +4,23 @@ use App\Http\Controllers\Settings\AdminSettingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
+
+    // Modal confirm needs to return to the current page; Fortify only reads url.intended.
+    Route::post('settings/confirm-password', function (Request $request) {
+        $returnTo = $request->validate(['return_to' => ['required', 'url']])['return_to'];
+
+        abort_unless(parse_url($returnTo, PHP_URL_HOST) === $request->getHost(), 403);
+
+        $request->session()->put('url.intended', $returnTo);
+
+        return app(ConfirmablePasswordController::class)->store($request);
+    })->name('settings.password.confirm');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');

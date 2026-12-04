@@ -1,8 +1,22 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { Pencil, Plus } from 'lucide-react';
+import { RoleForm, type PermissionGroups } from '@/components/role-form';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Table,
     TableBody,
@@ -19,14 +33,18 @@ export type RoleRow = {
     label: string;
     users_count: number;
     permissions_count: number;
+    permissions: string[];
 };
 
 type Props = {
     roles: RoleRow[];
+    permissionGroups: PermissionGroups;
 };
 
-export default function RolesIndex({ roles }: Props) {
+export default function RolesIndex({ roles, permissionGroups }: Props) {
     const { can } = usePermissions();
+    const [createOpen, setCreateOpen] = useState(false);
+    const [editingRole, setEditingRole] = useState<RoleRow | null>(null);
 
     const destroy = (role: RoleRow) => {
         if (confirm(`Hapus peran ${role.label}?`)) {
@@ -50,9 +68,18 @@ export default function RolesIndex({ roles }: Props) {
                     </div>
 
                     {can('roles.manage') && (
-                        <Button asChild>
-                            <Link href="/roles/create">Tambah peran</Link>
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={() => setCreateOpen(true)}
+                                    size="icon"
+                                    aria-label="Tambah peran"
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tambah peran</TooltipContent>
+                        </Tooltip>
                     )}
                 </div>
 
@@ -97,14 +124,10 @@ export default function RolesIndex({ roles }: Props) {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    asChild
                                                     title="Ubah"
+                                                    onClick={() => setEditingRole(role)}
                                                 >
-                                                    <Link
-                                                        href={`/roles/${role.id}/edit`}
-                                                    >
-                                                        <Pencil />
-                                                    </Link>
+                                                    <Pencil />
                                                 </Button>
                                                 {role.name !== 'admin' && (
                                                     <HoldButton
@@ -128,6 +151,46 @@ export default function RolesIndex({ roles }: Props) {
                     </Table>
                 </div>
             </div>
+
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Tambah peran</DialogTitle>
+                        <DialogDescription>
+                            Pilih hak akses yang melekat pada peran ini.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <RoleForm
+                        permissionGroups={permissionGroups}
+                        onSuccess={() => setCreateOpen(false)}
+                        onCancel={() => setCreateOpen(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={editingRole !== null}
+                onOpenChange={(open) => !open && setEditingRole(null)}
+            >
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Ubah peran</DialogTitle>
+                        <DialogDescription>
+                            Perbarui nama dan hak akses peran {editingRole?.label}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {editingRole && (
+                        <RoleForm
+                            key={editingRole.id}
+                            role={editingRole}
+                            permissionGroups={permissionGroups}
+                            locked={editingRole.name === 'admin'}
+                            onSuccess={() => setEditingRole(null)}
+                            onCancel={() => setEditingRole(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

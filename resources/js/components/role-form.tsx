@@ -24,9 +24,11 @@ type Props = {
     role?: RoleDetail;
     permissionGroups: PermissionGroups;
     locked?: boolean;
+    onSuccess?: () => void;
+    onCancel?: () => void;
 };
 
-export function RoleForm({ role, permissionGroups, locked = false }: Props) {
+export function RoleForm({ role, permissionGroups, locked = false, onSuccess, onCancel }: Props) {
     const isEdit = role !== undefined;
 
     const form = useForm({
@@ -48,14 +50,14 @@ export function RoleForm({ role, permissionGroups, locked = false }: Props) {
         event.preventDefault();
 
         if (isEdit) {
-            form.patch(`/roles/${role.id}`);
+            form.patch(`/roles/${role.id}`, { onSuccess });
         } else {
-            form.post('/roles');
+            form.post('/roles', { onSuccess });
         }
     };
 
     return (
-        <form onSubmit={submit} className="max-w-2xl space-y-6">
+        <form onSubmit={submit} className="space-y-6">
             {locked && (
                 <Alert>
                     <AlertTitle>Peran admin terkunci</AlertTitle>
@@ -134,15 +136,25 @@ export function RoleForm({ role, permissionGroups, locked = false }: Props) {
                 <InputError message={form.errors.permissions} />
             </div>
 
-            {!locked && (
+            {(!locked || onCancel) && (
                 <div className="flex flex-wrap items-center gap-3">
-                    <Button type="submit" disabled={form.processing}>
-                        Simpan
-                    </Button>
-                    <Button variant="ghost" asChild>
-                        <Link href="/roles">Batal</Link>
-                    </Button>
-                    {isEdit && role && role.name !== 'admin' && (
+                    {!locked && (
+                        <Button type="submit" disabled={form.processing}>
+                            {form.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    )}
+                    {onCancel ? (
+                        <Button type="button" variant="ghost" onClick={onCancel}>
+                            Batal
+                        </Button>
+                    ) : (
+                        !onSuccess && (
+                            <Button variant="ghost" asChild>
+                                <Link href="/roles">Batal</Link>
+                            </Button>
+                        )
+                    )}
+                    {!locked && isEdit && role && role.name !== 'admin' && (
                         <HoldButton
                             variant="red"
                             holdingLabel="Tahan..."

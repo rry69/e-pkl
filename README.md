@@ -8,7 +8,8 @@ Web responsif (mobile-first), Laravel 13 + Inertia 3 + React 19 + TypeScript + T
 
 - [x] **Fase 1.1 — Fondasi Autentikasi & RBAC**: Selesai & Terverifikasi (login username, peran dinamis, Kokonut UI hold-to-delete user & role, banner emerald password sementara, CLI `php artisan pkl:admin`, 52 test lulus).
 - [x] **Fase 1.2 — Data Master Peserta & Tahun Ajaran**: Selesai & Terverifikasi (Tahun ajaran aktif/riwayat, master kelas & jurusan terpisah, CRUD peserta dengan akun otomatis, import spreadsheet Excel per baris atomik & laporan kegagalan, Kokonut UI StatusBadge & SmoothSwitch, 97 test lulus).
-- [ ] **Fase 1.3 — Tempat Magang & Penempatan**: Tempat magang, pembimbing, pengajuan & persetujuan penempatan.
+- [x] **Fase 1.3a — Master Tempat Magang**: Implementasi selesai; CRUD DUDI, kuota, koordinat, radius absensi, status aktif, peta Leaflet, pencarian lokasi, permission, dan validasi tersedia. Verifikasi browser manual masih tersisa.
+- [ ] **Fase 1.3b — Penempatan**: Pengajuan siswa, pembimbing, pengecekan kuota, dan persetujuan guru.
 - [ ] **Fase 1.4 — Absensi GPS & Jurnal Harian**: Check-in/out radius, koreksi guru, validasi jurnal harian, dashboard monitoring.
 - [ ] **Fase 2 — Penilaian & Dokumen**: Penilaian dua komponen berbobot, cetak sertifikat & surat otomatis PDF.
 

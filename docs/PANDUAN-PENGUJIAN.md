@@ -154,6 +154,7 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 | 11 | Skenario K | Pendaftaran peserta manual & pembuatan akun login otomatis berbasis NISN | [x] LULUS | Akun peserta role `peserta` terbuat dengan password banner emerald |
 | 12 | Skenario L | Import peserta via Excel, download template, & laporan baris gagal | [x] LULUS | Baris valid tersimpan, baris invalid dilaporkan detail per nomor baris |
 | 13 | Skenario M | Pembatasan hak akses guru (hanya lihat) vs admin (kelola) | [x] LULUS | Guru melihat data tanpa tombol tambah/edit/hapus/import |
+| 14 | Skenario N | Master tempat magang: CRUD, validasi koordinat/radius/kuota, akses guru & peserta | [ ] BELUM | Perlu verifikasi browser; otomatis lulus `PlaceManagementTest` |
 
 ---
 
@@ -203,4 +204,22 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 
 ---
 
-**Kesimpulan:** Fase 1 dan Fase 1.2 (Tahun Ajaran, Master Data, Peserta PKL, dan Import Excel) dinyatakan **SELESAI dan SIAP PRODUKSI**.
+### Skenario N: Master Tempat Magang/DUDI (`/places`)
+1. Login sebagai admin, buka menu **Tempat Magang** (`/places`).
+2. Klik **Tambah Tempat Magang**, isi nama, alamat, kontak, kuota, dan radius. Saat modal dibuka, browser meminta izin lokasi dan peta otomatis mengarah ke lokasi Anda (jika diizinkan). Alternatifnya, ketik lokasi di kolom pencarian lalu tekan **Enter/Cari**, klik peta, geser pin, atau tekan **Tandai titik ini** (pin menempel di tengah peta, peta tetap bisa digeser/di-zoom) lalu **Konfirmasi titik**; pastikan latitude dan longitude terisi otomatis. Simpan.
+3. **Ekspektasi**: data tampil di tabel dengan status **Aktif**.
+4. Ubah data, misalnya kuota dan radius, lalu simpan.
+5. Coba simpan nama yang sama dengan perbedaan spasi/huruf besar-kecil.
+6. **Ekspektasi**: ditolak dengan pesan "Nama tempat magang sudah terdaftar."
+7. Coba isi latitude `91`, longitude `-181`, radius `0`, dan kuota `0`.
+8. **Ekspektasi**: setiap field ditolak dengan pesan validasi Indonesia.
+9. Nonaktifkan tempat magang; pastikan tetap tampil di daftar dengan status **Nonaktif**.
+10. Hapus tempat magang yang belum dipakai menggunakan tombol tahan **Hapus**.
+11. Login sebagai guru pembimbing: menu dan daftar terlihat, tetapi tombol tambah/edit/hapus tidak ada.
+12. Login sebagai peserta dan buka `/places` langsung.
+13. **Ekspektasi**: guru mendapat HTTP 403 saat memanggil endpoint kelola; peserta mendapat HTTP 403.
+14. Kecilkan viewport ke 360px; pastikan tabel dapat digeser horizontal dan modal tidak melebar keluar layar.
+
+---
+
+**Kesimpulan:** Fase 1.1, Fase 1.2, dan Fase 1.3a (master tempat magang) lulus verifikasi otomatis. Skenario N masih perlu dijalankan manual di browser. Modal Settings dari menu profil juga masih perlu verifikasi browser untuk alur tab Keamanan, konfirmasi password, simpan perubahan, scroll internal, dan transisi tanpa scrollbar horizontal. Setelah itu, fase berikutnya adalah Fase 1.3b (penempatan siswa dan persetujuan guru).

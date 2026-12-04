@@ -27,6 +27,6 @@ class ProfileController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profil diperbarui.')]);
 
-        return to_route('profile.edit');
+        return back(fallback: route('profile.edit'));
     }
 }

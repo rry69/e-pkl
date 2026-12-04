@@ -22,6 +22,8 @@ enum tersebut lalu menjalankan `php artisan db:seed --class=RolePermissionSeeder
 | `students.manage` | Peserta | Buat, ubah, hapus, dan import data peserta |
 | `classes.manage` | Data Master | Kelola data master kelas |
 | `majors.manage` | Data Master | Kelola data master jurusan |
+| `places.view` | Tempat Magang | Lihat daftar tempat magang |
+| `places.manage` | Tempat Magang | Buat, ubah, nonaktifkan, dan hapus tempat magang |
 
 Scope akses adalah bagian dari permission, bukan cek nama peran. Dashboard memakai scope
 terluas yang dimiliki akun: `view_all`, lalu `view_assigned`, lalu `view_own`. Akun tanpa salah
@@ -34,7 +36,7 @@ Seeder (`RolePermissionSeeder`) membuat:
 | Peran | Kode | Permission awal |
 |---|---|---|
 | Admin | `admin` | Seluruh katalog, selalu disinkronkan saat seed |
-| Guru Pembimbing | `guru` | `dashboard.view_assigned`, `security.two_factor`, `students.view` |
+| Guru Pembimbing | `guru` | `dashboard.view_assigned`, `security.two_factor`, `students.view`, `places.view` |
 | Pembimbing Lapangan | `pembimbing_lapangan` | `dashboard.view_assigned`, `security.two_factor` |
 | Peserta | `peserta` | `dashboard.view_own` |
 

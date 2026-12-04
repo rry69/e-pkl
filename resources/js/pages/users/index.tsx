@@ -1,12 +1,26 @@
 import { useState } from 'react';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Eye, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { UserForm } from '@/components/user-form';
 import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
 import { CreateUserDialog } from '@/components/kokonutui/create-user-dialog';
+import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Table,
     TableBody,
@@ -39,6 +53,7 @@ export default function UsersIndex({ users, roles = [] }: Props) {
     const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
     const [accountDialogOpen, setAccountDialogOpen] = useState(false);
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<UserRow | null>(null);
 
     const resetPassword = (user: UserRow) => {
         if (confirm(`Reset password untuk ${user.username}?`)) {
@@ -66,10 +81,19 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                     </div>
 
                     {can('users.manage') && (
-                        <Button onClick={() => setCreateDialogOpen(true)} className="gap-2 shadow-xs">
-                            <Plus className="size-4" />
-                            Tambah pengguna
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={() => setCreateDialogOpen(true)}
+                                    size="icon"
+                                    aria-label="Tambah pengguna"
+                                    className="shadow-xs"
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tambah pengguna</TooltipContent>
+                        </Tooltip>
                     )}
                 </div>
 
@@ -121,18 +145,12 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                                         {user.role?.label ?? '-'}
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex flex-wrap gap-1">
-                                            <Badge
-                                                variant={
-                                                    user.is_active
-                                                        ? 'secondary'
-                                                        : 'destructive'
-                                                }
-                                            >
-                                                {user.is_active
-                                                    ? 'Aktif'
-                                                    : 'Nonaktif'}
-                                            </Badge>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <StatusBadge
+                                                status={user.is_active ? 'active' : 'inactive'}
+                                                label={user.is_active ? 'Aktif' : 'Nonaktif'}
+                                                showDot={false}
+                                            />
                                             {user.must_change_password && (
                                                 <Badge variant="outline">
                                                     Wajib ganti password
@@ -165,14 +183,10 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    asChild
                                                     title="Ubah"
+                                                    onClick={() => setEditingUser(user)}
                                                 >
-                                                    <Link
-                                                        href={`/users/${user.id}/edit`}
-                                                    >
-                                                        <Pencil />
-                                                    </Link>
+                                                    <Pencil />
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
@@ -217,6 +231,30 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                     onOpenChange={setCreateDialogOpen}
                     roles={roles}
                 />
+
+                <Dialog
+                    open={editingUser !== null}
+                    onOpenChange={(open) => !open && setEditingUser(null)}
+                >
+                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>Ubah pengguna</DialogTitle>
+                            <DialogDescription>
+                                Perbarui data akun {editingUser?.username}.
+                            </DialogDescription>
+                        </DialogHeader>
+                        {editingUser && (
+                            <UserForm
+                                key={editingUser.id}
+                                user={editingUser}
+                                roles={roles}
+                                isSelf={editingUser.id === auth.user?.id}
+                                onSuccess={() => setEditingUser(null)}
+                                onCancel={() => setEditingUser(null)}
+                            />
+                        )}
+                    </DialogContent>
+                </Dialog>
             </div>
         </>
     );

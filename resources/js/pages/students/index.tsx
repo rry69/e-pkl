@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     Plus,
     Pencil,
@@ -17,7 +17,21 @@ import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
 import { AccountDetailDialog, type AccountDetailData } from '@/components/kokonutui/account-detail-dialog';
 import { CreateStudentDialog } from '@/components/kokonutui/create-student-dialog';
+import { ImportStudentsDialog, type ImportResult } from '@/components/kokonutui/import-students-dialog';
+import { StudentForm, type StudentDetail } from '@/components/student-form';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Table,
@@ -75,6 +89,7 @@ type Props = {
     classrooms: OptionItem[];
     majors: OptionItem[];
     defaultAcademicYearId?: number;
+    importResult?: ImportResult | null;
     can: {
         manage: boolean;
     };
@@ -87,6 +102,7 @@ export default function StudentsIndex({
     classrooms,
     majors,
     defaultAcademicYearId,
+    importResult,
     can,
 }: Props) {
     const [search, setSearch] = useState(filters.search || '');
@@ -96,6 +112,8 @@ export default function StudentsIndex({
     const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
     const [accountDialogOpen, setAccountDialogOpen] = useState(false);
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
+    const [importDialogOpen, setImportDialogOpen] = useState(false);
+    const [editingStudent, setEditingStudent] = useState<StudentDetail | null>(null);
 
     const handleShowAccount = (item: StudentItem) => {
         setSelectedAccount({
@@ -169,20 +187,29 @@ export default function StudentsIndex({
 
                     {can.manage && (
                         <div className="flex items-center gap-2">
-                            <Button asChild variant="outline" className="gap-2 shadow-sm">
-                                <Link href="/students/import">
-                                    <FileSpreadsheet className="size-4" />
-                                    Import Excel
-                                </Link>
-                            </Button>
                             <Button
                                 type="button"
-                                onClick={() => setCreateDialogOpen(true)}
+                                variant="outline"
                                 className="gap-2 shadow-sm"
+                                onClick={() => setImportDialogOpen(true)}
                             >
-                                <Plus className="size-4" />
-                                Tambah Peserta
+                                <FileSpreadsheet className="size-4" />
+                                Import Excel
                             </Button>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        onClick={() => setCreateDialogOpen(true)}
+                                        size="icon"
+                                        aria-label="Tambah Peserta"
+                                        className="shadow-sm"
+                                    >
+                                        <Plus className="size-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Tambah Peserta</TooltipContent>
+                            </Tooltip>
                         </div>
                     )}
                 </div>
@@ -365,15 +392,26 @@ export default function StudentsIndex({
                                                             </Button>
 
                                                             <Button
-                                                                asChild
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 title="Ubah Data"
                                                                 className="size-8"
+                                                                onClick={() =>
+                                                                    setEditingStudent({
+                                                                        id: item.id,
+                                                                        name: item.name,
+                                                                        nisn: item.nisn,
+                                                                        nis: item.nis,
+                                                                        gender: item.gender,
+                                                                        phone: item.phone,
+                                                                        academic_year_id: item.academic_year.id,
+                                                                        classroom_id: item.classroom.id,
+                                                                        major_id: item.major.id,
+                                                                        is_active: item.user?.is_active ?? true,
+                                                                    })
+                                                                }
                                                             >
-                                                                <Link href={`/students/${item.id}/edit`}>
-                                                                    <Pencil className="size-4" />
-                                                                </Link>
+                                                                <Pencil className="size-4" />
                                                             </Button>
 
                                                             <HoldButton
@@ -424,6 +462,17 @@ export default function StudentsIndex({
                     account={selectedAccount}
                 />
 
+                {/* Import Students Dialog */}
+                <ImportStudentsDialog
+                    open={importDialogOpen}
+                    onOpenChange={setImportDialogOpen}
+                    academicYears={academicYears}
+                    classrooms={classrooms}
+                    majors={majors}
+                    defaultAcademicYearId={defaultAcademicYearId}
+                    importResult={importResult}
+                />
+
                 {/* Create Student Dialog */}
                 <CreateStudentDialog
                     open={createDialogOpen}
@@ -433,6 +482,31 @@ export default function StudentsIndex({
                     majors={majors}
                     defaultAcademicYearId={defaultAcademicYearId}
                 />
+
+                <Dialog
+                    open={editingStudent !== null}
+                    onOpenChange={(open) => !open && setEditingStudent(null)}
+                >
+                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Ubah peserta</DialogTitle>
+                            <DialogDescription>
+                                Perubahan nama dan NISN otomatis memperbarui akun login siswa.
+                            </DialogDescription>
+                        </DialogHeader>
+                        {editingStudent && (
+                            <StudentForm
+                                key={editingStudent.id}
+                                student={editingStudent}
+                                academicYears={academicYears}
+                                classrooms={classrooms}
+                                majors={majors}
+                                onSuccess={() => setEditingStudent(null)}
+                                onCancel={() => setEditingStudent(null)}
+                            />
+                        )}
+                    </DialogContent>
+                </Dialog>
             </div>
         </>
     );

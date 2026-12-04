@@ -3,8 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Models\Role;
+use App\Enums\Permission as PermissionEnum;
+use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Middleware;
+use Laravel\Fortify\Features;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -68,6 +72,50 @@ class HandleInertiaRequests extends Middleware
                     ];
                 },
             ],
+            'profileSettings' => function () use ($request): array {
+                $user = $request->user();
+
+                if (! $user) {
+                    return [];
+                }
+
+                $settings = [
+                    'admin' => $user->can('academic_years.manage') ? [
+                        'settings' => [
+                            'auto_deactivate' => (bool) Setting::get('auto_deactivate_previous_academic_year', true),
+                        ],
+                    ] : null,
+                    'security' => null,
+                ];
+
+                $confirmedAt = $request->session()->get('auth.password_confirmed_at');
+
+                if ($user->can(PermissionEnum::SecurityTwoFactor->value)
+                    && $confirmedAt
+                    && $confirmedAt >= now()->subSeconds(config('auth.password_timeout', 900))->timestamp) {
+                    $canManageTwoFactor = Features::canManageTwoFactorAuthentication();
+                    $canManagePasskeys = Features::canManagePasskeys();
+                    $settings['security'] = [
+                        'canManageTwoFactor' => $canManageTwoFactor,
+                        'canManagePasskeys' => $canManagePasskeys,
+                        'passkeys' => $canManagePasskeys ? $user->passkeys()
+                            ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
+                            ->latest()->get()->map(fn ($passkey) => [
+                                'id' => $passkey->id,
+                                'name' => $passkey->name,
+                                'authenticator' => $passkey->authenticator,
+                                'created_at_diff' => $passkey->created_at->diffForHumans(),
+                                'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+                            ])->values()->all() : [],
+                        'mustChangePassword' => $user->must_change_password,
+                        'passwordRules' => Password::defaults()->toPasswordRulesString(),
+                        'twoFactorEnabled' => $canManageTwoFactor && $user->hasEnabledTwoFactorAuthentication(),
+                        'requiresConfirmation' => $canManageTwoFactor && Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm'),
+                    ];
+                }
+
+                return $settings;
+            },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

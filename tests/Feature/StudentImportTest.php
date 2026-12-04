@@ -70,7 +70,7 @@ class StudentImportTest extends TestCase
                 'academic_year_id' => $year->id,
                 'file' => $file,
             ])
-            ->assertRedirect(route('students.import'))
+            ->assertRedirect(route('students.index'))
             ->assertSessionHas('import_result');
 
         $result = session('import_result');
@@ -115,7 +115,7 @@ class StudentImportTest extends TestCase
                 'academic_year_id' => $year->id,
                 'file' => $file,
             ])
-            ->assertRedirect(route('students.import'))
+            ->assertRedirect(route('students.index'))
             ->assertSessionHas('import_result');
 
         $result = session('import_result');
@@ -124,6 +124,31 @@ class StudentImportTest extends TestCase
 
         $this->assertDatabaseHas('students', ['nisn' => '0051110004']);
         $this->assertDatabaseMissing('students', ['name' => 'Kelas Tidak Ada']);
+    }
+
+    public function test_admin_can_import_manual_sheet_rows(): void
+    {
+        $admin = $this->admin();
+        $year = AcademicYear::factory()->active()->create();
+        Classroom::create(['name' => 'XII RPL 1', 'is_active' => true]);
+        Major::create(['name' => 'Rekayasa Perangkat Lunak', 'is_active' => true]);
+
+        $this->actingAs($admin)
+            ->post(route('students.import.manual'), [
+                'academic_year_id' => $year->id,
+                'rows' => [
+                    ['nisn' => '0051110010', 'nis' => '', 'nama' => 'Manual Valid', 'jenis_kelamin' => 'L', 'kelas' => 'XII RPL 1', 'jurusan' => 'Rekayasa Perangkat Lunak', 'no_hp' => ''],
+                    ['nisn' => '0051110011', 'nis' => '', 'nama' => 'Kelas Salah', 'jenis_kelamin' => 'P', 'kelas' => 'Tidak Ada', 'jurusan' => 'Rekayasa Perangkat Lunak', 'no_hp' => ''],
+                ],
+            ])
+            ->assertRedirect(route('students.index'))
+            ->assertSessionHas('import_result');
+
+        $result = session('import_result');
+        $this->assertEquals(1, $result['success_count']);
+        $this->assertEquals(1, $result['failed_count']);
+        $this->assertDatabaseHas('students', ['nisn' => '0051110010']);
+        $this->assertDatabaseMissing('students', ['nisn' => '0051110011']);
     }
 
     public function test_import_fails_validation_if_file_not_excel_or_empty(): void

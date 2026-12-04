@@ -21,6 +21,7 @@ class RoleController extends Controller
     {
         $roles = Role::withCount('users')
             ->withCount('permissions')
+            ->with('permissions:id,name')
             ->orderBy('name')
             ->get()
             ->map(fn (Role $role) => [
@@ -29,10 +30,12 @@ class RoleController extends Controller
                 'label' => $role->label ?? $role->name,
                 'users_count' => $role->users_count,
                 'permissions_count' => $role->permissions_count,
+                'permissions' => $role->permissions->pluck('name')->all(),
             ]);
 
         return Inertia::render('roles/index', [
             'roles' => $roles,
+            'permissionGroups' => PermissionEnum::grouped(),
         ]);
     }
 

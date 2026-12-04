@@ -28,6 +28,8 @@ class DomainPermissionTest extends TestCase
             'students.manage',
             'classes.manage',
             'majors.manage',
+            'places.view',
+            'places.manage',
         ];
 
         foreach ($expected as $permission) {
@@ -50,6 +52,8 @@ class DomainPermissionTest extends TestCase
         $this->assertTrue($admin->can('students.manage'));
         $this->assertTrue($admin->can('classes.manage'));
         $this->assertTrue($admin->can('majors.manage'));
+        $this->assertTrue($admin->can('places.view'));
+        $this->assertTrue($admin->can('places.manage'));
     }
 
     public function test_guru_has_students_view_permission_only_from_master_domain(): void
@@ -62,6 +66,8 @@ class DomainPermissionTest extends TestCase
         $this->assertFalse($guru->can('students.manage'));
         $this->assertFalse($guru->can('classes.manage'));
         $this->assertFalse($guru->can('majors.manage'));
+        $this->assertTrue($guru->can('places.view'));
+        $this->assertFalse($guru->can('places.manage'));
     }
 
     public function test_peserta_has_no_master_domain_permissions(): void
@@ -75,5 +81,7 @@ class DomainPermissionTest extends TestCase
         $this->assertFalse($peserta->can('students.manage'));
         $this->assertFalse($peserta->can('classes.manage'));
         $this->assertFalse($peserta->can('majors.manage'));
+        $this->assertFalse($peserta->can('places.view'));
+        $this->assertFalse($peserta->can('places.manage'));
     }
 }

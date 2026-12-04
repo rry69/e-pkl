@@ -6,6 +6,11 @@ import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
 import { Button } from '@/components/ui/button';
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
     Table,
     TableBody,
     TableCell,
@@ -117,10 +122,19 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
                     </div>
 
                     {can.manage && (
-                        <Button onClick={openCreateDialog} className="gap-2 shadow-sm">
-                            <Plus className="size-4" />
-                            Tambah Tahun Ajaran
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={openCreateDialog}
+                                    size="icon"
+                                    aria-label="Tambah Tahun Ajaran"
+                                    className="shadow-sm"
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tambah Tahun Ajaran</TooltipContent>
+                        </Tooltip>
                     )}
                 </div>
 
@@ -159,7 +173,8 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
                                             <TableCell>
                                                 <StatusBadge
                                                     status={year.is_active ? 'active' : 'inactive'}
-                                                    label={year.is_active ? 'Aktif' : 'Tidak Aktif'}
+                                                    label={year.is_active ? 'Aktif' : 'Nonaktif'}
+                                                    showDot={false}
                                                 />
                                             </TableCell>
                                             <TableCell>

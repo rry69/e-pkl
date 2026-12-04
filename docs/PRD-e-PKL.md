@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; Fase 1 (Autentikasi & Manajemen Pengguna/Peran) SELESAI |
+| Status | Disetujui; Fase 1.1 (Autentikasi & RBAC) SELESAI; Fase 1.2 (Data Master & Peserta) SELESAI; implementasi Fase 1.3a (Master Tempat Magang) selesai; fase aktif berikutnya Fase 1.3b (Penempatan) |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -172,7 +172,7 @@ Prioritas: **P0** wajib fase 1, **P1** penting fase 1, **P2** fase 2.
 | FR-B5 | CRUD pembimbing lapangan dan hubungkan ke tempat magang | P0 |
 | FR-B6 | CRUD guru pembimbing | P0 |
 | FR-B7 | Hubungkan guru pembimbing dan pembimbing lapangan ke peserta | P0 |
-| FR-B8 | Peta pemilih koordinat tempat magang (Leaflet + OpenStreetMap) | P1 |
+| FR-B8 | Peta pemilih koordinat tempat magang (Leaflet + OpenStreetMap, pencarian lokasi Nominatim, deteksi lokasi pengguna) | P1 |
 
 ### 7.3 Penempatan
 
@@ -297,7 +297,7 @@ Hosting produksi adalah **shared hosting cPanel**, sehingga:
 | Styling | Tailwind CSS v4 + shadcn/ui + Kokonut UI (registry shadcn) |
 | Animasi | Motion |
 | Build | Vite (`vp build`); aset di-build di lokal dan `public/build` di-commit karena cPanel tidak menjalankan Node; dijalankan lewat `start.bat` |
-| Peta | Leaflet + OpenStreetMap (`react-leaflet`) |
+| Peta | Leaflet + OpenStreetMap (pemilih koordinat di form tempat magang; pencarian alamat via Nominatim, butuh internet) |
 | Excel | `maatwebsite/excel` |
 | PDF | `spatie/laravel-pdf` dengan driver DOMPDF (Browsershot tidak bisa di shared hosting) |
 | Database | MySQL 8 / MariaDB |
@@ -389,8 +389,8 @@ Hosting produksi adalah **shared hosting cPanel**, sehingga:
 ### Fase 1 — Monitoring inti
 
 1. **Fondasi:** [x] autentikasi, peran dinamis, manajemen pengguna, Kokonut UI hold-to-delete & password banner (SELESAI).
-2. **Data master:** import peserta, tempat magang, pembimbing, tahun ajaran.
-3. **Penempatan:** pengajuan siswa dan persetujuan guru.
+2. **Data master:** [x] import peserta, [x] tempat magang, [ ] pembimbing, [x] tahun ajaran.
+3. **Penempatan:** pengajuan siswa, pemilihan pembimbing, pengecekan kuota, dan persetujuan guru.
 4. **Absensi:** check-in/out GPS, izin, koreksi.
 5. **Jurnal:** entri, validasi guru, target.
 6. **Monitoring:** dashboard, notifikasi dalam aplikasi, ekspor Excel.
@@ -443,12 +443,15 @@ Per 4 Desember 2026:
 | Database lokal | Selesai — MySQL 8.4, database `e_pkl`, migrasi bawaan berjalan |
 | Aset frontend | Selesai — `npm run build` sukses, `public/build` di-commit |
 | Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
-| Test suite | Lulus — 52 test, 222 assertion, PHPStan level 5 (0 error), Pint clean |
+| Test suite | Lulus — 111 test, 574 assertion, PHPStan level 7 (0 error), Pint clean |
 | Fase 1 (Autentikasi & RBAC) | **Selesai** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
 | Fase 1.2 (Data Master & Peserta) | **Selesai** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
-| Skema database | Selesai untuk fondasi akun & master peserta (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `settings`); tabel PKL tempat magang & absensi menyusul pada fase berikutnya |
+| Fase 1.3a (Master Tempat Magang) | **Selesai** — CRUD DUDI/tempat magang dengan alamat, kontak, kuota, koordinat, radius absensi (default 100 m), status aktif, dan peta pemilih koordinat Leaflet/OpenStreetMap dengan pencarian lokasi Nominatim serta deteksi lokasi pengguna lewat izin browser; permission `places.view`/`places.manage`; tanpa penempatan |
+| Fase 1.3b (Penempatan) | **Berikutnya** — pengajuan peserta, relasi pembimbing, validasi kuota/tempat aktif, persetujuan guru, dan status penempatan |
+| Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; verifikasi browser serta build final masih perlu dijalankan |
+| Skema database | Selesai untuk fondasi akun, master peserta, dan tempat magang (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `settings`); tabel penempatan & absensi menyusul pada fase berikutnya |
 | Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
-| Dependensi Lanjutan | `maatwebsite/excel` selesai terpasang; menyusul modul peta/cetak: `react-leaflet`, `spatie/laravel-pdf` |
+| Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; menyusul modul cetak: `spatie/laravel-pdf` |
 
 Dokumentasi setup dan deploy ada di `README.md`.
 

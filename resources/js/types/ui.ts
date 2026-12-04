@@ -21,6 +21,25 @@ export type Flash = {
     };
 };
 
+export type ProfileSettings = {
+    admin: { settings: { auto_deactivate: boolean } } | null;
+    security: {
+        canManageTwoFactor: boolean;
+        canManagePasskeys: boolean;
+        passkeys: import('@/types/auth').Passkey[];
+        mustChangePassword: boolean;
+        passwordRules: string;
+        twoFactorEnabled?: boolean;
+        requiresConfirmation?: boolean;
+    } | null;
+};
+
+declare module '@inertiajs/core' {
+    interface PageProps {
+        profileSettings?: ProfileSettings;
+    }
+}
+
 export type AuthLayoutProps = {
     children?: ReactNode;
     name?: string;

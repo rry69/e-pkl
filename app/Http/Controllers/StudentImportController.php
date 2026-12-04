@@ -5,32 +5,24 @@ namespace App\Http\Controllers;
 use App\Actions\Students\CreateStudent;
 use App\Exports\StudentTemplateExport;
 use App\Http\Requests\Students\ImportStudentRequest;
+use App\Http\Requests\Students\ManualImportStudentRequest;
 use App\Imports\StudentsImport;
-use App\Models\AcademicYear;
-use App\Models\Classroom;
-use App\Models\Major;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentImportController extends Controller
 {
-    public function show(Request $request): Response
+    /**
+     * Import now lives in a modal on the students index page.
+     */
+    public function show(Request $request): RedirectResponse
     {
         abort_unless($request->user()?->can('students.manage'), 403);
 
-        $activeYear = AcademicYear::where('is_active', true)->first();
-
-        return Inertia::render('students/import', [
-            'academicYears' => AcademicYear::orderBy('name')->get(['id', 'name', 'is_active']),
-            'classrooms' => Classroom::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'majors' => Major::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'defaultAcademicYearId' => $activeYear?->id,
-            'importResult' => $request->session()->get('import_result'),
-        ]);
+        return to_route('students.index');
     }
 
     public function store(ImportStudentRequest $request, CreateStudent $createStudentAction): RedirectResponse
@@ -43,8 +35,35 @@ class StudentImportController extends Controller
         $import = new StudentsImport($academicYearId, $createStudentAction);
         Excel::import($import, $file);
 
-        $result = $import->getResult();
+        return $this->finishImport($request, $import->getResult());
+    }
 
+    public function storeManual(ManualImportStudentRequest $request, CreateStudent $createStudentAction): RedirectResponse
+    {
+        $import = new StudentsImport(
+            (int) $request->input('academic_year_id'),
+            $createStudentAction
+        );
+
+        $import->collection(
+            collect($request->rows())->map(fn (array $row) => collect($row))
+        );
+
+        return $this->finishImport($request, $import->getResult());
+    }
+
+    public function downloadTemplate(Request $request): BinaryFileResponse
+    {
+        abort_unless($request->user()?->can('students.manage'), 403);
+
+        return Excel::download(new StudentTemplateExport, 'template-peserta.xlsx');
+    }
+
+    /**
+     * @param  array{total_processed: int, success_count: int, failed_count: int, failures: array<int, array{row: int, nisn: ?string, name: ?string, errors: array<int, string>}>}  $result
+     */
+    private function finishImport(Request $request, array $result): RedirectResponse
+    {
         $request->session()->flash('import_result', $result);
         Inertia::flash('import_result', $result);
 
@@ -60,13 +79,6 @@ class StudentImportController extends Controller
             ]);
         }
 
-        return to_route('students.import');
-    }
-
-    public function downloadTemplate(Request $request): BinaryFileResponse
-    {
-        abort_unless($request->user()?->can('students.manage'), 403);
-
-        return Excel::download(new StudentTemplateExport, 'template-peserta.xlsx');
+        return back(fallback: route('students.index'));
     }
 }
