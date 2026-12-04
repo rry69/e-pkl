@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -33,6 +35,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Place extends Model
 {
+    use HasFactory;
+
     /**
      * @return array<string, string>
      */
@@ -45,5 +49,17 @@ class Place extends Model
             'radius_m' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /** @return HasMany<Placement, $this> */
+    public function placements(): HasMany
+    {
+        return $this->hasMany(Placement::class);
+    }
+
+    /** @return HasMany<User, $this> */
+    public function supervisors(): HasMany
+    {
+        return $this->hasMany(User::class);
     }
 }

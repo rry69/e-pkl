@@ -45,4 +45,10 @@ class AcademicYear extends Model
     {
         return $this->hasMany(Student::class);
     }
+
+    /** @return HasMany<Placement, $this> */
+    public function placements(): HasMany
+    {
+        return $this->hasMany(Placement::class);
+    }
 }
