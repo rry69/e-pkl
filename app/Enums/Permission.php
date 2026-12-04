@@ -28,6 +28,11 @@ enum Permission: string
     case PlacesView = 'places.view';
     case PlacesManage = 'places.manage';
 
+    case PlacementsApply = 'placements.apply';
+    case PlacementsView = 'placements.view';
+    case PlacementsApprove = 'placements.approve';
+    case PlacementsManage = 'placements.manage';
+
     public function label(): string
     {
         return match ($this) {
@@ -47,6 +52,10 @@ enum Permission: string
             self::MajorsManage => 'Kelola master jurusan',
             self::PlacesView => 'Lihat tempat magang',
             self::PlacesManage => 'Kelola tempat magang',
+            self::PlacementsApply => 'Ajukan penempatan',
+            self::PlacementsView => 'Lihat penempatan',
+            self::PlacementsApprove => 'Setujui penempatan',
+            self::PlacementsManage => 'Kelola penempatan',
         };
     }
 
@@ -69,6 +78,10 @@ enum Permission: string
             self::MajorsManage => 'Data Master',
             self::PlacesView,
             self::PlacesManage => 'Tempat Magang',
+            self::PlacementsApply,
+            self::PlacementsView,
+            self::PlacementsApprove,
+            self::PlacementsManage => 'Penempatan',
         };
     }
 

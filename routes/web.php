@@ -9,6 +9,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\PlacementController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -75,6 +76,11 @@ Route::middleware('auth')->group(function () {
         Route::patch('places/{place}', [PlaceController::class, 'update'])->name('places.update');
         Route::delete('places/{place}', [PlaceController::class, 'destroy'])->name('places.destroy');
     });
+
+    Route::get('placements', [PlacementController::class, 'index'])
+        ->middleware('permission:placements.view')->name('placements.index');
+    Route::get('my-placement', [PlacementController::class, 'mine'])
+        ->middleware('permission:placements.apply')->name('placements.mine');
 
     Route::get('students', [StudentController::class, 'index'])
         ->middleware('permission:students.view')
