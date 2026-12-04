@@ -85,6 +85,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:placements.approve')->name('placements.store');
     Route::post('my-placement', [PlacementController::class, 'submit'])
         ->middleware('permission:placements.apply')->name('placements.submit');
+    Route::patch('my-placement', function (): never {
+        abort(403);
+    })->middleware('permission:placements.apply');
     Route::patch('my-placement/{placement}/withdraw', [PlacementController::class, 'withdraw'])
         ->middleware('permission:placements.apply')->name('placements.withdraw');
     Route::patch('placements/{placement}/approve', [PlacementController::class, 'approve'])

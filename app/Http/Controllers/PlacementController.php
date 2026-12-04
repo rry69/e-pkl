@@ -55,7 +55,15 @@ class PlacementController extends Controller
     public function mine(Request $request): Response
     {
         $student = $request->user()?->student;
-        abort_unless($student !== null, 404);
+        if ($student === null) {
+            return Inertia::render('placements/my', [
+                'placement' => null,
+                'history' => [],
+                'places' => [],
+                'academicYear' => null,
+                'canSubmit' => false,
+            ]);
+        }
 
         $placements = $student->placements()->with(['place', 'teacher', 'supervisor', 'academicYear'])->latest()->get();
         $year = $student->academicYear;
