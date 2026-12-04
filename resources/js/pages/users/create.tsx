@@ -3,9 +3,10 @@ import { UserForm } from '@/components/user-form';
 
 type Props = {
     roles: { name: string; label: string }[];
+    places: { id: number; name: string; is_active: boolean }[];
 };
 
-export default function UsersCreate({ roles }: Props) {
+export default function UsersCreate({ roles, places }: Props) {
     return (
         <>
             <Head title="Tambah pengguna" />
@@ -20,7 +21,7 @@ export default function UsersCreate({ roles }: Props) {
                     </p>
                 </div>
 
-                <UserForm roles={roles} />
+                <UserForm roles={roles} places={places} />
             </div>
         </>
     );

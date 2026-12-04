@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Role;
+use App\Models\Place;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class UserController extends Controller
      */
     public function index(): Response
     {
-        $users = User::with('roles')
+        $users = User::with(['roles', 'place'])
             ->orderBy('name')
             ->get()
             ->map(fn (User $user) => [
@@ -32,11 +33,13 @@ class UserController extends Controller
                 'is_active' => $user->is_active,
                 'must_change_password' => $user->must_change_password,
                 'role' => $this->roleData($user),
+                'place' => $user->place ? ['id' => $user->place->id, 'name' => $user->place->name] : null,
             ]);
 
         return Inertia::render('users/index', [
             'users' => $users,
             'roles' => $this->roleOptions(),
+            'places' => $this->placeOptions(),
         ]);
     }
 
@@ -47,6 +50,7 @@ class UserController extends Controller
     {
         return Inertia::render('users/create', [
             'roles' => $this->roleOptions(),
+            'places' => $this->placeOptions(),
         ]);
     }
 
@@ -65,6 +69,7 @@ class UserController extends Controller
                 'email' => $data['email'] ?? null,
                 'password' => $password,
                 'is_active' => (bool) $data['is_active'],
+                'place_id' => $data['role'] === 'pembimbing_lapangan' ? ($data['place_id'] ?? null) : null,
                 'must_change_password' => true,
             ]);
 
@@ -104,8 +109,10 @@ class UserController extends Controller
                 'is_active' => $user->is_active,
                 'must_change_password' => $user->must_change_password,
                 'role' => $this->roleData($user),
+                'place' => $user->place ? ['id' => $user->place->id, 'name' => $user->place->name] : null,
             ],
             'roles' => $this->roleOptions(),
+            'places' => $this->placeOptions(),
             'isSelf' => $user->is($request->user()),
         ]);
     }
@@ -140,6 +147,7 @@ class UserController extends Controller
                 'username' => $data['username'],
                 'email' => $data['email'] ?? null,
                 'is_active' => (bool) $data['is_active'],
+                'place_id' => $data['role'] === 'pembimbing_lapangan' ? ($data['place_id'] ?? null) : null,
             ]);
 
             $user->syncRoles([$data['role']]);
@@ -233,6 +241,17 @@ class UserController extends Controller
         }
 
         return $options;
+    }
+
+    /** @return list<array{id: int, name: string, is_active: bool}> */
+    private function placeOptions(): array
+    {
+        return Place::query()->orderBy('name')->get(['id', 'name', 'is_active'])
+            ->map(fn (Place $place) => [
+                'id' => $place->id,
+                'name' => $place->name,
+                'is_active' => $place->is_active,
+            ])->all();
     }
 
     private function hasOtherActiveAdmin(User $user): bool

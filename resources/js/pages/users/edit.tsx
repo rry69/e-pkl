@@ -5,10 +5,11 @@ import type { UserRow } from '@/pages/users/index';
 type Props = {
     user: UserRow;
     roles: { name: string; label: string }[];
+    places: { id: number; name: string; is_active: boolean }[];
     isSelf: boolean;
 };
 
-export default function UsersEdit({ user, roles, isSelf }: Props) {
+export default function UsersEdit({ user, roles, places, isSelf }: Props) {
     return (
         <>
             <Head title="Ubah pengguna" />
@@ -23,7 +24,7 @@ export default function UsersEdit({ user, roles, isSelf }: Props) {
                     </p>
                 </div>
 
-                <UserForm user={user} roles={roles} isSelf={isSelf} />
+            <UserForm user={user} roles={roles} places={places} isSelf={isSelf} />
             </div>
         </>
     );

@@ -35,6 +35,7 @@ export interface AccountDetailData {
     role?: string | null;
     is_active: boolean;
     must_change_password?: boolean;
+    place?: string | null;
     created_at?: string | null;
     // Khusus data siswa
     nisn?: string;
@@ -110,6 +111,9 @@ export function AccountDetailDialog({
                 </div>
 
                 <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+                    {account.place && (
+                        <div className="text-sm text-muted-foreground">Tempat magang: {account.place}</div>
+                    )}
                     {/* Kartu Kredensial Akun */}
                     <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
                         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground uppercase tracking-wider">

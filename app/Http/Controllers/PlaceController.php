@@ -49,7 +49,10 @@ class PlaceController extends Controller
     {
         abort_unless($request->user()?->can('places.manage'), 403);
 
-        // shortcut: no placement table yet; add a reference check when placements ship.
+        if ($place->placements()->exists() || $place->supervisors()->exists()) {
+            return back()->with('error', 'Tempat magang tidak dapat dihapus karena sudah dipakai.');
+        }
+
         $place->delete();
 
         return redirect()->route('places.index')

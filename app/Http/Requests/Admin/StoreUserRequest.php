@@ -36,6 +36,7 @@ class StoreUserRequest extends FormRequest
             'username' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9._-]+$/', Rule::unique(User::class, 'username')],
             'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'role' => ['required', 'string', Rule::exists('roles', 'name')],
+            'place_id' => ['nullable', 'integer', 'exists:places,id', 'required_if:role,pembimbing_lapangan'],
             'is_active' => ['required', 'boolean'],
             'password_mode' => ['required', Rule::in(['manual', 'generate'])],
             'password' => ['nullable', 'required_if:password_mode,manual', 'string', Password::default(), 'confirmed'],

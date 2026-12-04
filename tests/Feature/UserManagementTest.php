@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Place;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -66,6 +67,28 @@ class UserManagementTest extends TestCase
         $this->assertTrue(Hash::check('rahasia123', $user->password));
     }
 
+    public function test_supervisor_place_is_required_saved_and_cleared_when_role_changes(): void
+    {
+        $admin = $this->admin();
+        $place = Place::factory()->create();
+        $payload = [
+            'name' => 'Pembimbing', 'username' => 'pembimbing.satu', 'email' => null,
+            'role' => 'pembimbing_lapangan', 'is_active' => true, 'password_mode' => 'manual',
+            'password' => 'rahasia123', 'password_confirmation' => 'rahasia123',
+        ];
+
+        $this->actingAs($admin)->post(route('users.store'), $payload)->assertSessionHasErrors('place_id');
+        $this->actingAs($admin)->post(route('users.store'), [...$payload, 'place_id' => $place->id])->assertRedirect();
+        $supervisor = User::where('username', 'pembimbing.satu')->firstOrFail();
+        $this->assertSame($place->id, $supervisor->place_id);
+
+        $this->actingAs($admin)->patch(route('users.update', $supervisor), [
+            'name' => $supervisor->name, 'username' => $supervisor->username, 'email' => null,
+            'role' => 'guru', 'is_active' => true, 'place_id' => $place->id,
+        ])->assertRedirect();
+        $this->assertNull($supervisor->fresh()->place_id);
+    }
+
     public function test_generated_passwords_are_flashed_once()
     {
         $admin = $this->admin();
@@ -101,6 +124,7 @@ class UserManagementTest extends TestCase
     public function test_admins_can_update_another_user()
     {
         $admin = $this->admin();
+        $place = Place::factory()->create();
         $target = User::factory()->create();
         $target->assignRole('guru');
 
@@ -110,6 +134,7 @@ class UserManagementTest extends TestCase
                 'username' => $target->username,
                 'email' => null,
                 'role' => 'pembimbing_lapangan',
+                'place_id' => $place->id,
                 'is_active' => false,
             ])
             ->assertSessionHasNoErrors()

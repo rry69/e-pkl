@@ -40,14 +40,18 @@ export type UserRow = {
     is_active: boolean;
     must_change_password: boolean;
     role: { name: string; label: string } | null;
+    place: { id: number; name: string } | null;
 };
+
+export type PlaceOption = { id: number; name: string; is_active: boolean };
 
 type Props = {
     users: UserRow[];
     roles?: { name: string; label: string }[];
+    places?: PlaceOption[];
 };
 
-export default function UsersIndex({ users, roles = [] }: Props) {
+export default function UsersIndex({ users, roles = [], places = [] }: Props) {
     const { can } = usePermissions();
     const auth = usePage<{ auth: Auth }>().props.auth;
     const [selectedAccount, setSelectedAccount] = useState<AccountDetailData | null>(null);
@@ -174,6 +178,7 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                                                             role: user.role?.label ?? 'Pengguna',
                                                             is_active: user.is_active,
                                                             must_change_password: user.must_change_password,
+                                                            place: user.place?.name,
                                                         });
                                                         setAccountDialogOpen(true);
                                                     }}
@@ -230,6 +235,7 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                     open={createDialogOpen}
                     onOpenChange={setCreateDialogOpen}
                     roles={roles}
+                    places={places}
                 />
 
                 <Dialog
@@ -248,6 +254,7 @@ export default function UsersIndex({ users, roles = [] }: Props) {
                                 key={editingUser.id}
                                 user={editingUser}
                                 roles={roles}
+                                places={places}
                                 isSelf={editingUser.id === auth.user?.id}
                                 onSuccess={() => setEditingUser(null)}
                                 onCancel={() => setEditingUser(null)}

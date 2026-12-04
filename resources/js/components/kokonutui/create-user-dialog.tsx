@@ -27,16 +27,20 @@ interface RoleOption {
     label: string;
 }
 
+interface PlaceOption { id: number; name: string; is_active: boolean }
+
 interface CreateUserDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     roles: RoleOption[];
+    places: PlaceOption[];
 }
 
 export function CreateUserDialog({
     open,
     onOpenChange,
     roles,
+    places,
 }: CreateUserDialogProps) {
     const form = useForm({
         name: "",
@@ -46,7 +50,8 @@ export function CreateUserDialog({
         is_active: true,
         password_mode: "generate" as "generate" | "manual",
         password: "",
-        password_confirmation: "",
+            password_confirmation: "",
+            place_id: "",
     });
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -88,6 +93,17 @@ export function CreateUserDialog({
                             />
                             <InputError message={form.errors.name} />
                         </div>
+
+                        {form.data.role === "pembimbing_lapangan" && (
+                            <div className="space-y-2">
+                                <Label>Tempat Magang</Label>
+                                <Select value={form.data.place_id} onValueChange={(val) => form.setData("place_id", val)}>
+                                    <SelectTrigger><SelectValue placeholder="Pilih tempat magang" /></SelectTrigger>
+                                    <SelectContent>{places.filter((place) => place.is_active).map((place) => <SelectItem key={place.id} value={String(place.id)}>{place.name}</SelectItem>)}</SelectContent>
+                                </Select>
+                                <InputError message={form.errors.place_id} />
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">

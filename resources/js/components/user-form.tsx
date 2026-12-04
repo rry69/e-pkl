@@ -14,7 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { UserRow } from '@/pages/users/index';
+import type { PlaceOption, UserRow } from '@/pages/users/index';
 
 type RoleOption = {
     name: string;
@@ -27,6 +27,7 @@ type Props = {
     isSelf?: boolean;
     onSuccess?: () => void;
     onCancel?: () => void;
+    places: PlaceOption[];
 };
 
 type FormData = {
@@ -38,9 +39,10 @@ type FormData = {
     password_mode: 'manual' | 'generate';
     password: string;
     password_confirmation: string;
+    place_id: string;
 };
 
-export function UserForm({ roles, user, isSelf = false, onSuccess, onCancel }: Props) {
+export function UserForm({ roles, user, isSelf = false, onSuccess, onCancel, places }: Props) {
     const isEdit = user !== undefined;
 
     const form = useForm<FormData>({
@@ -52,6 +54,7 @@ export function UserForm({ roles, user, isSelf = false, onSuccess, onCancel }: P
         password_mode: 'manual',
         password: '',
         password_confirmation: '',
+        place_id: user?.place?.id?.toString() ?? '',
     });
 
     const submit = (event: FormEvent) => {
@@ -125,6 +128,21 @@ export function UserForm({ roles, user, isSelf = false, onSuccess, onCancel }: P
                 </Select>
                 <InputError message={form.errors.role} />
             </div>
+
+            {form.data.role === 'pembimbing_lapangan' && (
+                <div className="grid gap-2">
+                    <Label>Tempat Magang</Label>
+                    <Select value={form.data.place_id} onValueChange={(value) => form.setData('place_id', value)}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Pilih tempat magang" /></SelectTrigger>
+                        <SelectContent>
+                            {places.filter((place) => place.is_active || place.id.toString() === form.data.place_id).map((place) => (
+                                <SelectItem key={place.id} value={place.id.toString()}>{place.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <InputError message={form.errors.place_id} />
+                </div>
+            )}
 
             <div className="flex items-center gap-3">
                 <Checkbox

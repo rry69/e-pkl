@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Place;
+use App\Models\Placement;
+use App\Models\AcademicYear;
+use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -196,6 +199,28 @@ class PlaceManagementTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseMissing('places', ['id' => $place->id]);
+    }
+
+    public function test_place_in_use_by_supervisor_or_placement_cannot_be_deleted(): void
+    {
+        $admin = $this->admin();
+        $place = $this->createPlace();
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+
+        $this->actingAs($admin)->delete(route('places.destroy', $place))->assertSessionHas('error');
+        $this->assertDatabaseHas('places', ['id' => $place->id]);
+
+        $supervisor->forceFill(['place_id' => null])->save();
+        $year = AcademicYear::factory()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        Placement::create([
+            'student_id' => $student->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'status' => 'ditolak', 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->delete(route('places.destroy', $place))->assertSessionHas('error');
+        $this->assertDatabaseHas('places', ['id' => $place->id]);
     }
 
     public function test_guru_can_list_places_but_cannot_manage_them(): void
