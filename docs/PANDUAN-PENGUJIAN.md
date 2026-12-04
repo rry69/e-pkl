@@ -1,7 +1,7 @@
-# Panduan Pengujian Manual — Fase 1 (Autentikasi & Manajemen Peran)
+# Panduan Pengujian Manual — Fase 1 (Autentikasi, Master, dan Penempatan)
 
 > Status: **SELESAI & TERVERIFIKASI** (4 Desember 2026)  
-> Semua skenario pengujian manual lulus 100%, 52 feature/unit tests lulus (222 assertions), PHPStan Level 5 (0 error).
+> Test otomatis terakhir: 129 test lulus (694 assertions). Pint, TypeScript, build, dan diff check lulus. PHPStan belum lulus: 31 temuan tipe masih tercatat. Browser verification Fase 1.3a dan 1.3b belum dijalankan.
 
 Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang telah diimplementasikan.
 
@@ -222,4 +222,18 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 
 ---
 
-**Kesimpulan:** Fase 1.1, Fase 1.2, dan Fase 1.3a (master tempat magang) lulus verifikasi otomatis. Skenario N masih perlu dijalankan manual di browser. Modal Settings dari menu profil juga masih perlu verifikasi browser untuk alur tab Keamanan, konfirmasi password, simpan perubahan, scroll internal, dan transisi tanpa scrollbar horizontal. Setelah itu, fase berikutnya adalah Fase 1.3b (penempatan siswa dan persetujuan guru).
+### Skenario O: Penempatan Peserta (`/my-placement`)
+1. Login sebagai peserta dengan profil siswa dan tahun ajaran aktif, buka `/my-placement`.
+2. Klik **Ajukan penempatan**, pilih tempat aktif dengan kuota, isi periode dalam tahun ajaran aktif, lalu kirim.
+3. **Ekspektasi**: status menjadi **Diajukan**, kuota tidak berkurang sebelum approval, dan histori menyimpan pengajuan.
+4. Login sebagai guru, buka `/placements`, pilih pengajuan, isi guru dan pembimbing lapangan dari tempat yang sama, lalu setujui.
+5. **Ekspektasi**: status langsung menjadi **Aktif**; approval ditolak bila kuota penuh, guru bukan role `guru`, atau pembimbing bukan role `pembimbing_lapangan` dari tempat tersebut.
+6. Uji **Tolak** dengan catatan, lalu pastikan status **Ditolak** dan peserta dapat mengajukan ulang.
+7. Login sebagai peserta, tarik pengajuan yang masih **Diajukan**; pastikan status menjadi **Ditarik** tanpa hard delete.
+8. Login sebagai admin, tandai penempatan aktif **Selesai**, lalu uji koreksi tanggal/guru/pembimbing; tempat tidak dapat diubah.
+9. Uji dua submit/approval bersamaan pada kuota terakhir; paling banyak satu penempatan aktif/selesai yang masuk kuota.
+10. Kecilkan viewport ke 360px; pastikan tabel horizontal dan status tetap terbaca tanpa mengandalkan warna.
+
+---
+
+**Kesimpulan:** Fase 1.1, Fase 1.2, Fase 1.3a, dan implementasi Fase 1.3b lulus verifikasi otomatis. Skenario N dan O masih perlu dijalankan manual di browser. PHPStan masih memiliki 31 temuan tipe; jangan klaim static analysis bersih sebelum temuan tersebut diperbaiki.

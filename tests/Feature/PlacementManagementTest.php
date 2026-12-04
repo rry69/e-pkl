@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Enums\PlacementStatus;
 use App\Enums\Permission;
+use App\Enums\PlacementStatus;
 use App\Models\AcademicYear;
 use App\Models\Place;
 use App\Models\Placement;
+use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -380,8 +381,8 @@ class PlacementManagementTest extends TestCase
             );
     }
 
-    private function role(string $name): \App\Models\Role
+    private function role(string $name): Role
     {
-        return \App\Models\Role::findByName($name);
+        return Role::findByName($name);
     }
 }

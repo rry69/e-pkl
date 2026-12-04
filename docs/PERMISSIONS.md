@@ -24,6 +24,10 @@ enum tersebut lalu menjalankan `php artisan db:seed --class=RolePermissionSeeder
 | `majors.manage` | Data Master | Kelola data master jurusan |
 | `places.view` | Tempat Magang | Lihat daftar tempat magang |
 | `places.manage` | Tempat Magang | Buat, ubah, nonaktifkan, dan hapus tempat magang |
+| `placements.apply` | Penempatan | Ajukan dan tarik penempatan milik sendiri |
+| `placements.view` | Penempatan | Lihat daftar penempatan yang relevan |
+| `placements.approve` | Penempatan | Ajukan atas nama peserta, setujui, tolak, dan tandai selesai |
+| `placements.manage` | Penempatan | Kelola seluruh penempatan dan koreksi data aktif |
 
 Scope akses adalah bagian dari permission, bukan cek nama peran. Dashboard memakai scope
 terluas yang dimiliki akun: `view_all`, lalu `view_assigned`, lalu `view_own`. Akun tanpa salah
@@ -36,9 +40,9 @@ Seeder (`RolePermissionSeeder`) membuat:
 | Peran | Kode | Permission awal |
 |---|---|---|
 | Admin | `admin` | Seluruh katalog, selalu disinkronkan saat seed |
-| Guru Pembimbing | `guru` | `dashboard.view_assigned`, `security.two_factor`, `students.view`, `places.view` |
+| Guru Pembimbing | `guru` | `dashboard.view_assigned`, `security.two_factor`, `students.view`, `places.view`, `placements.view`, `placements.approve` |
 | Pembimbing Lapangan | `pembimbing_lapangan` | `dashboard.view_assigned`, `security.two_factor` |
-| Peserta | `peserta` | `dashboard.view_own` |
+| Peserta | `peserta` | `dashboard.view_own`, `placements.apply` |
 
 Role non-admin hanya diberi permission default saat pertama kali dibuat. Setelah itu perubahan
 admin tidak ditimpa oleh seed berikutnya.

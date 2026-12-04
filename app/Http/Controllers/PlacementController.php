@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PlacementStatus;
+use App\Http\Requests\Placements\ApprovePlacementRequest;
+use App\Http\Requests\Placements\RejectPlacementRequest;
+use App\Http\Requests\Placements\StorePlacementRequest;
+use App\Http\Requests\Placements\SubmitPlacementRequest;
+use App\Http\Requests\Placements\UpdatePlacementRequest;
 use App\Models\AcademicYear;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
 use App\Models\User;
-use App\Http\Requests\Placements\StorePlacementRequest;
-use App\Http\Requests\Placements\SubmitPlacementRequest;
-use App\Http\Requests\Placements\ApprovePlacementRequest;
-use App\Http\Requests\Placements\RejectPlacementRequest;
-use App\Http\Requests\Placements\UpdatePlacementRequest;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Carbon;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,8 +29,8 @@ class PlacementController extends Controller
         abort_unless($user?->can('placements.view') || $user?->can('placements.approve'), 403);
 
         $placements = $user->can('placements.manage')
-            ? \App\Models\Placement::query()
-            : \App\Models\Placement::query()->where(fn ($query) => $query
+            ? Placement::query()
+            : Placement::query()->where(fn ($query) => $query
                 ->where('status', 'diajukan')->orWhere('teacher_id', $user->id));
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
 
@@ -123,7 +124,7 @@ class PlacementController extends Controller
         DB::transaction(function () use ($request, $placement): void {
             $student = Student::whereKey($placement->student_id)->lockForUpdate()->firstOrFail();
             $placement = Placement::whereKey($placement->id)->lockForUpdate()->firstOrFail();
-            abort_unless($placement->status === \App\Enums\PlacementStatus::Diajukan, 422);
+            abort_unless($placement->status === PlacementStatus::Diajukan, 422);
             if ($student->placements()->where('academic_year_id', $placement->academic_year_id)
                 ->where('id', '!=', $placement->id)->whereIn('status', ['aktif', 'selesai'])->exists()) {
                 throw ValidationException::withMessages(['student_id' => 'Peserta sudah memiliki penempatan aktif pada tahun ini.']);
@@ -147,7 +148,7 @@ class PlacementController extends Controller
 
     public function reject(RejectPlacementRequest $request, Placement $placement): RedirectResponse
     {
-        abort_unless($placement->status === \App\Enums\PlacementStatus::Diajukan, 422);
+        abort_unless($placement->status === PlacementStatus::Diajukan, 422);
         $placement->update([
             'status' => 'ditolak', 'decision_note' => $request->validated('decision_note'),
             'decided_by' => $request->user()->id, 'decided_at' => now(),
@@ -159,7 +160,7 @@ class PlacementController extends Controller
     public function complete(Request $request, Placement $placement): RedirectResponse
     {
         abort_unless($request->user()->can('placements.manage') || $placement->teacher_id === $request->user()->id, 403);
-        abort_unless($placement->status === \App\Enums\PlacementStatus::Aktif, 422);
+        abort_unless($placement->status === PlacementStatus::Aktif, 422);
         $placement->update(['status' => 'selesai']);
 
         return back()->with('success', 'Penempatan ditandai selesai.');
@@ -167,7 +168,7 @@ class PlacementController extends Controller
 
     public function update(UpdatePlacementRequest $request, Placement $placement): RedirectResponse
     {
-        abort_unless($placement->status === \App\Enums\PlacementStatus::Aktif, 422);
+        abort_unless($placement->status === PlacementStatus::Aktif, 422);
         $placement->update($request->validated());
 
         return back()->with('success', 'Penempatan diperbarui.');

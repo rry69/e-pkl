@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; Fase 1.1 (Autentikasi & RBAC) SELESAI; Fase 1.2 (Data Master & Peserta) SELESAI; implementasi Fase 1.3a (Master Tempat Magang) selesai; fase aktif berikutnya Fase 1.3b (Penempatan) |
+| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a (Master Tempat Magang), dan Fase 1.3b (Penempatan) selesai implementasi; verifikasi browser Fase 1.3a/1.3b masih tersisa |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -180,7 +180,7 @@ Prioritas: **P0** wajib fase 1, **P1** penting fase 1, **P2** fase 2.
 |---|---|---|
 | FR-C1 | Siswa melihat daftar tempat magang yang tersedia dan mengajukan pilihan | P0 |
 | FR-C2 | Guru/Koordinator menyetujui atau menolak pengajuan + catatan | P0 |
-| FR-C3 | Status penempatan: diajukan, disetujui, ditolak, aktif, selesai | P0 |
+| FR-C3 | Status penempatan: diajukan, aktif, ditolak, ditarik, selesai | P0 |
 | FR-C4 | Satu siswa hanya boleh punya satu penempatan aktif per tahun ajaran | P0 |
 | FR-C5 | Kuota tempat magang dicek saat persetujuan | P0 |
 | FR-C6 | Riwayat pengajuan dan keputusan tersimpan (audit) | P1 |
@@ -447,9 +447,9 @@ Per 4 Desember 2026:
 | Fase 1 (Autentikasi & RBAC) | **Selesai** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
 | Fase 1.2 (Data Master & Peserta) | **Selesai** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
 | Fase 1.3a (Master Tempat Magang) | **Selesai** — CRUD DUDI/tempat magang dengan alamat, kontak, kuota, koordinat, radius absensi (default 100 m), status aktif, dan peta pemilih koordinat Leaflet/OpenStreetMap dengan pencarian lokasi Nominatim serta deteksi lokasi pengguna lewat izin browser; permission `places.view`/`places.manage`; tanpa penempatan |
-| Fase 1.3b (Penempatan) | **Berikutnya** — pengajuan peserta, relasi pembimbing, validasi kuota/tempat aktif, persetujuan guru, dan status penempatan |
+| Fase 1.3b (Penempatan) | **Implementasi selesai** — pengajuan peserta/staf, validasi periode/tempat/kuota, approval langsung menjadi aktif, reject, withdraw, selesai, pembimbing guru/lapangan, histori, koreksi admin, permission, dan halaman `/placements`/`/my-placement`; browser verification masih tersisa |
 | Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; verifikasi browser serta build final masih perlu dijalankan |
-| Skema database | Selesai untuk fondasi akun, master peserta, dan tempat magang (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `settings`); tabel penempatan & absensi menyusul pada fase berikutnya |
+| Skema database | Selesai untuk akun, master peserta/tempat, dan penempatan (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `placements`, `settings`); absensi menyusul pada fase berikutnya |
 | Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
 | Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; menyusul modul cetak: `spatie/laravel-pdf` |
 
