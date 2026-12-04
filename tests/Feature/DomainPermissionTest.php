@@ -84,4 +84,44 @@ class DomainPermissionTest extends TestCase
         $this->assertFalse($peserta->can('places.view'));
         $this->assertFalse($peserta->can('places.manage'));
     }
+
+    public function test_attendance_journal_and_monitoring_permissions_are_registered_and_granted(): void
+    {
+        $expected = [
+            'attendance.check', 'attendance.view', 'attendance.decide',
+            'journals.write', 'journals.review', 'journals.comment', 'monitoring.view',
+        ];
+
+        foreach ($expected as $permission) {
+            $this->assertContains($permission, PermissionEnum::values());
+            $this->assertDatabaseHas('permissions', ['name' => $permission, 'guard_name' => 'web']);
+        }
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+        $supervisor = User::factory()->create();
+        $supervisor->assignRole('pembimbing_lapangan');
+        $peserta = User::factory()->create();
+        $peserta->assignRole('peserta');
+
+        $this->assertTrue($admin->can('attendance.decide'));
+        $this->assertTrue($admin->can('journals.comment'));
+
+        $this->assertTrue($guru->can('attendance.view'));
+        $this->assertTrue($guru->can('attendance.decide'));
+        $this->assertTrue($guru->can('journals.review'));
+        $this->assertTrue($guru->can('monitoring.view'));
+        $this->assertFalse($guru->can('journals.comment'));
+
+        $this->assertTrue($supervisor->can('attendance.view'));
+        $this->assertFalse($supervisor->can('attendance.decide'));
+        $this->assertTrue($supervisor->can('journals.comment'));
+        $this->assertTrue($supervisor->can('monitoring.view'));
+
+        $this->assertTrue($peserta->can('attendance.check'));
+        $this->assertTrue($peserta->can('journals.write'));
+        $this->assertFalse($peserta->can('monitoring.view'));
+    }
 }

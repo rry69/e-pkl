@@ -1,9 +1,15 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\JournalCommentController;
+use App\Http\Controllers\JournalController;
+use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PlacementController;
 use App\Http\Controllers\RoleController;
@@ -115,6 +121,52 @@ Route::middleware('auth')->group(function () {
         Route::delete('students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
         Route::post('students/{student}/reset-password', [StudentController::class, 'resetPassword'])->name('students.reset-password');
     });
+
+    Route::middleware('permission:attendance.check')->group(function () {
+        Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
+        Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
+        Route::post('attendance/corrections', [AttendanceCorrectionController::class, 'store'])->name('attendance.corrections.store');
+        Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
+    });
+
+    Route::get('attendance/review', [AttendanceController::class, 'review'])
+        ->middleware('permission:attendance.decide|attendance.view')
+        ->name('attendance.review');
+
+    Route::middleware('permission:attendance.decide')->group(function () {
+        Route::patch('attendance/corrections/{correction}/approve', [AttendanceCorrectionController::class, 'approve'])->name('attendance.corrections.approve');
+        Route::patch('attendance/corrections/{correction}/reject', [AttendanceCorrectionController::class, 'reject'])->name('attendance.corrections.reject');
+        Route::patch('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
+        Route::patch('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
+    });
+
+    Route::get('attendance/corrections/{correction}/attachment', [AttendanceCorrectionController::class, 'attachment'])->name('attendance.corrections.attachment');
+    Route::get('leaves/{leave}/attachment', [LeaveController::class, 'attachment'])->name('leaves.attachment');
+
+    Route::middleware('permission:journals.write')->group(function () {
+        Route::get('journals', [JournalController::class, 'index'])->name('journals.index');
+        Route::post('journals', [JournalController::class, 'store'])->name('journals.store');
+        Route::patch('journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+        Route::delete('journals/{journal}', [JournalController::class, 'destroy'])->name('journals.destroy');
+    });
+
+    Route::get('journals/review', [JournalController::class, 'reviewIndex'])
+        ->middleware('permission:journals.review|journals.comment')
+        ->name('journals.review.index');
+    Route::patch('journals/{journal}/validate', [JournalController::class, 'validateJournal'])
+        ->middleware('permission:journals.review')->name('journals.validate');
+    Route::patch('journals/{journal}/reject', [JournalController::class, 'reject'])
+        ->middleware('permission:journals.review')->name('journals.reject');
+    Route::post('journals/{journal}/comments', [JournalCommentController::class, 'store'])
+        ->middleware('permission:journals.comment')->name('journals.comments.store');
+    Route::get('journals/{journal}/photos/{index}', [JournalController::class, 'photo'])
+        ->whereNumber('index')->name('journals.photo');
+
+    Route::get('monitoring', [MonitoringController::class, 'index'])
+        ->middleware('permission:monitoring.view')->name('monitoring.index');
+    Route::get('monitoring/{placement}', [MonitoringController::class, 'show'])
+        ->middleware('permission:monitoring.view')->name('monitoring.show');
 });
 
 require __DIR__.'/settings.php';

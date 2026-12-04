@@ -33,6 +33,16 @@ enum Permission: string
     case PlacementsApprove = 'placements.approve';
     case PlacementsManage = 'placements.manage';
 
+    case AttendanceCheck = 'attendance.check';
+    case AttendanceView = 'attendance.view';
+    case AttendanceDecide = 'attendance.decide';
+
+    case JournalsWrite = 'journals.write';
+    case JournalsReview = 'journals.review';
+    case JournalsComment = 'journals.comment';
+
+    case MonitoringView = 'monitoring.view';
+
     public function label(): string
     {
         return match ($this) {
@@ -56,6 +66,13 @@ enum Permission: string
             self::PlacementsView => 'Lihat penempatan',
             self::PlacementsApprove => 'Setujui penempatan',
             self::PlacementsManage => 'Kelola penempatan',
+            self::AttendanceCheck => 'Check-in dan ajukan absensi',
+            self::AttendanceView => 'Lihat review absensi',
+            self::AttendanceDecide => 'Putuskan izin dan koreksi',
+            self::JournalsWrite => 'Tulis jurnal sendiri',
+            self::JournalsReview => 'Validasi jurnal binaan',
+            self::JournalsComment => 'Komentari jurnal binaan',
+            self::MonitoringView => 'Lihat monitoring kehadiran',
         };
     }
 
@@ -82,6 +99,13 @@ enum Permission: string
             self::PlacementsView,
             self::PlacementsApprove,
             self::PlacementsManage => 'Penempatan',
+            self::AttendanceCheck,
+            self::AttendanceView,
+            self::AttendanceDecide => 'Absensi',
+            self::JournalsWrite,
+            self::JournalsReview,
+            self::JournalsComment => 'Jurnal',
+            self::MonitoringView => 'Monitoring',
         };
     }
 

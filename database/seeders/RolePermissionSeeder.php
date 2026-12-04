@@ -19,15 +19,15 @@ class RolePermissionSeeder extends Seeder
     private const ROLES = [
         'guru' => [
             'label' => 'Guru Pembimbing',
-            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::StudentsView, PermissionEnum::PlacesView, PermissionEnum::PlacementsView, PermissionEnum::PlacementsApprove],
+            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::StudentsView, PermissionEnum::PlacesView, PermissionEnum::PlacementsView, PermissionEnum::PlacementsApprove, PermissionEnum::AttendanceView, PermissionEnum::AttendanceDecide, PermissionEnum::JournalsReview, PermissionEnum::MonitoringView],
         ],
         'pembimbing_lapangan' => [
             'label' => 'Pembimbing Lapangan',
-            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor],
+            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::AttendanceView, PermissionEnum::JournalsComment, PermissionEnum::MonitoringView],
         ],
         'peserta' => [
             'label' => 'Peserta',
-            'permissions' => [PermissionEnum::DashboardViewOwn, PermissionEnum::PlacementsApply],
+            'permissions' => [PermissionEnum::DashboardViewOwn, PermissionEnum::PlacementsApply, PermissionEnum::AttendanceCheck, PermissionEnum::JournalsWrite],
         ],
     ];
 
