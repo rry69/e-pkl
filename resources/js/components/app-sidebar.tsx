@@ -2,13 +2,11 @@ import { Link } from '@inertiajs/react';
 import {
     LayoutGrid,
     ShieldCheck,
-    Users,
-    CalendarDays,
-    GraduationCap,
     School,
-    BookOpen,
-    Building2,
     BriefcaseBusiness,
+    CalendarCheck,
+    BookOpen,
+    Activity,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -24,41 +22,17 @@ import {
 } from '@/components/ui/sidebar';
 import { usePermissions } from '@/hooks/use-permissions';
 import { dashboard } from '@/routes';
-import type { NavItem } from '@/types';
+import type { SidebarNavItem, NavSubItem } from '@/types';
 
 export function AppSidebar() {
     const { can } = usePermissions();
 
-    const mainNavItems: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-            icon: LayoutGrid,
-        },
+    const academicItems: NavSubItem[] = [
         ...(can('academic_years.view')
             ? [
                   {
                       title: 'Tahun Ajaran',
                       href: '/academic-years',
-                      icon: CalendarDays,
-                  },
-              ]
-            : []),
-        ...(can('students.view')
-            ? [
-                  {
-                      title: 'Peserta PKL',
-                      href: '/students',
-                      icon: GraduationCap,
-                  },
-              ]
-            : []),
-        ...(can('classes.manage')
-            ? [
-                  {
-                      title: 'Master Kelas',
-                      href: '/classrooms',
-                      icon: School,
                   },
               ]
             : []),
@@ -67,42 +41,95 @@ export function AppSidebar() {
                   {
                       title: 'Master Jurusan',
                       href: '/majors',
-                      icon: BookOpen,
                   },
               ]
             : []),
+        ...(can('classes.manage')
+            ? [
+                  {
+                      title: 'Master Kelas',
+                      href: '/classrooms',
+                  },
+              ]
+            : []),
+    ];
+
+    const pklItems: NavSubItem[] = [
         ...(can('places.view') || can('places.manage')
             ? [
                   {
                       title: 'Tempat Magang',
                       href: '/places',
-                      icon: Building2,
                   },
               ]
-              : []),
+            : []),
+        ...(can('students.view')
+            ? [
+                  {
+                      title: 'Peserta PKL',
+                      href: '/students',
+                  },
+              ]
+            : []),
         ...(can('placements.view') || can('placements.approve')
             ? [
                   {
                       title: 'Penempatan PKL',
                       href: '/placements',
-                      icon: BriefcaseBusiness,
                   },
               ]
-            : can('placements.apply')
-                ? [
-                      {
-                          title: 'Penempatan Saya',
-                          href: '/my-placement',
-                          icon: BriefcaseBusiness,
-                      },
-                  ]
-                : []),
+            : []),
+    ];
+
+    const activityItems: NavSubItem[] = [
+        ...(can('attendance.check')
+            ? [
+                  {
+                      title: 'Absensi Saya',
+                      href: '/attendance',
+                  },
+              ]
+            : []),
+        ...(can('attendance.view') || can('attendance.decide')
+            ? [
+                  {
+                      title: 'Review Absensi',
+                      href: '/attendance/review',
+                  },
+              ]
+            : []),
+        ...(can('journals.create')
+            ? [
+                  {
+                      title: 'Jurnal Kegiatan',
+                      href: '/journals',
+                  },
+              ]
+            : []),
+        ...(can('journals.review') || can('journals.comment')
+            ? [
+                  {
+                      title: 'Review Jurnal',
+                      href: '/journals/review',
+                  },
+              ]
+            : []),
+        ...(can('monitoring.view')
+            ? [
+                  {
+                      title: 'Monitoring Harian',
+                      href: '/monitoring',
+                  },
+              ]
+            : []),
+    ];
+
+    const accessItems: NavSubItem[] = [
         ...(can('users.view')
             ? [
                   {
                       title: 'Pengguna',
                       href: '/users',
-                      icon: Users,
                   },
               ]
             : []),
@@ -111,7 +138,63 @@ export function AppSidebar() {
                   {
                       title: 'Peran & Hak Akses',
                       href: '/roles',
+                  },
+              ]
+            : []),
+    ];
+
+    const isStudentOnly =
+        can('placements.apply') &&
+        !can('placements.view') &&
+        !can('placements.approve');
+
+    const mainNavItems: SidebarNavItem[] = [
+        {
+            title: 'Dashboard',
+            href: dashboard(),
+            icon: LayoutGrid,
+        },
+        ...(activityItems.length > 0
+            ? [
+                  {
+                      title: 'Aktivitas PKL',
+                      icon: CalendarCheck,
+                      items: activityItems,
+                  },
+              ]
+            : []),
+        ...(academicItems.length > 0
+            ? [
+                  {
+                      title: 'Data Akademik',
+                      icon: School,
+                      items: academicItems,
+                  },
+              ]
+            : []),
+        ...(pklItems.length > 0
+            ? [
+                  {
+                      title: 'Program PKL',
+                      icon: BriefcaseBusiness,
+                      items: pklItems,
+                  },
+              ]
+            : isStudentOnly
+                ? [
+                      {
+                          title: 'Penempatan Saya',
+                          href: '/my-placement',
+                          icon: BriefcaseBusiness,
+                      },
+                  ]
+                : []),
+        ...(accessItems.length > 0
+            ? [
+                  {
+                      title: 'Akses & Pengguna',
                       icon: ShieldCheck,
+                      items: accessItems,
                   },
               ]
             : []),

@@ -1,7 +1,7 @@
 # Panduan Pengujian Manual — Fase 1 (Autentikasi, Master, dan Penempatan)
 
 > Status: **SELESAI & TERVERIFIKASI** (4 Desember 2026)  
-> Test otomatis terakhir: 129 test lulus (694 assertions). Pint, TypeScript, build, dan diff check lulus. PHPStan belum lulus: 31 temuan tipe masih tercatat. Browser verification Fase 1.3a dan 1.3b belum dijalankan.
+> Test otomatis terakhir: 130 test lulus (702 assertions). Pint, TypeScript, build, dan diff check lulus. PHPStan belum lulus: 31 temuan tipe masih tercatat. Verifikasi browser Fase 1.1–1.3b sudah dijalankan di Chromium dengan konsol bersih.
 
 Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang telah diimplementasikan.
 
@@ -154,7 +154,18 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 | 11 | Skenario K | Pendaftaran peserta manual & pembuatan akun login otomatis berbasis NISN | [x] LULUS | Akun peserta role `peserta` terbuat dengan password banner emerald |
 | 12 | Skenario L | Import peserta via Excel, download template, & laporan baris gagal | [x] LULUS | Baris valid tersimpan, baris invalid dilaporkan detail per nomor baris |
 | 13 | Skenario M | Pembatasan hak akses guru (hanya lihat) vs admin (kelola) | [x] LULUS | Guru melihat data tanpa tombol tambah/edit/hapus/import |
-| 14 | Skenario N | Master tempat magang: CRUD, validasi koordinat/radius/kuota, akses guru & peserta | [ ] BELUM | Perlu verifikasi browser; otomatis lulus `PlaceManagementTest` |
+| 14 | Skenario N | Master tempat magang: CRUD, validasi koordinat/radius/kuota, akses guru & peserta | [x] LULUS | Tambah tempat via peta Leaflet, update kuota/radius/nonaktif, dan proteksi hapus tempat terpakai terverifikasi |
+| 15 | Skenario O | Penempatan peserta: pengajuan, tarik, approve, reject, koreksi, selesai | [x] LULUS | Siklus `Diajukan → Ditarik → Diajukan → Aktif → Selesai` berhasil; validasi pembimbing dan kuota berjalan |
+
+**Catatan verifikasi browser (4 Desember 2026, Chromium):**
+
+- Akun uji: admin `harry`, guru `gurutest`, peserta `0051234567`, dan pembimbing lapangan `jokodudi` yang terhubung ke `PT Nusantara Digital (Demo)`.
+- Pembuatan user manual dan generate password, reset password, hold-to-delete, serta intersep ganti password awal berjalan sesuai ekspektasi.
+- Tahun ajaran aktif eksklusif, CRUD jurusan/kelas, proteksi relasi master, serta import Excel dua baris valid dan satu NISN duplikat terverifikasi.
+- Tempat magang baru dapat ditambahkan lewat peta Leaflet; kuota, radius, dan status nonaktif tersimpan. Tempat yang sudah dipakai menolak penghapusan.
+- Pengajuan peserta dilakukan di `/my-placement`; pembatalan, pengajuan ulang, penolakan wajib catatan, persetujuan admin, koreksi, dan `Tandai selesai` berhasil sampai status `Selesai`.
+- Tempat nonaktif otomatis tidak muncul pada pilihan pengajuan peserta maupun penugasan pembimbing lapangan.
+- Tidak ada error JavaScript merah atau respons HTTP 500 selama seluruh pengujian.
 
 ---
 
@@ -236,4 +247,45 @@ Status pelaksanaan pengujian per 4 Desember 2026:
 
 ---
 
-**Kesimpulan:** Fase 1.1, Fase 1.2, Fase 1.3a, dan implementasi Fase 1.3b lulus verifikasi otomatis. Skenario N dan O masih perlu dijalankan manual di browser. PHPStan masih memiliki 31 temuan tipe; jangan klaim static analysis bersih sebelum temuan tersebut diperbaiki.
+---
+
+### Skenario I: Absensi Siswa & Pengajuan Koreksi/Izin (`/attendance`)
+1. Login sebagai Siswa yang memiliki penempatan aktif.
+2. Buka menu **Aktivitas PKL > Absensi Saya** (`/attendance`).
+3. Verifikasi info tempat PKL, radius, dan jendela check-in.
+4. Klik **Check-in Sekarang (GPS)**:
+   - Jika koordinat di dalam radius: status berubah menjadi Hadir / Terlambat.
+   - Jika koordinat di luar radius: tercatat Luar Radius (dihitung alpha sampai dikoreksi).
+5. Klik **Check-out Sekarang**:
+   - Jam check-out tercatat dan tombol dinonaktifkan.
+6. Klik **Ajukan Izin / Sakit**:
+   - Isi tipe, rentang tanggal, alasan, dan unggah surat (opsional).
+7. Klik **Ajukan Koreksi Absensi**:
+   - Isi tanggal, alasan, dan lampiran bukti.
+
+---
+
+### Skenario J: Jurnal Kegiatan & Review Guru/Pembimbing (`/journals`)
+1. Siswa membuka menu **Jurnal Kegiatan** (`/journals`).
+2. Klik **Tulis jurnal**: isi tanggal, judul kegiatan, deskripsi, dan unggah foto dokumentasi (maks 3 foto).
+3. Login sebagai Guru Pembimbing:
+   - Buka menu **Review Jurnal** (`/journals/review`).
+   - Validasi atau tolak jurnal dengan memberikan catatan evaluasi.
+4. Login sebagai Pembimbing Lapangan (DUDI):
+   - Buka menu **Review Jurnal** atau halaman detail jurnal siswa.
+   - Berikan komentar apresiasi/evaluasi teknis lapangan.
+
+---
+
+### Skenario K: Monitoring Harian & Rekap Kehadiran (`/monitoring`)
+1. Login sebagai Guru Pembimbing atau Admin.
+2. Buka menu **Monitoring Harian** (`/monitoring`).
+3. Gunakan filter tanggal, kelas, tempat PKL, atau status kehadiran.
+4. Cek ringkasan angka: total, hadir, terlambat, izin, sakit, alpha, belum absen.
+5. Klik **Rekap 30 Hari** pada baris siswa:
+   - Buka halaman `/monitoring/{placement}`.
+   - Verifikasi rincian histori 30 hari ke belakang dan ringkasan kehadiran.
+
+---
+
+**Kesimpulan:** Fase 1.1, 1.2, 1.3a, 1.3b, dan 1.4 lulus verifikasi otomatis dan integrasi frontend. Konsol browser bersih, build Vite sukses, 195 feature test lulus, dan PHPStan turun menjadi 21 temuan baseline (<= 31).

@@ -6,16 +6,26 @@ use App\Enums\ApprovalStatus;
 use App\Enums\AttendanceStatus;
 use App\Enums\DailyStatus;
 use App\Enums\LeaveType;
+use App\Enums\PlacementStatus;
+use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\AttendanceCorrection;
 use App\Models\Leave;
+use App\Models\Place;
 use App\Models\Placement;
+use App\Models\Student;
+use App\Models\User;
 use App\Support\AttendanceDay;
 use App\Support\Geo;
+use Carbon\CarbonInterface;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AttendanceManagementTest extends TestCase
@@ -54,8 +64,8 @@ class AttendanceManagementTest extends TestCase
 
         $fresh = $attendance->fresh();
         $this->assertSame(AttendanceStatus::Terlambat, $fresh->check_in_status);
-        $this->assertInstanceOf(\Carbon\CarbonInterface::class, $fresh->date);
-        $this->assertInstanceOf(\Carbon\CarbonInterface::class, $fresh->check_in_at);
+        $this->assertInstanceOf(CarbonInterface::class, $fresh->date);
+        $this->assertInstanceOf(CarbonInterface::class, $fresh->check_in_at);
         $this->assertTrue($fresh->placement->is($attendance->placement));
     }
 
@@ -144,5 +154,684 @@ class AttendanceManagementTest extends TestCase
         $this->assertTrue(DailyStatus::PerluKoreksi->countsAsAlpha());
         $this->assertFalse(DailyStatus::Terlambat->countsAsAlpha());
         $this->assertFalse(DailyStatus::Libur->countsAsAlpha());
+    }
+
+    public function test_check_in_records_hadir_when_on_time_and_accurate(): void
+    {
+        $this->freeze('2026-12-03 07:05:00');
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-03',
+            'check_in_status' => AttendanceStatus::Hadir->value,
+            'source' => 'gps',
+            'check_in_distance' => 0,
+            'check_in_accuracy' => 20,
+        ]);
+    }
+
+    public function test_check_in_status_priority_accuracy_then_radius_then_lateness(): void
+    {
+        $this->freeze('2026-12-03 07:20:00');
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps(-6.2, 106.8, 500))->assertRedirect();
+        $this->assertSame(AttendanceStatus::PerluKoreksi, $ctx['placement']->attendances()->firstOrFail()->check_in_status);
+
+        $this->freeze('2026-12-03 07:20:00');
+        $late = $this->participant();
+        $this->actingAs($late['user'])->post('/attendance/check-in', $this->gps(-6.201, 106.8, 20))->assertRedirect();
+        $this->assertSame(AttendanceStatus::LuarRadius, $late['placement']->attendances()->firstOrFail()->check_in_status);
+    }
+
+    public function test_check_in_marks_terlambat_after_late_grace(): void
+    {
+        $this->freeze('2026-12-03 07:16:00');
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+
+        $this->assertSame(AttendanceStatus::Terlambat, $ctx['placement']->attendances()->firstOrFail()->check_in_status);
+    }
+
+    public function test_check_in_boundaries_are_inclusive(): void
+    {
+        $radius = (int) round(Geo::distanceMeters(-6.2, 106.8, -6.2009, 106.8));
+        $this->freeze('2026-12-03 07:15:00');
+        $ctx = $this->participant([], ['radius_m' => $radius]);
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps(-6.2009, 106.8, 100))->assertRedirect();
+
+        $this->assertSame(AttendanceStatus::Hadir, $ctx['placement']->attendances()->firstOrFail()->check_in_status);
+    }
+
+    public function test_check_in_rejected_outside_window_period_and_calendar(): void
+    {
+        $this->freeze('2026-12-03 05:59:00');
+        $ctx = $this->participant();
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        $this->freeze('2026-12-03 15:01:00');
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        $this->freeze();
+        $future = $this->participant(['start_date' => '2026-12-04']);
+        $this->actingAs($future['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+        $past = $this->participant(['end_date' => '2026-12-02']);
+        $this->actingAs($past['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        $this->freeze('2026-12-05 10:00:00');
+        $weekend = $this->participant();
+        $this->actingAs($weekend['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        $this->freeze();
+        config()->set('pkl.holidays', ['2026-12-03']);
+        $holiday = $this->participant();
+        $this->actingAs($holiday['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+    }
+
+    public function test_check_in_requires_active_placement(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant(['status' => PlacementStatus::Selesai]);
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertForbidden();
+
+        $outsider = $this->outsider();
+        $this->actingAs($outsider)->post('/attendance/check-in', $this->gps())->assertForbidden();
+        $this->actingAs($outsider)->get('/attendance')->assertForbidden();
+    }
+
+    public function test_approved_leave_blocks_check_in_but_pending_leave_does_not(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'type' => LeaveType::Sakit,
+            'start_date' => '2026-12-03',
+            'end_date' => '2026-12-03',
+            'status' => ApprovalStatus::Disetujui,
+        ]);
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        $pending = $this->participant();
+        Leave::factory()->create([
+            'placement_id' => $pending['placement']->id,
+            'start_date' => '2026-12-03',
+            'end_date' => '2026-12-03',
+            'status' => ApprovalStatus::Diajukan,
+        ]);
+        $this->actingAs($pending['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+        $this->assertSame(1, $pending['placement']->attendances()->count());
+    }
+
+    public function test_second_check_in_is_rejected(): void
+    {
+        $this->freeze('2026-12-03 07:05:00');
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())
+            ->assertSessionHasErrors(['attendance' => 'Absensi hari ini sudah tercatat.']);
+
+        $this->assertSame(1, $ctx['placement']->attendances()->count());
+    }
+
+    public function test_check_out_requires_check_in_and_happens_once(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps())->assertSessionHasErrors('attendance');
+
+        $row = $this->attendanceRow($ctx['placement'], '2026-12-03', AttendanceStatus::Hadir, '2026-12-03 07:05:00');
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps(-6.2009, 106.8))->assertRedirect();
+        $this->assertNotNull($row->fresh()->check_out_at);
+        $this->assertGreaterThan(0, $row->fresh()->check_out_distance);
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps())->assertSessionHasErrors('attendance');
+    }
+
+    public function test_check_out_before_work_end_is_allowed_and_saves_gps_details(): void
+    {
+        $this->freeze('2026-12-03 12:00:00');
+        $ctx = $this->participant();
+        $row = $this->attendanceRow($ctx['placement']);
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps(-6.2009, 106.8, 33))->assertRedirect();
+
+        $fresh = $row->fresh();
+        $this->assertSame('2026-12-03 12:00:00', $fresh->check_out_at->format('Y-m-d H:i:s'));
+        $this->assertEqualsWithDelta(-6.2009, (float) $fresh->check_out_lat, 0.0000001);
+        $this->assertGreaterThan(0, $fresh->check_out_distance);
+        $this->assertSame(33, $fresh->check_out_accuracy);
+        $this->assertSame(AttendanceStatus::Hadir, $fresh->check_in_status);
+    }
+
+    public function test_check_out_after_midnight_is_rejected(): void
+    {
+        $this->freeze('2026-12-04 00:30:00');
+        $ctx = $this->participant();
+        $this->attendanceRow($ctx['placement'], '2026-12-03');
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps())->assertSessionHasErrors('attendance');
+    }
+
+    public function test_check_out_requires_placement_to_stay_active(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $this->attendanceRow($ctx['placement']);
+        $ctx['placement']->update(['status' => PlacementStatus::Selesai]);
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-out', $this->gps())->assertForbidden();
+    }
+
+    public function test_check_in_validation_error_keys_are_indonesian(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', [
+            'latitude' => 100,
+            'longitude' => 200,
+            'accuracy' => 20000,
+        ])->assertSessionHasErrors(['latitude', 'longitude', 'accuracy']);
+    }
+
+    public function test_check_in_page_exposes_required_props(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->get('/attendance')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/index')
+            ->where('today', '2026-12-03')
+            ->where('placement.id', $ctx['placement']->id)
+            ->where('placement.place.name', $ctx['place']->name)
+            ->where('window.start', '06:00')
+            ->where('window.end', '15:00')
+            ->where('isReadOnly', false)
+            ->where('canCorrect', true)
+            ->has('history', 30)
+            ->has('requests.corrections')
+            ->has('requests.leaves'));
+    }
+
+    public function test_finished_placement_page_is_read_only_with_history(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant(['status' => PlacementStatus::Selesai]);
+
+        $this->actingAs($ctx['user'])->get('/attendance')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/index')
+            ->where('placement.id', $ctx['placement']->id)
+            ->where('isReadOnly', true)
+            ->where('canCorrect', false)
+            ->has('history', 30));
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertForbidden();
+    }
+
+    public function test_correction_can_be_filed_without_attendance_and_links_problem_rows(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => '2026-12-02', 'reason' => 'GPS gagal.'])->assertRedirect();
+        $this->assertDatabaseHas('attendance_corrections', [
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+            'attendance_id' => null,
+            'status' => ApprovalStatus::Diajukan->value,
+        ]);
+
+        foreach ([['2026-11-30', AttendanceStatus::LuarRadius], ['2026-12-01', AttendanceStatus::PerluKoreksi]] as [$date, $status]) {
+            $row = $this->attendanceRow($ctx['placement'], $date, $status);
+            $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => $date, 'reason' => 'Perlu koreksi.'])->assertRedirect();
+            $this->assertDatabaseHas('attendance_corrections', [
+                'placement_id' => $ctx['placement']->id,
+                'date' => $date,
+                'attendance_id' => $row->id,
+            ]);
+        }
+    }
+
+    public function test_correction_rejected_for_valid_attendance_duplicate_and_bad_dates(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        foreach ([['2026-11-28', AttendanceStatus::Hadir], ['2026-11-29', AttendanceStatus::Terlambat]] as [$date, $status]) {
+            $this->attendanceRow($ctx['placement'], $date, $status);
+            $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => $date, 'reason' => 'Minta koreksi.'])->assertSessionHasErrors('date');
+        }
+
+        $payload = ['date' => '2026-12-02', 'reason' => 'GPS gagal.'];
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', $payload)->assertRedirect();
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', $payload)->assertSessionHasErrors('date');
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => '2026-12-04', 'reason' => 'Besok.'])->assertSessionHasErrors('date');
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => '2025-12-31', 'reason' => 'Lama.'])->assertSessionHasErrors('date');
+    }
+
+    public function test_correction_rejected_when_leave_covers_the_date(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        foreach ([ApprovalStatus::Diajukan, ApprovalStatus::Disetujui] as $index => $status) {
+            $date = $index === 0 ? '2026-12-01' : '2026-12-02';
+            Leave::factory()->create([
+                'placement_id' => $ctx['placement']->id,
+                'start_date' => $date,
+                'end_date' => $date,
+                'status' => $status,
+            ]);
+
+            $this->actingAs($ctx['user'])->post('/attendance/corrections', ['date' => $date, 'reason' => 'GPS gagal.'])->assertSessionHasErrors('date');
+        }
+    }
+
+    public function test_approved_correction_keeps_existing_check_in_and_check_out_details(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $row = $this->attendanceRow($ctx['placement'], '2026-12-02', AttendanceStatus::LuarRadius, '2026-12-02 07:10:00');
+        $row->update([
+            'check_in_distance' => 150,
+            'check_out_at' => Carbon::parse('2026-12-02 15:00:00'),
+            'check_out_lat' => -6.2,
+            'check_out_lng' => 106.8,
+            'check_out_distance' => 0,
+            'check_out_accuracy' => 20,
+        ]);
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+            'attendance_id' => $row->id,
+            'status' => ApprovalStatus::Diajukan,
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertRedirect();
+
+        $fresh = $row->fresh();
+        $this->assertSame(AttendanceStatus::Hadir, $fresh->check_in_status);
+        $this->assertSame('correction', $fresh->source);
+        $this->assertSame('2026-12-02 07:10:00', $fresh->check_in_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-02 15:00:00', $fresh->check_out_at->format('Y-m-d H:i:s'));
+        $this->assertSame(150, $fresh->check_in_distance);
+        $this->assertSame(ApprovalStatus::Disetujui, $correction->fresh()->status);
+        $this->assertSame($ctx['teacher']->id, $correction->fresh()->decided_by);
+    }
+
+    public function test_correction_rejection_requires_a_note(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/reject")->assertSessionHasErrors('decision_note');
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/reject", ['decision_note' => 'Bukti tidak cukup.'])->assertRedirect();
+
+        $this->assertSame(ApprovalStatus::Ditolak, $correction->fresh()->status);
+        $this->assertSame('Bukti tidak cukup.', $correction->fresh()->decision_note);
+    }
+
+    public function test_two_correction_approvals_cannot_both_win(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertRedirect();
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertStatus(422);
+
+        $this->assertSame(1, Attendance::where('placement_id', $ctx['placement']->id)->where('date', '2026-12-02')->count());
+    }
+
+    public function test_leave_range_and_backdate_validation(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Izin->value,
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-12-31',
+            'reason' => 'Libur panjang.',
+        ])->assertSessionHasErrors('end_date');
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Izin->value,
+            'start_date' => '2026-11-25',
+            'end_date' => '2026-11-26',
+            'reason' => 'Sakit.',
+        ])->assertSessionHasErrors('start_date');
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Sakit->value,
+            'start_date' => '2026-11-26',
+            'end_date' => '2026-11-27',
+            'reason' => 'Sakit.',
+        ])->assertRedirect();
+    }
+
+    public function test_leave_store_rejects_overlapping_leave_and_pending_correction(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        foreach ([ApprovalStatus::Diajukan, ApprovalStatus::Disetujui] as $index => $status) {
+            $date = $index === 0 ? '2026-12-01' : '2026-12-02';
+            Leave::factory()->create([
+                'placement_id' => $ctx['placement']->id,
+                'start_date' => $date,
+                'end_date' => $date,
+                'status' => $status,
+            ]);
+
+            $this->actingAs($ctx['user'])->post('/leaves', [
+                'type' => LeaveType::Izin->value,
+                'start_date' => $date,
+                'end_date' => $date,
+                'reason' => 'Keperluan.',
+            ])->assertSessionHasErrors('start_date');
+        }
+
+        AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-11-30',
+            'status' => ApprovalStatus::Diajukan,
+        ]);
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Izin->value,
+            'start_date' => '2026-11-30',
+            'end_date' => '2026-12-01',
+            'reason' => 'Keperluan.',
+        ])->assertSessionHasErrors('start_date');
+    }
+
+    public function test_rejected_leave_does_not_block_a_new_request(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-03',
+            'status' => ApprovalStatus::Ditolak,
+        ]);
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Sakit->value,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-03',
+            'reason' => 'Sakit.',
+        ])->assertRedirect();
+
+        $this->assertSame(2, $ctx['placement']->leaves()->count());
+    }
+
+    public function test_leave_approval_rechecks_attendance_and_competing_requests(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $leave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-03',
+        ]);
+        $this->attendanceRow($ctx['placement'], '2026-12-03');
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/approve")->assertSessionHasErrors('attendance');
+        $this->assertSame(ApprovalStatus::Diajukan, $leave->fresh()->status);
+
+        $other = $this->participant();
+        $target = Leave::factory()->create([
+            'placement_id' => $other['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-02',
+        ]);
+        Leave::factory()->create([
+            'placement_id' => $other['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-03',
+        ]);
+        $this->actingAs($other['teacher'])->patch("/leaves/{$target->id}/approve")->assertSessionHasErrors('start_date');
+
+        $third = $this->participant();
+        $leaveWithCorrection = Leave::factory()->create([
+            'placement_id' => $third['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-02',
+        ]);
+        AttendanceCorrection::factory()->create([
+            'placement_id' => $third['placement']->id,
+            'date' => '2026-12-02',
+            'status' => ApprovalStatus::Diajukan,
+        ]);
+        $this->actingAs($third['teacher'])->patch("/leaves/{$leaveWithCorrection->id}/approve")->assertSessionHasErrors('date');
+    }
+
+    public function test_approved_leave_resolves_as_izin_and_blocks_check_in(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $leave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'type' => LeaveType::Izin,
+            'start_date' => '2026-12-03',
+            'end_date' => '2026-12-03',
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/approve")->assertRedirect();
+
+        $this->assertSame(DailyStatus::Izin, AttendanceDay::resolve($ctx['placement'], Carbon::parse('2026-12-03'), null, $leave->fresh()));
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+        $this->actingAs($ctx['user'])->get('/attendance')->assertInertia(fn (Assert $page) => $page
+            ->where('leaveToday.id', $leave->id)
+            ->where('canCorrect', false));
+    }
+
+    public function test_attachment_validation_and_private_access(): void
+    {
+        Storage::fake('local');
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', [
+            'date' => '2026-12-02',
+            'reason' => 'GPS gagal.',
+            'attachment' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+        ])->assertRedirect();
+        $correction = AttendanceCorrection::firstOrFail();
+        $this->assertNotNull($correction->attachment_path);
+        $this->assertTrue(Storage::disk('local')->exists($correction->attachment_path));
+
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', [
+            'date' => '2026-12-01',
+            'reason' => 'Salah format.',
+            'attachment' => UploadedFile::fake()->create('surat.txt', 10, 'text/plain'),
+        ])->assertSessionHasErrors('attachment');
+        $this->actingAs($ctx['user'])->post('/attendance/corrections', [
+            'date' => '2026-11-30',
+            'reason' => 'Terlalu besar.',
+            'attachment' => UploadedFile::fake()->create('surat.pdf', 5121, 'application/pdf'),
+        ])->assertSessionHasErrors('attachment');
+
+        $this->actingAs($this->outsider())->get("/attendance/corrections/{$correction->id}/attachment")->assertForbidden();
+        $this->actingAs($ctx['user'])->get("/attendance/corrections/{$correction->id}/attachment")->assertOk();
+        $this->actingAs($ctx['teacher'])->get("/attendance/corrections/{$correction->id}/attachment")->assertOk();
+        $this->actingAs($ctx['supervisor'])->get("/attendance/corrections/{$correction->id}/attachment")->assertOk();
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Sakit->value,
+            'start_date' => '2026-11-28',
+            'end_date' => '2026-11-28',
+            'reason' => 'Sakit.',
+            'attachment' => UploadedFile::fake()->image('surat.jpg', 10, 10),
+        ])->assertRedirect();
+        $leave = Leave::firstOrFail();
+        $this->assertNotNull($leave->attachment_path);
+
+        $this->actingAs($this->outsider())->get("/leaves/{$leave->id}/attachment")->assertForbidden();
+        $this->actingAs($ctx['user'])->get("/leaves/{$leave->id}/attachment")->assertOk();
+        $this->actingAs($ctx['teacher'])->get("/leaves/{$leave->id}/attachment")->assertOk();
+
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Sakit->value,
+            'start_date' => '2026-11-29',
+            'end_date' => '2026-11-29',
+            'reason' => 'Sakit.',
+            'attachment' => UploadedFile::fake()->create('surat.txt', 10, 'text/plain'),
+        ])->assertSessionHasErrors('attachment');
+    }
+
+    public function test_only_owning_teacher_or_admin_can_decide(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+        $leave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-01',
+        ]);
+        $urls = [
+            "/attendance/corrections/{$correction->id}/approve",
+            "/leaves/{$leave->id}/approve",
+        ];
+
+        $otherTeacher = User::factory()->create();
+        $otherTeacher->assignRole('guru');
+        foreach ($urls as $url) {
+            $this->actingAs($otherTeacher)->patch($url)->assertForbidden();
+            $this->actingAs($ctx['supervisor'])->patch($url)->assertForbidden();
+            $this->actingAs($ctx['user'])->patch($url)->assertForbidden();
+        }
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin)->patch($urls[0])->assertRedirect();
+        $this->actingAs($admin)->patch($urls[1])->assertRedirect();
+    }
+
+    public function test_review_page_props_distinguish_teacher_and_supervisor(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+        Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-02',
+        ]);
+
+        $this->actingAs($ctx['teacher'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/review')
+            ->where('canDecide', true)
+            ->where('isReadOnly', false)
+            ->has('corrections.data', 1)
+            ->has('leaves.data', 1));
+
+        $this->actingAs($ctx['supervisor'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/review')
+            ->where('canDecide', false)
+            ->where('isReadOnly', true));
+    }
+
+    private function freeze(string $at = '2026-12-03 10:00:00'): void
+    {
+        Carbon::setTestNow(Carbon::parse($at, 'Asia/Jakarta'));
+    }
+
+    /** @return array{latitude: float, longitude: float, accuracy: int} */
+    private function gps(float $latitude = -6.2, float $longitude = 106.8, int $accuracy = 20): array
+    {
+        return ['latitude' => $latitude, 'longitude' => $longitude, 'accuracy' => $accuracy];
+    }
+
+    private function attendanceRow(
+        Placement $placement,
+        string $date = '2026-12-03',
+        AttendanceStatus $status = AttendanceStatus::Hadir,
+        ?string $checkInAt = '2026-12-03 07:05:00',
+    ): Attendance {
+        return Attendance::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => $date,
+            'check_in_at' => $checkInAt === null ? null : Carbon::parse($checkInAt),
+            'check_in_status' => $status,
+            'check_in_lat' => -6.2,
+            'check_in_lng' => 106.8,
+            'check_in_distance' => 0,
+            'check_in_accuracy' => 20,
+        ]);
+    }
+
+    private function outsider(): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole('peserta');
+
+        return $user;
+    }
+
+    /**
+     * @param  array<string, mixed>  $placementState
+     * @param  array<string, mixed>  $placeState
+     * @return array{user: User, student: Student, placement: Placement, place: Place, teacher: User, supervisor: User}
+     */
+    private function participant(array $placementState = [], array $placeState = []): array
+    {
+        $place = Place::factory()->create(array_merge(
+            ['latitude' => -6.2, 'longitude' => 106.8, 'radius_m' => 100],
+            $placeState,
+        ));
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $year = AcademicYear::factory()->create([
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'is_active' => true,
+        ]);
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $user = $student->user;
+        $user->assignRole('peserta');
+        $placement = $student->placements()->create(array_merge([
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Aktif,
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $supervisor->id,
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+        ], $placementState));
+
+        return [
+            'user' => $user,
+            'student' => $student,
+            'placement' => $placement,
+            'place' => $place,
+            'teacher' => $teacher,
+            'supervisor' => $supervisor,
+        ];
     }
 }

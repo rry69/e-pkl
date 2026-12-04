@@ -6,12 +6,39 @@ use App\Enums\PlacementStatus;
 use Database\Factories\PlacementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $student_id
+ * @property int $place_id
+ * @property int $academic_year_id
+ * @property int|null $teacher_id
+ * @property int|null $supervisor_id
+ * @property PlacementStatus $status
+ * @property Carbon $start_date
+ * @property Carbon $end_date
+ * @property string|null $note
+ * @property string|null $decision_note
+ * @property int|null $decided_by
+ * @property Carbon|null $decided_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Student $student
+ * @property-read Place $place
+ * @property-read User|null $teacher
+ * @property-read User|null $supervisor
+ * @property-read User|null $decider
+ * @property-read Collection<int, Attendance> $attendances
+ * @property-read Collection<int, AttendanceCorrection> $corrections
+ * @property-read Collection<int, Leave> $leaves
+ * @property-read Collection<int, Journal> $journals
+ */
 #[Fillable([
     'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id',
     'status', 'start_date', 'end_date', 'note', 'decision_note', 'decided_by', 'decided_at',

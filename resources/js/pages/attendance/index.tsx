@@ -1,0 +1,631 @@
+import { FormEvent, useState } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { AlertCircle, Calendar, CheckCircle2, Clock, FileText, MapPin, Upload } from 'lucide-react';
+import AppLayout from '@/layouts/app-layout';
+import { StatusBadge } from '@/components/kokonutui/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import InputError from '@/components/input-error';
+
+type Placement = {
+    id: number;
+    status: string;
+    start_date: string;
+    end_date: string;
+    place: {
+        name: string;
+        radius_m: number;
+        latitude: number;
+        longitude: number;
+    };
+};
+
+type Attendance = {
+    id: number;
+    date: string;
+    check_in_at: string | null;
+    check_in_status: string;
+    check_in_status_label: string;
+    check_in_distance: number | null;
+    check_in_accuracy: number | null;
+    check_out_at: string | null;
+    check_out_distance: number | null;
+    check_out_accuracy: number | null;
+    source: string;
+};
+
+type LeaveToday = {
+    id: number;
+    type: string;
+    reason: string;
+};
+
+type HistoryDay = {
+    date: string;
+    status: string;
+    status_label: string;
+    badge_variant: string;
+    check_in_at: string | null;
+    check_out_at: string | null;
+    note: string | null;
+};
+
+type CorrectionItem = {
+    id: number;
+    date: string;
+    reason: string;
+    status: string;
+    decision_note: string | null;
+    attachment_path: string | null;
+};
+
+type LeaveItem = {
+    id: number;
+    type: string;
+    start_date: string;
+    end_date: string;
+    reason: string;
+    status: string;
+    decision_note: string | null;
+    attachment_path: string | null;
+};
+
+type Requests = {
+    corrections: CorrectionItem[];
+    leaves: LeaveItem[];
+};
+
+type Props = {
+    placement: Placement | null;
+    today: string;
+    attendance: Attendance | null;
+    leaveToday: LeaveToday | null;
+    history: HistoryDay[];
+    requests: Requests;
+    workdays: number[];
+    window: {
+        start: string;
+        end: string;
+        work_start?: string;
+        open_minutes_before?: number;
+    };
+    config: {
+        max_accuracy_m: number;
+        late_grace_minutes: number;
+    };
+    canCorrect: boolean;
+    isReadOnly: boolean;
+};
+
+const badgeMap = (variant: string): 'active' | 'inactive' | 'warning' => {
+    if (variant === 'success') return 'active';
+    if (variant === 'danger') return 'inactive';
+    return 'warning';
+};
+
+const formatDate = (val: string): string => {
+    if (!val) return '-';
+    return `${val.slice(8, 10)}/${val.slice(5, 7)}/${val.slice(0, 4)}`;
+};
+
+export default function AttendanceIndex({
+    placement,
+    today,
+    attendance,
+    leaveToday,
+    history,
+    requests,
+    window,
+    config,
+    canCorrect,
+    isReadOnly,
+}: Props) {
+    const [gpsLoading, setGpsLoading] = useState(false);
+    const [gpsError, setGpsError] = useState<string | null>(null);
+    const [openCorrection, setOpenCorrection] = useState(false);
+    const [openLeave, setOpenLeave] = useState(false);
+
+    const correctionForm = useForm<{
+        date: string;
+        reason: string;
+        attachment: File | null;
+    }>({
+        date: today,
+        reason: '',
+        attachment: null,
+    });
+
+    const leaveForm = useForm<{
+        type: 'izin' | 'sakit';
+        start_date: string;
+        end_date: string;
+        reason: string;
+        attachment: File | null;
+    }>({
+        type: 'izin',
+        start_date: today,
+        end_date: today,
+        reason: '',
+        attachment: null,
+    });
+
+    const handleGpsCheckIn = () => {
+        if (!navigator.geolocation) {
+            setGpsError('Browser tidak mendukung GPS/Geolokasi.');
+            return;
+        }
+
+        setGpsLoading(true);
+        setGpsError(null);
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                setGpsLoading(false);
+                router.post('/attendance/check-in', {
+                    latitude: pos.coords.latitude,
+                    longitude: pos.coords.longitude,
+                    accuracy: Math.round(pos.coords.accuracy),
+                }, {
+                    preserveScroll: true,
+                    onError: (errs) => {
+                        if (errs.attendance) setGpsError(errs.attendance);
+                    },
+                });
+            },
+            (err) => {
+                setGpsLoading(false);
+                setGpsError(`Gagal membaca GPS: ${err.message}. Pastikan izin lokasi aktif.`);
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0,
+            }
+        );
+    };
+
+    const handleGpsCheckOut = () => {
+        if (!navigator.geolocation) {
+            setGpsError('Browser tidak mendukung GPS/Geolokasi.');
+            return;
+        }
+
+        setGpsLoading(true);
+        setGpsError(null);
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                setGpsLoading(false);
+                router.post('/attendance/check-out', {
+                    latitude: pos.coords.latitude,
+                    longitude: pos.coords.longitude,
+                    accuracy: Math.round(pos.coords.accuracy),
+                }, {
+                    preserveScroll: true,
+                    onError: (errs) => {
+                        if (errs.attendance) setGpsError(errs.attendance);
+                    },
+                });
+            },
+            (err) => {
+                setGpsLoading(false);
+                setGpsError(`Gagal membaca GPS: ${err.message}.`);
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0,
+            }
+        );
+    };
+
+    const submitCorrection = (e: FormEvent) => {
+        e.preventDefault();
+        correctionForm.post('/attendance/corrections', {
+            onSuccess: () => {
+                setOpenCorrection(false);
+                correctionForm.reset();
+            },
+        });
+    };
+
+    const submitLeave = (e: FormEvent) => {
+        e.preventDefault();
+        leaveForm.post('/leaves', {
+            onSuccess: () => {
+                setOpenLeave(false);
+                leaveForm.reset();
+            },
+        });
+    };
+
+    if (!placement) {
+        return (
+            <AppLayout breadcrumbs={[{ title: 'Absensi Magang', href: '/attendance' }]}>
+                <Head title="Absensi Magang" />
+                <div className="mx-auto max-w-4xl p-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Absensi Peserta PKL</CardTitle>
+                            <CardDescription>Belum ada data penempatan aktif atau selesai yang terhubung dengan akun Anda.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="text-sm text-muted-foreground">Silakan hubungi koordinator PKL atau ajukan penempatan tempat magang terlebih dahulu.</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            </AppLayout>
+        );
+    }
+
+    return (
+        <AppLayout breadcrumbs={[{ title: 'Absensi Magang', href: '/attendance' }]}>
+            <Head title="Absensi Magang" />
+            <div className="mx-auto max-w-5xl space-y-6 p-6">
+                {/* Header Info Tempat & Jendela */}
+                <div className="grid gap-4 md:grid-cols-3">
+                    <Card className="md:col-span-2">
+                        <CardHeader className="pb-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-xl font-bold flex items-center gap-2">
+                                        <MapPin className="h-5 w-5 text-primary" />
+                                        {placement.place.name}
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Radius kehadiran: {placement.place.radius_m} meter | Periode: {formatDate(placement.start_date)} - {formatDate(placement.end_date)}
+                                    </CardDescription>
+                                </div>
+                                <StatusBadge
+                                    status={isReadOnly ? 'inactive' : 'active'}
+                                    label={isReadOnly ? 'Selesai' : 'Aktif'}
+                                />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                                <span className="flex items-center gap-1.5">
+                                    <Clock className="h-4 w-4" />
+                                    Jendela Check-in: <strong>{window.start} - {window.end} WIB</strong>
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <Calendar className="h-4 w-4" />
+                                    Hari ini: <strong>{formatDate(today)}</strong>
+                                </span>
+                            </div>
+
+                            {gpsError && (
+                                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive flex items-center gap-2">
+                                    <AlertCircle className="h-4 w-4 shrink-0" />
+                                    <span>{gpsError}</span>
+                                </div>
+                            )}
+
+                            {/* Tombol Aksi Check-in / Check-out */}
+                            {!isReadOnly && (
+                                <div className="pt-2">
+                                    {leaveToday ? (
+                                        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
+                                            <p className="font-semibold text-primary">Anda sedang dalam masa {leaveToday.type.toUpperCase()}</p>
+                                            <p className="text-muted-foreground">{leaveToday.reason}</p>
+                                            <p className="mt-1 text-xs text-muted-foreground">Check-in dinonaktifkan selama izin/sakit yang telah disetujui.</p>
+                                        </div>
+                                    ) : !attendance ? (
+                                        <div className="space-y-3">
+                                            <Button
+                                                size="lg"
+                                                className="w-full md:w-auto font-semibold gap-2"
+                                                onClick={handleGpsCheckIn}
+                                                disabled={gpsLoading}
+                                            >
+                                                <MapPin className="h-4 w-4" />
+                                                {gpsLoading ? 'Membaca GPS...' : 'Check-in Sekarang (GPS)'}
+                                            </Button>
+                                            <p className="text-xs text-muted-foreground">
+                                                Pastikan Anda berada dalam radius {placement.place.radius_m}m dan GPS berakurasi tinggi aktif (≤ {config.max_accuracy_m}m).
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                <span className="text-sm font-medium">Status Check-in:</span>
+                                                <span className="inline-flex items-center rounded-md bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+                                                    {attendance.check_in_status_label} ({attendance.check_in_at?.slice(0, 5)} WIB)
+                                                </span>
+                                                {attendance.check_in_distance !== null && (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Jarak: {attendance.check_in_distance}m (Akurasi: {attendance.check_in_accuracy}m)
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {!attendance.check_out_at ? (
+                                                <div>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="default"
+                                                        className="gap-2"
+                                                        onClick={handleGpsCheckOut}
+                                                        disabled={gpsLoading}
+                                                    >
+                                                        <Clock className="h-4 w-4" />
+                                                        {gpsLoading ? 'Membaca GPS...' : 'Check-out Sekarang'}
+                                                    </Button>
+                                                    <p className="mt-1 text-xs text-muted-foreground">Boleh dilakukan kapan saja sebelum pukul 23:59 WIB.</p>
+                                                </div>
+                                            ) : (
+                                                <div className="text-sm text-muted-foreground flex items-center gap-1.5">
+                                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                                    Check-out tercatat pada pukul <strong>{attendance.check_out_at.slice(0, 5)} WIB</strong>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {/* Tombol Ajukan Izin & Koreksi */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base font-semibold">Pengajuan Peserta</CardTitle>
+                            <CardDescription>Izin berhalangan atau koreksi absensi</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start gap-2"
+                                onClick={() => setOpenLeave(true)}
+                                disabled={isReadOnly}
+                            >
+                                <Calendar className="h-4 w-4" />
+                                Ajukan Izin / Sakit
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start gap-2"
+                                onClick={() => setOpenCorrection(true)}
+                                disabled={!canCorrect}
+                            >
+                                <FileText className="h-4 w-4" />
+                                Ajukan Koreksi Absensi
+                            </Button>
+                            <p className="text-xs text-muted-foreground">
+                                Izin dapat diajukan hingga maksimal H-7 dan rentang 30 hari. Koreksi hanya untuk hari tanpa absensi, luar radius, atau perlu koreksi.
+                            </p>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Histori 30 Hari Terakhir */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Riwayat 30 Hari Terakhir</CardTitle>
+                        <CardDescription>Menampilkan status kehadiran harian Anda</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[600px] text-sm">
+                                <thead>
+                                    <tr className="border-b text-left text-xs text-muted-foreground">
+                                        <th className="py-2 px-3">Tanggal</th>
+                                        <th className="py-2 px-3">Status</th>
+                                        <th className="py-2 px-3">Masuk</th>
+                                        <th className="py-2 px-3">Pulang</th>
+                                        <th className="py-2 px-3">Catatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {history.map((day) => (
+                                        <tr key={day.date} className="border-b last:border-0 hover:bg-muted/50">
+                                            <td className="py-2 px-3 font-medium">{formatDate(day.date)}</td>
+                                            <td className="py-2 px-3">
+                                                <StatusBadge
+                                                    status={badgeMap(day.badge_variant)}
+                                                    label={day.status_label}
+                                                />
+                                            </td>
+                                            <td className="py-2 px-3">{day.check_in_at || '-'}</td>
+                                            <td className="py-2 px-3">{day.check_out_at || '-'}</td>
+                                            <td className="py-2 px-3 text-xs text-muted-foreground">{day.note || '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Daftar Pengajuan Berjalan */}
+                <div className="grid gap-4 md:grid-cols-2">
+                    {/* Koreksi */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base">Pengajuan Koreksi Absensi</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {requests.corrections.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">Belum ada pengajuan koreksi.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {requests.corrections.map((item) => (
+                                        <div key={item.id} className="rounded-lg border p-3 text-xs space-y-1">
+                                            <div className="flex items-center justify-between font-medium">
+                                                <span>Tanggal: {formatDate(item.date)}</span>
+                                                <span className="capitalize">{item.status}</span>
+                                            </div>
+                                            <p className="text-muted-foreground">Alasan: {item.reason}</p>
+                                            {item.decision_note && (
+                                                <p className="text-primary">Catatan guru: {item.decision_note}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {/* Izin */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base">Pengajuan Izin / Sakit</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {requests.leaves.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">Belum ada pengajuan izin.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {requests.leaves.map((item) => (
+                                        <div key={item.id} className="rounded-lg border p-3 text-xs space-y-1">
+                                            <div className="flex items-center justify-between font-medium">
+                                                <span className="uppercase">{item.type}: {formatDate(item.start_date)} - {formatDate(item.end_date)}</span>
+                                                <span className="capitalize">{item.status}</span>
+                                            </div>
+                                            <p className="text-muted-foreground">Alasan: {item.reason}</p>
+                                            {item.decision_note && (
+                                                <p className="text-primary">Catatan guru: {item.decision_note}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+
+            {/* Modal Koreksi */}
+            <Dialog open={openCorrection} onOpenChange={(val: boolean) => setOpenCorrection(val)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Ajukan Koreksi Absensi</DialogTitle>
+                        <DialogDescription>
+                            Ajukan koreksi kehadiran untuk hari tanpa absensi, di luar radius, atau kendala akurasi GPS.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitCorrection} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="c_date">Tanggal</Label>
+                            <Input
+                                id="c_date"
+                                type="date"
+                                value={correctionForm.data.date}
+                                onChange={(e) => correctionForm.setData('date', e.target.value)}
+                            />
+                            <InputError message={correctionForm.errors.date} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="c_reason">Alasan Koreksi</Label>
+                            <textarea
+                                id="c_reason"
+                                rows={3}
+                                placeholder="Jelaskan alasan atau kendala teknis..."
+                                value={correctionForm.data.reason}
+                                onChange={(e) => correctionForm.setData('reason', e.target.value)}
+                                className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            <InputError message={correctionForm.errors.reason} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="c_att">Lampiran Bukti (Opsional, PDF/JPG/PNG max 5MB)</Label>
+                            <Input
+                                id="c_att"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                onChange={(e) => correctionForm.setData('attachment', e.target.files?.[0] || null)}
+                            />
+                            <InputError message={correctionForm.errors.attachment} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setOpenCorrection(false)}>Batal</Button>
+                            <Button type="submit" disabled={correctionForm.processing}>Kirim Pengajuan</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal Izin / Sakit */}
+            <Dialog open={openLeave} onOpenChange={(val: boolean) => setOpenLeave(val)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Ajukan Izin atau Sakit</DialogTitle>
+                        <DialogDescription>
+                            Formulir permohonan izin atau sakit selama masa pelaksanaan PKL.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitLeave} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="l_type">Jenis Pengajuan</Label>
+                            <Select
+                                value={leaveForm.data.type}
+                                onValueChange={(val: 'izin' | 'sakit') => leaveForm.setData('type', val)}
+                            >
+                                <SelectTrigger id="l_type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="izin">Izin</SelectItem>
+                                    <SelectItem value="sakit">Sakit</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError message={leaveForm.errors.type} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="l_start">Tanggal Mulai</Label>
+                                <Input
+                                    id="l_start"
+                                    type="date"
+                                    value={leaveForm.data.start_date}
+                                    onChange={(e) => leaveForm.setData('start_date', e.target.value)}
+                                />
+                                <InputError message={leaveForm.errors.start_date} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="l_end">Tanggal Selesai</Label>
+                                <Input
+                                    id="l_end"
+                                    type="date"
+                                    value={leaveForm.data.end_date}
+                                    onChange={(e) => leaveForm.setData('end_date', e.target.value)}
+                                />
+                                <InputError message={leaveForm.errors.end_date} />
+                            </div>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="l_reason">Alasan</Label>
+                            <textarea
+                                id="l_reason"
+                                rows={3}
+                                placeholder="Tuliskan alasan permohonan izin/sakit..."
+                                value={leaveForm.data.reason}
+                                onChange={(e) => leaveForm.setData('reason', e.target.value)}
+                                className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            <InputError message={leaveForm.errors.reason} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="l_att">Lampiran Surat Dokter / Izin (Opsional, max 5MB)</Label>
+                            <Input
+                                id="l_att"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                onChange={(e) => leaveForm.setData('attachment', e.target.files?.[0] || null)}
+                            />
+                            <InputError message={leaveForm.errors.attachment} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setOpenLeave(false)}>Batal</Button>
+                            <Button type="submit" disabled={leaveForm.processing}>Kirim Permohonan</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </AppLayout>
+    );
+}

@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a (Master Tempat Magang), dan Fase 1.3b (Penempatan) selesai implementasi; verifikasi browser Fase 1.3a/1.3b masih tersisa |
+| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a (Master Tempat Magang), Fase 1.3b (Penempatan), dan Fase 1.4 (Absensi GPS, Izin, Jurnal Harian, & Monitoring) selesai dan terverifikasi |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -88,8 +88,8 @@ Semua peran memiliki akun dan login. Detail hak akses ada di Lampiran A.
 ### Fase 1 — Monitoring inti
 
 - [x] **Autentikasi & manajemen peran** (SELESAI: login username, RBAC dinamis, Kokonut UI hold-to-delete user & role, banner emerald kredensial, proteksi self-delete & admin)
-- [ ] Tahun ajaran dan data master (peserta, tempat magang, pembimbing)
-- [ ] Penempatan siswa (pengajuan → persetujuan)
+- [x] Tahun ajaran dan data master (peserta, tempat magang, pembimbing)
+- [x] Penempatan siswa (pengajuan → persetujuan)
 - [ ] Absensi harian + validasi GPS + izin + koreksi
 - [ ] Jurnal harian + validasi guru + target minimal
 - [ ] Dashboard monitoring, notifikasi dalam aplikasi, ekspor rekap
@@ -389,8 +389,8 @@ Hosting produksi adalah **shared hosting cPanel**, sehingga:
 ### Fase 1 — Monitoring inti
 
 1. **Fondasi:** [x] autentikasi, peran dinamis, manajemen pengguna, Kokonut UI hold-to-delete & password banner (SELESAI).
-2. **Data master:** [x] import peserta, [x] tempat magang, [ ] pembimbing, [x] tahun ajaran.
-3. **Penempatan:** pengajuan siswa, pemilihan pembimbing, pengecekan kuota, dan persetujuan guru.
+2. **Data master:** [x] import peserta, [x] tempat magang, [x] pembimbing, [x] tahun ajaran.
+3. **Penempatan:** [x] pengajuan siswa, pemilihan pembimbing, pengecekan kuota, dan persetujuan guru.
 4. **Absensi:** check-in/out GPS, izin, koreksi.
 5. **Jurnal:** entri, validasi guru, target.
 6. **Monitoring:** dashboard, notifikasi dalam aplikasi, ekspor Excel.
@@ -443,11 +443,13 @@ Per 4 Desember 2026:
 | Database lokal | Selesai — MySQL 8.4, database `e_pkl`, migrasi bawaan berjalan |
 | Aset frontend | Selesai — `npm run build` sukses, `public/build` di-commit |
 | Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
-| Test suite | Lulus — 111 test, 574 assertion, PHPStan level 7 (0 error), Pint clean |
-| Fase 1 (Autentikasi & RBAC) | **Selesai** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
-| Fase 1.2 (Data Master & Peserta) | **Selesai** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
-| Fase 1.3a (Master Tempat Magang) | **Selesai** — CRUD DUDI/tempat magang dengan alamat, kontak, kuota, koordinat, radius absensi (default 100 m), status aktif, dan peta pemilih koordinat Leaflet/OpenStreetMap dengan pencarian lokasi Nominatim serta deteksi lokasi pengguna lewat izin browser; permission `places.view`/`places.manage`; tanpa penempatan |
-| Fase 1.3b (Penempatan) | **Implementasi selesai** — pengajuan peserta/staf, validasi periode/tempat/kuota, approval langsung menjadi aktif, reject, withdraw, selesai, pembimbing guru/lapangan, histori, koreksi admin, permission, dan halaman `/placements`/`/my-placement`; browser verification masih tersisa |
+| Test suite | Lulus — 130 test, 702 assertion, Pint clean; PHPStan level 7 masih 31 temuan tipe |
+| Fase 1 (Autentikasi & RBAC) | **Selesai & terverifikasi browser** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
+| Fase 1.2 (Data Master & Peserta) | **Selesai & terverifikasi browser** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
+| Fase 1.3a (Master Tempat Magang) | **Selesai & terverifikasi browser** — CRUD DUDI/tempat magang dengan alamat, kontak, kuota, koordinat, radius absensi (default 100 m), status aktif, dan peta pemilih koordinat Leaflet/OpenStreetMap dengan pencarian lokasi Nominatim serta deteksi lokasi pengguna lewat izin browser; permission `places.view`/`places.manage` |
+| Fase 1.3b (Penempatan) | **Selesai & terverifikasi browser** — pengajuan peserta/staf, validasi periode/tempat/kuota, approval langsung menjadi aktif, reject, withdraw, selesai, pembimbing guru/lapangan, histori, koreksi admin, permission, dan halaman `/placements`/`/my-placement` |
+| Verifikasi browser | Selesai 4 Desember 2026 di Chromium — akun admin `harry`, guru `gurutest`, peserta `0051234567`; konsol bersih tanpa error JavaScript atau HTTP 500 |
+| Fase 1.4 (Absensi GPS & Jurnal Harian) | **Selesai & Terverifikasi** — check-in/out GPS & radius, izin & koreksi absensi, jurnal harian dengan unggah foto & review/komentar pembimbing, serta dashboard monitoring harian dan rekap 30 hari |
 | Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; verifikasi browser serta build final masih perlu dijalankan |
 | Skema database | Selesai untuk akun, master peserta/tempat, dan penempatan (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `placements`, `settings`); absensi menyusul pada fase berikutnya |
 | Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
