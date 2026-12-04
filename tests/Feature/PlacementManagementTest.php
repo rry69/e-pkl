@@ -6,6 +6,7 @@ use App\Enums\PlacementStatus;
 use App\Enums\Permission;
 use App\Models\AcademicYear;
 use App\Models\Place;
+use App\Models\Placement;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -82,7 +83,8 @@ class PlacementManagementTest extends TestCase
 
     public function test_staff_and_peserta_placement_page_access(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
         $guru = User::factory()->create();
         $guru->assignRole('guru');
         $peserta = User::factory()->create();
@@ -93,6 +95,239 @@ class PlacementManagementTest extends TestCase
         $this->actingAs($peserta)->get('/placements')->assertForbidden();
         $this->actingAs($peserta)->get('/my-placement')->assertOk();
         $this->actingAs($guru)->get('/my-placement')->assertForbidden();
+    }
+
+    public function test_submission_peserta_can_submit_valid_placement_and_withdraw_it(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $student->user->assignRole('peserta');
+        $place = Place::factory()->create();
+        $payload = ['place_id' => $place->id, 'start_date' => $year->start_date, 'end_date' => $year->end_date];
+
+        $this->actingAs($student->user)->post('/my-placement', $payload)->assertRedirect();
+        $placement = Placement::firstOrFail();
+        $this->assertSame(PlacementStatus::Diajukan, $placement->status);
+
+        $this->actingAs($student->user)->patch("/my-placement/{$placement->id}/withdraw")->assertRedirect();
+        $this->assertSame(PlacementStatus::Ditarik, $placement->fresh()->status);
+    }
+
+    public function test_submission_rejects_invalid_period_quota_and_duplicate_active_requests(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $student->user->assignRole('peserta');
+        $place = Place::factory()->create(['quota' => 1]);
+        $payload = ['place_id' => $place->id, 'start_date' => $year->start_date, 'end_date' => $year->end_date];
+
+        $this->actingAs($student->user)->post('/my-placement', [...$payload, 'end_date' => $year->start_date->copy()->subDay()->toDateString()])
+            ->assertSessionHasErrors('end_date');
+        $this->actingAs($student->user)->post('/my-placement', [...$payload, 'start_date' => $year->start_date->copy()->subDay()->toDateString()])
+            ->assertSessionHasErrors('start_date');
+
+        $another = Student::factory()->create(['academic_year_id' => $year->id]);
+        $another->user->assignRole('peserta');
+        Placement::create([
+            'student_id' => $student->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Aktif,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+        $place->update(['quota' => 2]);
+        Placement::where('academic_year_id', $year->id)->where('status', PlacementStatus::Aktif)->delete();
+        Placement::create([
+            'student_id' => $another->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+        $this->actingAs($another->user)->post('/my-placement', $payload)->assertSessionHasErrors('place_id');
+    }
+
+    public function test_submission_rejects_inactive_places_and_full_quota(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $student->user->assignRole('peserta');
+        $inactive = Place::factory()->create(['is_active' => false]);
+        $full = Place::factory()->create(['quota' => 1]);
+        $payload = ['start_date' => $year->start_date, 'end_date' => $year->end_date];
+
+        $this->actingAs($student->user)->post('/my-placement', [...$payload, 'place_id' => $inactive->id])
+            ->assertSessionHasErrors('place_id');
+
+        Placement::create([
+            'student_id' => Student::factory()->create(['academic_year_id' => $year->id])->id,
+            'place_id' => $full->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Aktif,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+        $this->actingAs($student->user)->post('/my-placement', [...$payload, 'place_id' => $full->id])
+            ->assertSessionHasErrors('place_id');
+    }
+
+    public function test_staff_can_submit_for_student_and_rejected_or_withdrawn_can_reapply(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $staff = User::factory()->create();
+        $staff->assignRole('guru');
+        $place = Place::factory()->create();
+        $payload = [
+            'student_id' => $student->id,
+            'place_id' => $place->id,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ];
+
+        $this->actingAs($staff)->post('/placements', $payload)->assertRedirect();
+        $first = Placement::firstOrFail();
+        $first->update(['status' => PlacementStatus::Ditolak]);
+        $this->actingAs($staff)->post('/placements', $payload)->assertRedirect();
+        $second = Placement::latest('id')->firstOrFail();
+        $second->update(['status' => PlacementStatus::Ditarik]);
+        $this->actingAs($staff)->post('/placements', $payload)->assertRedirect();
+
+        $this->assertSame(3, Placement::count());
+    }
+
+    public function test_withdraw_is_limited_to_own_pending_request_and_student_endpoint(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $owner = Student::factory()->create(['academic_year_id' => $year->id]);
+        $other = Student::factory()->create(['academic_year_id' => $year->id]);
+        $owner->user->assignRole('peserta');
+        $other->user->assignRole('peserta');
+        $placement = Placement::create([
+            'student_id' => $owner->id,
+            'place_id' => Place::factory()->create()->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($other->user)->patch("/my-placement/{$placement->id}/withdraw")->assertForbidden();
+        $this->actingAs($owner->user)->patch('/my-placement', [])->assertForbidden();
+        $placement->update(['status' => PlacementStatus::Aktif]);
+        $this->actingAs($owner->user)->patch("/my-placement/{$placement->id}/withdraw")->assertStatus(422);
+        $this->assertSame(PlacementStatus::Aktif, $placement->fresh()->status);
+    }
+
+    public function test_approval_requires_matching_teacher_supervisor_and_available_quota(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $place = Place::factory()->create(['quota' => 1]);
+        $otherPlace = Place::factory()->create();
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $wrongRole = User::factory()->create();
+        $wrongRole->assignRole('peserta');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $wrongPlaceSupervisor = User::factory()->create(['place_id' => $otherPlace->id]);
+        $wrongPlaceSupervisor->assignRole('pembimbing_lapangan');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $placement = Placement::create([
+            'student_id' => $student->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan,
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $wrongRole->id,
+            'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasErrors('teacher_id');
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $wrongPlaceSupervisor->id,
+        ])->assertSessionHasErrors('supervisor_id');
+
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $supervisor->id,
+            'decision_note' => 'Disetujui',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(PlacementStatus::Aktif, $placement->fresh()->status);
+        $this->assertSame($admin->id, $placement->fresh()->decided_by);
+        $this->assertNotNull($placement->fresh()->decided_at);
+    }
+
+    public function test_approval_rejects_inactive_or_full_place_and_second_active_placement(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $place = Place::factory()->create(['quota' => 1]);
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $firstStudent = Student::factory()->create(['academic_year_id' => $year->id]);
+        $secondStudent = Student::factory()->create(['academic_year_id' => $year->id]);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $data = ['teacher_id' => $teacher->id, 'supervisor_id' => $supervisor->id];
+        $first = Placement::create([
+            'student_id' => $firstStudent->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan, 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+        $second = Placement::create([
+            'student_id' => $secondStudent->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan, 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->patch("/placements/{$first->id}/approve", $data)->assertRedirect();
+        $this->actingAs($admin)->patch("/placements/{$second->id}/approve", $data)->assertSessionHasErrors('place_id');
+        $this->assertSame(PlacementStatus::Diajukan, $second->fresh()->status);
+    }
+
+    public function test_reject_complete_and_admin_correction_enforce_status_and_permissions(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $place = Place::factory()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $otherTeacher = User::factory()->create();
+        $otherTeacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $placement = Placement::create([
+            'student_id' => $student->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan, 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/reject", [])->assertSessionHasErrors('decision_note');
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/reject", ['decision_note' => 'Tidak sesuai'])->assertRedirect();
+        $this->assertSame(PlacementStatus::Ditolak, $placement->fresh()->status);
+
+        $placement->update(['status' => PlacementStatus::Aktif, 'teacher_id' => $teacher->id, 'supervisor_id' => $supervisor->id]);
+        $this->actingAs($otherTeacher)->patch("/placements/{$placement->id}/complete")->assertForbidden();
+        $this->actingAs($teacher)->patch("/placements/{$placement->id}/complete")->assertRedirect();
+        $this->assertSame(PlacementStatus::Selesai, $placement->fresh()->status);
+
+        $placement->update(['status' => PlacementStatus::Aktif]);
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", [
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame($teacher->id, $placement->fresh()->teacher_id);
+        $this->actingAs($teacher)->patch("/placements/{$placement->id}", [])->assertForbidden();
     }
 
     private function role(string $name): \App\Models\Role

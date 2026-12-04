@@ -81,6 +81,20 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:placements.view')->name('placements.index');
     Route::get('my-placement', [PlacementController::class, 'mine'])
         ->middleware('permission:placements.apply')->name('placements.mine');
+    Route::post('placements', [PlacementController::class, 'store'])
+        ->middleware('permission:placements.approve')->name('placements.store');
+    Route::post('my-placement', [PlacementController::class, 'submit'])
+        ->middleware('permission:placements.apply')->name('placements.submit');
+    Route::patch('my-placement/{placement}/withdraw', [PlacementController::class, 'withdraw'])
+        ->middleware('permission:placements.apply')->name('placements.withdraw');
+    Route::patch('placements/{placement}/approve', [PlacementController::class, 'approve'])
+        ->middleware('permission:placements.approve')->name('placements.approve');
+    Route::patch('placements/{placement}/reject', [PlacementController::class, 'reject'])
+        ->middleware('permission:placements.approve')->name('placements.reject');
+    Route::patch('placements/{placement}/complete', [PlacementController::class, 'complete'])
+        ->middleware('permission:placements.approve')->name('placements.complete');
+    Route::patch('placements/{placement}', [PlacementController::class, 'update'])
+        ->middleware('permission:placements.manage')->name('placements.update');
 
     Route::get('students', [StudentController::class, 'index'])
         ->middleware('permission:students.view')
