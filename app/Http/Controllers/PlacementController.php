@@ -59,11 +59,20 @@ class PlacementController extends Controller
 
         $placements = $student->placements()->with(['place', 'teacher', 'supervisor', 'academicYear'])->latest()->get();
         $year = $student->academicYear;
+        $places = Place::where('is_active', true)->orderBy('name')->get()
+            ->map(fn (Place $place) => [
+                'id' => $place->id,
+                'name' => $place->name,
+                'quota' => $place->quota,
+                'remaining_quota' => max(0, $place->quota - $place->placements()
+                    ->when($year, fn ($query) => $query->where('academic_year_id', $year->id))
+                    ->whereIn('status', ['aktif', 'selesai'])->count()),
+            ])->values();
 
         return Inertia::render('placements/my', [
             'placement' => $placements->first(),
             'history' => $placements,
-            'places' => Place::where('is_active', true)->get(),
+            'places' => $places,
             'academicYear' => $year,
             'canSubmit' => $year?->is_active && ! $placements->contains(fn ($placement) => in_array($placement->status->value, ['diajukan', 'aktif', 'selesai'], true)),
         ]);

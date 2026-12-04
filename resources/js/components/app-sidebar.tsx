@@ -8,6 +8,7 @@ import {
     School,
     BookOpen,
     Building2,
+    BriefcaseBusiness,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -78,7 +79,24 @@ export function AppSidebar() {
                       icon: Building2,
                   },
               ]
-            : []),
+              : []),
+        ...(can('placements.view') || can('placements.approve')
+            ? [
+                  {
+                      title: 'Penempatan PKL',
+                      href: '/placements',
+                      icon: BriefcaseBusiness,
+                  },
+              ]
+            : can('placements.apply')
+                ? [
+                      {
+                          title: 'Penempatan Saya',
+                          href: '/my-placement',
+                          icon: BriefcaseBusiness,
+                      },
+                  ]
+                : []),
         ...(can('users.view')
             ? [
                   {

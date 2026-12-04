@@ -361,6 +361,25 @@ class PlacementManagementTest extends TestCase
             );
     }
 
+    public function test_student_placement_page_exposes_submission_data(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $student->user->givePermissionTo('placements.apply');
+        $place = Place::factory()->create(['quota' => 2]);
+
+        $this->actingAs($student->user)->get(route('placements.mine'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('placements/my')
+                ->where('placement', null)
+                ->has('history', 0)
+                ->has('places', 1)
+                ->where('places.0.remaining_quota', 2)
+                ->where('canSubmit', true)
+            );
+    }
+
     private function role(string $name): \App\Models\Role
     {
         return \App\Models\Role::findByName($name);
