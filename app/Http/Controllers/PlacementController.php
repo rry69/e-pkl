@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
+use App\Models\User;
 use App\Http\Requests\Placements\StorePlacementRequest;
 use App\Http\Requests\Placements\SubmitPlacementRequest;
 use App\Http\Requests\Placements\ApprovePlacementRequest;
@@ -30,9 +31,22 @@ class PlacementController extends Controller
             ? \App\Models\Placement::query()
             : \App\Models\Placement::query()->where(fn ($query) => $query
                 ->where('status', 'diajukan')->orWhere('teacher_id', $user->id));
+        $activeYear = AcademicYear::query()->where('is_active', true)->first();
 
         return Inertia::render('placements/index', [
             'placements' => $placements->with(['student', 'place', 'teacher', 'supervisor', 'academicYear'])->latest()->get(),
+            'students' => Student::with('academicYear')->orderBy('name')->get(['id', 'name', 'academic_year_id']),
+            'places' => Place::query()->where('is_active', true)->orderBy('name')->get()
+                ->map(fn (Place $place) => [
+                    'id' => $place->id,
+                    'name' => $place->name,
+                    'quota' => $place->quota,
+                    'remaining_quota' => max(0, $place->quota - $place->placements()
+                        ->when($activeYear, fn ($query) => $query->where('academic_year_id', $activeYear->id))
+                        ->whereIn('status', ['aktif', 'selesai'])->count()),
+                ])->values(),
+            'teachers' => User::role('guru')->orderBy('name')->get(['id', 'name']),
+            'supervisors' => User::role('pembimbing_lapangan')->orderBy('name')->get(['id', 'name', 'place_id']),
             'canApprove' => (bool) $user->can('placements.approve'),
             'canManage' => (bool) $user->can('placements.manage'),
         ]);

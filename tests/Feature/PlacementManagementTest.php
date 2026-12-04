@@ -330,6 +330,37 @@ class PlacementManagementTest extends TestCase
         $this->actingAs($teacher)->patch("/placements/{$placement->id}", [])->assertForbidden();
     }
 
+    public function test_staff_placement_page_exposes_rows_and_options(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $year = AcademicYear::factory()->active()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $place = Place::factory()->create(['quota' => 3]);
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        Placement::create([
+            'student_id' => $student->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'teacher_id' => $teacher->id, 'supervisor_id' => $supervisor->id, 'status' => PlacementStatus::Aktif,
+            'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->get(route('placements.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('placements/index')
+                ->has('placements', 1)
+                ->has('students')
+                ->has('places')
+                ->has('teachers', 1)
+                ->has('supervisors', 1)
+                ->where('canApprove', true)
+                ->where('canManage', true)
+            );
+    }
+
     private function role(string $name): \App\Models\Role
     {
         return \App\Models\Role::findByName($name);
