@@ -1,7 +1,7 @@
 # Kontrak Template Dokumen PKL (Gerbang Task 6)
 
 **Tanggal:** 5 Desember 2026
-**Status:** Menunggu template resmi sekolah. Jangan mengimplementasikan format tebakan.
+**Status:** Draf template usulan dibuat 6 Desember 2026: `template-dokumen-pkl.docx` (root repo; tiga dokumen + lampiran keputusan). Menunggu persetujuan dan aset resmi sekolah; implementasi PDF tetap menunggu checklist Bab 2 terpenuhi. Jangan mengimplementasikan format tebakan.
 
 Dokumen ini adalah gerbang Task 6 pada `docs/superpowers/plans/2026-12-05-fase-1-5-2-gabungan-plan.md`.
 Implementasi PDF baru dimulai setelah sekolah mengisi checklist dan menyerahkan aset template.
