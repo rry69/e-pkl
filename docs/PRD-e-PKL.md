@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a (Master Tempat Magang), Fase 1.3b (Penempatan), dan Fase 1.4 (Absensi GPS, Izin, Jurnal Harian, & Monitoring) selesai dan terverifikasi |
+| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a, Fase 1.3b, Fase 1.4, dan Fase 1.5/2A (penilaian, laporan, arsip) selesai. Dokumen PDF Fase 2B menunggu template resmi sekolah. |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -443,17 +443,18 @@ Per 4 Desember 2026:
 | Database lokal | Selesai — MySQL 8.4, database `e_pkl`, migrasi bawaan berjalan |
 | Aset frontend | Selesai — `npm run build` sukses, `public/build` di-commit |
 | Skrip lokal | Selesai — `start.bat` (build + server), `start.bat serve` (tanpa build) |
-| Test suite | Lulus — 130 test, 702 assertion, Pint clean; PHPStan level 7 masih 31 temuan tipe |
+| Test suite | Lulus — 240 test, 1.822 assertion (6 Desember 2026, setelah perbaikan cast tanggal `AcademicYear` menjadi `date:Y-m-d` + 2 regression test), Pint clean; PHPStan level 7 pada file tersentuh lulus; `tsc --noEmit` exit 0; `npm run build` tidak diulang pada perbaikan backend tersebut (build Fase 1.5/2A terakhir lulus 5 Desember 2026) |
 | Fase 1 (Autentikasi & RBAC) | **Selesai & terverifikasi browser** — login username, akun staf, peran dinamis, katalog permission, Kokonut UI hold-to-delete user & role, banner emerald kredensial, `php artisan pkl:admin` |
 | Fase 1.2 (Data Master & Peserta) | **Selesai & terverifikasi browser** — Tahun ajaran aktif otomatis/manual, master kelas & jurusan terpisah, CRUD peserta dengan akun login otomatis, import spreadsheet Excel (Maatwebsite) per baris atomik & pelaporan error, Kokonut UI StatusBadge & SmoothSwitch |
 | Fase 1.3a (Master Tempat Magang) | **Selesai & terverifikasi browser** — CRUD DUDI/tempat magang dengan alamat, kontak, kuota, koordinat, radius absensi (default 100 m), status aktif, dan peta pemilih koordinat Leaflet/OpenStreetMap dengan pencarian lokasi Nominatim serta deteksi lokasi pengguna lewat izin browser; permission `places.view`/`places.manage` |
 | Fase 1.3b (Penempatan) | **Selesai & terverifikasi browser** — pengajuan peserta/staf, validasi periode/tempat/kuota, approval langsung menjadi aktif, reject, withdraw, selesai, pembimbing guru/lapangan, histori, koreksi admin, permission, dan halaman `/placements`/`/my-placement` |
-| Verifikasi browser | Selesai 4 Desember 2026 di Chromium — akun admin `harry`, guru `gurutest`, peserta `0051234567`; konsol bersih tanpa error JavaScript atau HTTP 500 |
-| Fase 1.4 (Absensi GPS & Jurnal Harian) | **Selesai & Terverifikasi** — check-in/out GPS & radius, izin & koreksi absensi, jurnal harian dengan unggah foto & review/komentar pembimbing, serta dashboard monitoring harian dan rekap 30 hari |
-| Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; verifikasi browser serta build final masih perlu dijalankan |
-| Skema database | Selesai untuk akun, master peserta/tempat, dan penempatan (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `placements`, `settings`); absensi menyusul pada fase berikutnya |
+| Verifikasi browser | Selesai 4 Desember 2026 di Chromium — akun admin `harry`, guru `gurutest`, peserta `0051234567`; konsol bersih tanpa error JavaScript atau HTTP 500. Retest live admin 6 Desember 2026 pada data asli `e_pkl` (input reversibel): settings tersimpan dan ter-restore, ekspor terfilter menghasilkan workbook yang cocok, input nilai tidak tersimpan tidak mengubah skor asli, dan dialog Ubah tahun ajaran terverifikasi pasca-perbaikan bug tanggal; integritas data akhir cocok kondisi awal. Eksekusi S1–S15 di staging, viewport 360 px, dan login live non-admin masih gap (lihat `docs/PANDUAN-PENGUJIAN.md` bagian 7) |
+| Fase 1.4 (Absensi GPS & Jurnal Harian) | **Selesai & Terverifikasi** — check-in/out GPS & radius, izin & koreksi absensi, jurnal harian dengan unggah foto & review/komentar pembimbing, serta dashboard monitoring harian dan rekap 30 hari; ditambah pengaturan operasional, notifikasi in-app, ekspor rekap `.xlsx`, dan target jurnal per penempatan |
+| Fase 1.5 / 2A (Penilaian, Laporan & Arsip) | **Selesai & terverifikasi otomatis** �?" penilaian dua komponen 60/40 dengan status draft/final, bobot tervalidasi 100%, audit riwayat, laporan lanjutan ber-scope, dan arsip tahun ajaran read-only ber-audit |
+| Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; build final dan verifikasi browser lulus |
+| Skema database | Selesai untuk akun, master peserta/tempat, dan penempatan (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `placements`, `settings`); absensi, jurnal, penilaian, notifikasi, target jurnal, dan arsip sudah dimigrasikan |
 | Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
-| Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; menyusul modul cetak: `spatie/laravel-pdf` |
+| Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; modul cetak PDF ditahan sampai template resmi sekolah tersedia |
 
 Dokumentasi setup dan deploy ada di `README.md`.
 

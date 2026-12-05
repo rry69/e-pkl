@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PklSettings;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -47,5 +48,7 @@ class Setting extends Model
             ['key' => $key],
             ['value' => $encoded]
         );
+
+        PklSettings::forget();
     }
 }

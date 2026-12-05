@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { AlertCircle, Calendar, CheckCircle2, Clock, FileText, MapPin, Upload } from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -245,7 +244,7 @@ export default function AttendanceIndex({
 
     if (!placement) {
         return (
-            <AppLayout breadcrumbs={[{ title: 'Absensi Magang', href: '/attendance' }]}>
+            <>
                 <Head title="Absensi Magang" />
                 <div className="mx-auto max-w-4xl p-6">
                     <Card>
@@ -258,12 +257,12 @@ export default function AttendanceIndex({
                         </CardContent>
                     </Card>
                 </div>
-            </AppLayout>
+            </>
         );
     }
 
     return (
-        <AppLayout breadcrumbs={[{ title: 'Absensi Magang', href: '/attendance' }]}>
+        <>
             <Head title="Absensi Magang" />
             <div className="mx-auto max-w-5xl space-y-6 p-6">
                 {/* Header Info Tempat & Jendela */}
@@ -626,6 +625,6 @@ export default function AttendanceIndex({
                     </form>
                 </DialogContent>
             </Dialog>
-        </AppLayout>
+        </>
     );
 }

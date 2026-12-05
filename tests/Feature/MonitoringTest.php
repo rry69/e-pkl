@@ -249,9 +249,10 @@ class MonitoringTest extends TestCase
         $this->actingAs($admin)->get(route('monitoring.index'))->assertOk();
 
         $queries = DB::getQueryLog();
-        // Placements + count + eager loads (students, classrooms, majors, places, teachers, supervisors, attendances, leaves, journals count)
-        // Should be under 20 queries regardless of row count (it is constant 15)
-        $this->assertLessThanOrEqual(16, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
+        // Placements + count + eager loads (students, classrooms, majors, places, teachers,
+        // supervisors, attendances, leaves, journals count) + operational settings cache
+        // (2) + unread notification count (1). Should be constant regardless of row count.
+        $this->assertLessThanOrEqual(18, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
     }
 
     /** @param array<string, mixed> $attributes */

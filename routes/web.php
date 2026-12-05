@@ -1,17 +1,22 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\JournalCommentController;
 use App\Http\Controllers\JournalController;
+use App\Http\Controllers\JournalTargetController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MajorController;
 use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PlacementController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
@@ -22,6 +27,10 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
     Route::get('users', [UserController::class, 'index'])
         ->middleware('permission:users.view')
@@ -55,6 +64,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:academic_years.manage')->group(function () {
         Route::post('academic-years', [AcademicYearController::class, 'store'])->name('academic-years.store');
         Route::patch('academic-years/settings', [AcademicYearController::class, 'updateSettings'])->name('academic-years.settings');
+        Route::patch('academic-years/{academicYear}/archive', [AcademicYearController::class, 'archive'])->name('academic-years.archive');
+        Route::patch('academic-years/{academicYear}/reopen', [AcademicYearController::class, 'reopen'])->name('academic-years.reopen');
         Route::patch('academic-years/{academicYear}', [AcademicYearController::class, 'update'])->name('academic-years.update');
         Route::delete('academic-years/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
     });
@@ -104,6 +115,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:placements.approve')->name('placements.complete');
     Route::patch('placements/{placement}', [PlacementController::class, 'update'])
         ->middleware('permission:placements.manage')->name('placements.update');
+    Route::patch('placements/{placement}/journal-target', [JournalTargetController::class, 'update'])
+        ->middleware('permission:journal_targets.manage')->name('placements.journal-target');
 
     Route::get('students', [StudentController::class, 'index'])
         ->middleware('permission:students.view')
@@ -162,6 +175,23 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:journals.comment')->name('journals.comments.store');
     Route::get('journals/{journal}/photos/{index}', [JournalController::class, 'photo'])
         ->whereNumber('index')->name('journals.photo');
+
+    Route::middleware('permission:exports.view')->group(function () {
+        Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
+        Route::get('exports/download', [ExportController::class, 'download'])
+            ->middleware('throttle:10,1')->name('exports.download');
+    });
+
+    Route::get('reports', [ReportController::class, 'index'])
+        ->middleware('permission:reports.view')->name('reports.index');
+
+    Route::middleware('permission:assessments.manage|assessments.field|assessments.school')->group(function () {
+        Route::get('assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+        Route::patch('placements/{placement}/assessments/{component}', [AssessmentController::class, 'update'])
+            ->name('assessments.update');
+    });
+    Route::patch('placements/{placement}/assessment-weights', [AssessmentController::class, 'updateWeights'])
+        ->middleware('permission:assessments.manage')->name('assessments.weights');
 
     Route::get('monitoring', [MonitoringController::class, 'index'])
         ->middleware('permission:monitoring.view')->name('monitoring.index');

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Placements;
 
-use App\Models\Placement;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -25,12 +25,12 @@ class ApprovePlacementRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            $teacher = \App\Models\User::find($this->input('teacher_id'));
+            $teacher = User::find($this->input('teacher_id'));
             if ($teacher && ! $teacher->hasRole('guru')) {
                 $validator->errors()->add('teacher_id', 'Guru pembimbing tidak valid.');
             }
 
-            $supervisor = \App\Models\User::find($this->input('supervisor_id'));
+            $supervisor = User::find($this->input('supervisor_id'));
             if (! $supervisor) {
                 return;
             }

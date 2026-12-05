@@ -217,6 +217,62 @@ class AcademicYearManagementTest extends TestCase
         $this->assertEquals('2025/2026', $year->fresh()->name);
     }
 
+    public function test_academic_year_dates_serialize_as_date_only(): void
+    {
+        $admin = $this->admin();
+        AcademicYear::factory()->create([
+            'name' => '2026/2027',
+            'start_date' => '2026-06-30',
+            'end_date' => '2027-06-29',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('academic-years.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('academic-years/index')
+                ->where('academicYears.0.start_date', '2026-06-30')
+                ->where('academicYears.0.end_date', '2027-06-29')
+            );
+    }
+
+    public function test_referenced_academic_year_can_be_activated_without_changing_dates(): void
+    {
+        $admin = $this->admin();
+        $active = AcademicYear::factory()->active()->create(['name' => '2027/2028']);
+        $year = AcademicYear::factory()->create([
+            'name' => '2026/2027',
+            'start_date' => '2026-06-30',
+            'end_date' => '2027-06-29',
+            'is_active' => false,
+        ]);
+
+        Student::create([
+            'user_id' => User::factory()->create()->id,
+            'academic_year_id' => $year->id,
+            'classroom_id' => Classroom::create(['name' => 'XII TKJ'])->id,
+            'major_id' => Major::create(['name' => 'TKJ'])->id,
+            'nisn' => '0051234567',
+            'name' => 'Siswa Satu',
+            'gender' => 'L',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('academic-years.update', $year), [
+                'name' => '2026/2027',
+                'start_date' => '2026-06-30',
+                'end_date' => '2027-06-29',
+                'is_active' => true,
+            ])
+            ->assertRedirect(route('academic-years.index'))
+            ->assertSessionHas('success');
+
+        $year->refresh();
+        $this->assertTrue($year->is_active);
+        $this->assertSame('2026-06-30', $year->start_date->format('Y-m-d'));
+        $this->assertSame('2027-06-29', $year->end_date->format('Y-m-d'));
+        $this->assertFalse($active->fresh()->is_active);
+    }
+
     private function admin(): User
     {
         $admin = User::factory()->create();

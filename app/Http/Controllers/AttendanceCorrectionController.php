@@ -11,6 +11,8 @@ use App\Models\AttendanceCorrection;
 use App\Models\Leave;
 use App\Models\Placement;
 use App\Models\User;
+use App\Support\ArchiveGuard;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -32,6 +34,7 @@ final class AttendanceCorrectionController extends Controller
             ->first();
 
         abort_unless($placement !== null, 403, 'Tidak ada penempatan aktif.');
+        ArchiveGuard::ensureOpen($placement);
 
         $date = Carbon::parse($request->input('date'), 'Asia/Jakarta')->toDateString();
         $today = Carbon::today('Asia/Jakarta')->toDateString();
@@ -84,7 +87,7 @@ final class AttendanceCorrectionController extends Controller
             $attachmentPath = $request->file('attachment')->store('corrections', 'local');
         }
 
-        AttendanceCorrection::create([
+        $correction = AttendanceCorrection::create([
             'placement_id' => $placement->id,
             'attendance_id' => $attendance?->id,
             'date' => $date,
@@ -92,6 +95,19 @@ final class AttendanceCorrectionController extends Controller
             'attachment_path' => $attachmentPath,
             'status' => ApprovalStatus::Diajukan,
         ]);
+
+        if ($placement->teacher !== null) {
+            $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
+            Notifier::send(
+                $placement->teacher,
+                'correction_submitted',
+                'Pengajuan koreksi absensi baru',
+                "{$student->name} mengajukan koreksi absensi tanggal {$dateLabel}.",
+                '/attendance/review',
+                "correction-submitted:{$correction->id}",
+                $correction->id,
+            );
+        }
 
         return back()->with('success', 'Pengajuan koreksi absensi berhasil dikirim.');
     }
@@ -101,6 +117,7 @@ final class AttendanceCorrectionController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeDecide($user, $correction->placement);
+        ArchiveGuard::ensureOpen($correction->placement);
 
         DB::transaction(function () use ($correction, $user, $request) {
             $locked = AttendanceCorrection::where('id', $correction->id)->lockForUpdate()->firstOrFail();
@@ -136,6 +153,18 @@ final class AttendanceCorrectionController extends Controller
             }
         });
 
+        $studentUser = $correction->placement->student->user;
+        $dateLabel = $correction->date->translatedFormat('d M Y');
+        Notifier::send(
+            $studentUser,
+            'correction_approved',
+            'Koreksi absensi disetujui',
+            "Pengajuan koreksi absensi tanggal {$dateLabel} telah disetujui.",
+            '/attendance',
+            "correction-decided:{$correction->id}:approved",
+            $correction->id,
+        );
+
         return back()->with('success', 'Koreksi absensi telah disetujui.');
     }
 
@@ -144,6 +173,7 @@ final class AttendanceCorrectionController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeDecide($user, $correction->placement);
+        ArchiveGuard::ensureOpen($correction->placement);
 
         DB::transaction(function () use ($correction, $user, $request) {
             $locked = AttendanceCorrection::where('id', $correction->id)->lockForUpdate()->firstOrFail();
@@ -159,6 +189,19 @@ final class AttendanceCorrectionController extends Controller
                 'decision_note' => $request->input('decision_note'),
             ]);
         });
+
+        $studentUser = $correction->placement->student->user;
+        $dateLabel = $correction->date->translatedFormat('d M Y');
+        $note = $request->input('decision_note') ? " Catatan: {$request->input('decision_note')}" : '';
+        Notifier::send(
+            $studentUser,
+            'correction_rejected',
+            'Koreksi absensi ditolak',
+            "Pengajuan koreksi absensi tanggal {$dateLabel} ditolak.{$note}",
+            '/attendance',
+            "correction-decided:{$correction->id}:rejected",
+            $correction->id,
+        );
 
         return back()->with('success', 'Koreksi absensi telah ditolak.');
     }

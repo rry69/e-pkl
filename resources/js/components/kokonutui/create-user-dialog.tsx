@@ -158,7 +158,7 @@ export function CreateUserDialog({
                                         Generate Password Otomatis
                                     </Label>
                                     <p className="text-xs text-muted-foreground">
-                                        Sistem membuat password acak aman 12 karakter.
+                                        Buat password acak sementara (12 karakter). Pengguna wajib menggantinya saat masuk.
                                     </p>
                                 </div>
                                 <SmoothSwitch

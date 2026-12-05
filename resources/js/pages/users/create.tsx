@@ -17,7 +17,8 @@ export default function UsersCreate({ roles, places }: Props) {
                         Tambah pengguna
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Akun baru wajib mengganti password saat pertama masuk.
+                        Password otomatis bersifat sementara; password manual
+                        langsung bisa dipakai.
                     </p>
                 </div>
 

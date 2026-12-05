@@ -7,6 +7,10 @@ import {
     CalendarCheck,
     BookOpen,
     Activity,
+    BarChart3,
+    Bell,
+    ClipboardCheck,
+    Download,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -114,6 +118,14 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(can('assessments.manage') || can('assessments.field') || can('assessments.school')
+            ? [
+                  {
+                      title: 'Penilaian PKL',
+                      href: '/assessments',
+                  },
+              ]
+            : []),
         ...(can('monitoring.view')
             ? [
                   {
@@ -154,6 +166,29 @@ export function AppSidebar() {
             href: dashboard(),
             icon: LayoutGrid,
         },
+        {
+            title: 'Notifikasi',
+            href: '/notifications',
+            icon: Bell,
+        },
+        ...(can('exports.view')
+            ? [
+                  {
+                      title: 'Ekspor Rekap',
+                      href: '/exports',
+                      icon: Download,
+                  },
+              ]
+            : []),
+        ...(can('reports.view')
+            ? [
+                  {
+                      title: 'Laporan & Arsip',
+                      href: '/reports',
+                      icon: BarChart3,
+                  },
+              ]
+            : []),
         ...(activityItems.length > 0
             ? [
                   {

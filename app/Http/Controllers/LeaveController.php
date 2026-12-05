@@ -10,6 +10,8 @@ use App\Models\AttendanceCorrection;
 use App\Models\Leave;
 use App\Models\Placement;
 use App\Models\User;
+use App\Support\ArchiveGuard;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,6 +33,7 @@ final class LeaveController extends Controller
             ->first();
 
         abort_unless($placement !== null, 403, 'Tidak ada penempatan aktif.');
+        ArchiveGuard::ensureOpen($placement);
 
         $startDate = Carbon::parse($request->input('start_date'), 'Asia/Jakarta')->startOfDay();
         $endDate = Carbon::parse($request->input('end_date'), 'Asia/Jakarta')->startOfDay();
@@ -92,7 +95,7 @@ final class LeaveController extends Controller
             $attachmentPath = $request->file('attachment')->store('leaves', 'local');
         }
 
-        Leave::create([
+        $leave = Leave::create([
             'placement_id' => $placement->id,
             'type' => $request->input('type'),
             'start_date' => $startDate->toDateString(),
@@ -102,6 +105,21 @@ final class LeaveController extends Controller
             'status' => ApprovalStatus::Diajukan,
         ]);
 
+        if ($placement->teacher !== null) {
+            $startLabel = $startDate->translatedFormat('d M Y');
+            $endLabel = $endDate->translatedFormat('d M Y');
+            $range = $startDate->isSameDay($endDate) ? $startLabel : "{$startLabel} - {$endLabel}";
+            Notifier::send(
+                $placement->teacher,
+                'leave_submitted',
+                'Pengajuan izin/sakit baru',
+                "{$student->name} mengajukan izin/sakit untuk {$range}.",
+                '/attendance/review',
+                "leave-submitted:{$leave->id}",
+                $leave->id,
+            );
+        }
+
         return back()->with('success', 'Pengajuan izin/sakit berhasil dikirim.');
     }
 
@@ -110,6 +128,7 @@ final class LeaveController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeDecide($user, $leave->placement);
+        ArchiveGuard::ensureOpen($leave->placement);
 
         DB::transaction(function () use ($leave, $user, $request) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
@@ -165,6 +184,20 @@ final class LeaveController extends Controller
             ]);
         });
 
+        $studentUser = $leave->placement->student->user;
+        $startLabel = $leave->start_date->translatedFormat('d M Y');
+        $endLabel = $leave->end_date->translatedFormat('d M Y');
+        $range = $leave->start_date->isSameDay($leave->end_date) ? $startLabel : "{$startLabel} - {$endLabel}";
+        Notifier::send(
+            $studentUser,
+            'leave_approved',
+            'Pengajuan izin/sakit disetujui',
+            "Pengajuan izin/sakit untuk {$range} telah disetujui.",
+            '/attendance',
+            "leave-decided:{$leave->id}:approved",
+            $leave->id,
+        );
+
         return back()->with('success', 'Pengajuan izin/sakit telah disetujui.');
     }
 
@@ -173,6 +206,7 @@ final class LeaveController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeDecide($user, $leave->placement);
+        ArchiveGuard::ensureOpen($leave->placement);
 
         DB::transaction(function () use ($leave, $user, $request) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
@@ -190,6 +224,21 @@ final class LeaveController extends Controller
                 'decision_note' => $request->input('decision_note'),
             ]);
         });
+
+        $studentUser = $leave->placement->student->user;
+        $startLabel = $leave->start_date->translatedFormat('d M Y');
+        $endLabel = $leave->end_date->translatedFormat('d M Y');
+        $range = $leave->start_date->isSameDay($leave->end_date) ? $startLabel : "{$startLabel} - {$endLabel}";
+        $note = $request->input('decision_note') ? " Catatan: {$request->input('decision_note')}" : '';
+        Notifier::send(
+            $studentUser,
+            'leave_rejected',
+            'Pengajuan izin/sakit ditolak',
+            "Pengajuan izin/sakit untuk {$range} ditolak.{$note}",
+            '/attendance',
+            "leave-decided:{$leave->id}:rejected",
+            $leave->id,
+        );
 
         return back()->with('success', 'Pengajuan izin/sakit telah ditolak.');
     }

@@ -43,6 +43,18 @@ enum Permission: string
 
     case MonitoringView = 'monitoring.view';
 
+    case SettingsManage = 'settings.manage';
+
+    case ExportsView = 'exports.view';
+
+    case ReportsView = 'reports.view';
+
+    case JournalTargetsManage = 'journal_targets.manage';
+
+    case AssessmentsManage = 'assessments.manage';
+    case AssessmentsField = 'assessments.field';
+    case AssessmentsSchool = 'assessments.school';
+
     public function label(): string
     {
         return match ($this) {
@@ -73,6 +85,13 @@ enum Permission: string
             self::JournalsReview => 'Validasi jurnal binaan',
             self::JournalsComment => 'Komentari jurnal binaan',
             self::MonitoringView => 'Lihat monitoring kehadiran',
+            self::SettingsManage => 'Kelola pengaturan operasional',
+            self::ExportsView => 'Ekspor rekap absensi dan jurnal',
+            self::ReportsView => 'Lihat laporan lanjutan dan arsip tahunan',
+            self::JournalTargetsManage => 'Kelola target jurnal penempatan',
+            self::AssessmentsManage => 'Kelola seluruh penilaian PKL',
+            self::AssessmentsField => 'Beri nilai komponen lapangan',
+            self::AssessmentsSchool => 'Beri nilai komponen sekolah',
         };
     }
 
@@ -106,6 +125,13 @@ enum Permission: string
             self::JournalsReview,
             self::JournalsComment => 'Jurnal',
             self::MonitoringView => 'Monitoring',
+            self::SettingsManage => 'Pengaturan',
+            self::ExportsView,
+            self::ReportsView => 'Ekspor & Laporan',
+            self::JournalTargetsManage => 'Jurnal',
+            self::AssessmentsManage,
+            self::AssessmentsField,
+            self::AssessmentsSchool => 'Penilaian',
         };
     }
 

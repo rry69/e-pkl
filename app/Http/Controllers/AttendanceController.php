@@ -10,8 +10,10 @@ use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
 use App\Models\Leave;
 use App\Models\Placement;
+use App\Support\ArchiveGuard;
 use App\Support\AttendanceDay;
 use App\Support\Geo;
+use App\Support\PklSettings;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,15 +46,15 @@ final class AttendanceController extends Controller
                 'leaveToday' => null,
                 'history' => [],
                 'requests' => ['corrections' => [], 'leaves' => []],
-                'workdays' => config('pkl.work_days', [1, 2, 3, 4, 5]),
+                'workdays' => PklSettings::workDays(),
                 'window' => [
-                    'start' => config('pkl.work_start', '07:00'),
-                    'end' => config('pkl.work_end', '15:00'),
+                    'start' => PklSettings::workStart(),
+                    'end' => PklSettings::workEnd(),
                     'open_minutes_before' => config('pkl.checkin_open_minutes_before', 60),
                 ],
                 'config' => [
-                    'max_accuracy_m' => config('pkl.max_accuracy_m', 100),
-                    'late_grace_minutes' => config('pkl.late_grace_minutes', 15),
+                    'max_accuracy_m' => PklSettings::maxAccuracyMeters(),
+                    'late_grace_minutes' => PklSettings::lateGraceMinutes(),
                 ],
                 'canCorrect' => false,
                 'isReadOnly' => true,
@@ -125,8 +127,8 @@ final class AttendanceController extends Controller
 
         $canCorrect = ! $isReadOnly && $leaveToday === null;
 
-        $workStartConfig = config('pkl.work_start', '07:00');
-        $workEndConfig = config('pkl.work_end', '15:00');
+        $workStartConfig = PklSettings::workStart();
+        $workEndConfig = PklSettings::workEnd();
         $openMinutes = (int) config('pkl.checkin_open_minutes_before', 60);
 
         [$startH, $startM] = explode(':', $workStartConfig);
@@ -169,7 +171,7 @@ final class AttendanceController extends Controller
                 'corrections' => $corrections,
                 'leaves' => $studentLeaves,
             ],
-            'workdays' => config('pkl.work_days', [1, 2, 3, 4, 5]),
+            'workdays' => PklSettings::workDays(),
             'window' => [
                 'start' => $windowStart,
                 'end' => $workEndConfig,
@@ -177,8 +179,8 @@ final class AttendanceController extends Controller
                 'open_minutes_before' => $openMinutes,
             ],
             'config' => [
-                'max_accuracy_m' => config('pkl.max_accuracy_m', 100),
-                'late_grace_minutes' => config('pkl.late_grace_minutes', 15),
+                'max_accuracy_m' => PklSettings::maxAccuracyMeters(),
+                'late_grace_minutes' => PklSettings::lateGraceMinutes(),
             ],
             'canCorrect' => $canCorrect,
             'isReadOnly' => $isReadOnly,
@@ -225,6 +227,7 @@ final class AttendanceController extends Controller
             ->first();
 
         abort_unless($placement !== null, 403, 'Tidak ada penempatan aktif.');
+        ArchiveGuard::ensureOpen($placement);
 
         $now = Carbon::now('Asia/Jakarta');
         $today = $now->toDateString();
@@ -237,17 +240,15 @@ final class AttendanceController extends Controller
         }
 
         // Check workday
-        $workDays = config('pkl.work_days', [1, 2, 3, 4, 5]);
-        $holidays = config('pkl.holidays', []);
-        if (! in_array($now->dayOfWeek, $workDays, true) || in_array($today, $holidays, true)) {
+        if (! in_array($now->dayOfWeek, PklSettings::workDays(), true) || in_array($today, PklSettings::holidays(), true)) {
             throw ValidationException::withMessages([
                 'attendance' => 'Hari ini adalah hari libur, tidak ada absensi.',
             ]);
         }
 
         // Check window (work_start - open_minutes to work_end)
-        $workStartConfig = config('pkl.work_start', '07:00');
-        $workEndConfig = config('pkl.work_end', '15:00');
+        $workStartConfig = PklSettings::workStart();
+        $workEndConfig = PklSettings::workEnd();
         $openMinutes = (int) config('pkl.checkin_open_minutes_before', 60);
 
         [$startH, $startM] = explode(':', $workStartConfig);
@@ -283,8 +284,8 @@ final class AttendanceController extends Controller
 
         $distance = (int) Geo::distanceMeters($lat, $lng, (float) $placement->place->latitude, (float) $placement->place->longitude);
 
-        $maxAccuracy = (int) config('pkl.max_accuracy_m', 100);
-        $graceMinutes = (int) config('pkl.late_grace_minutes', 15);
+        $maxAccuracy = PklSettings::maxAccuracyMeters();
+        $graceMinutes = PklSettings::lateGraceMinutes();
         $lateThreshold = $workStart->copy()->addMinutes($graceMinutes);
 
         // Status priority: accuracy > radius > terlambat > hadir
@@ -336,6 +337,7 @@ final class AttendanceController extends Controller
             ->first();
 
         abort_unless($placement !== null, 403, 'Tidak ada penempatan aktif.');
+        ArchiveGuard::ensureOpen($placement);
 
         $now = Carbon::now('Asia/Jakarta');
         $today = $now->toDateString();

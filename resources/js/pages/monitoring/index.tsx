@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { AlertCircle, Calendar, CheckCircle2, ChevronRight, Clock, Filter, MapPin, Search, Users } from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -113,7 +112,7 @@ export default function MonitoringIndex({
     };
 
     return (
-        <AppLayout breadcrumbs={[{ title: 'Monitoring Harian', href: '/monitoring' }]}>
+        <>
             <Head title="Monitoring Harian PKL" />
             <div className="mx-auto max-w-7xl space-y-6 p-6">
                 <div>
@@ -293,6 +292,6 @@ export default function MonitoringIndex({
                     </CardContent>
                 </Card>
             </div>
-        </AppLayout>
+        </>
     );
 }

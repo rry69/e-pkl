@@ -9,6 +9,7 @@ use App\Http\Requests\Placements\StorePlacementRequest;
 use App\Http\Requests\Placements\SubmitPlacementRequest;
 use App\Http\Requests\Placements\UpdatePlacementRequest;
 use App\Models\AcademicYear;
+use App\Models\JournalTarget;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
@@ -28,14 +29,16 @@ class PlacementController extends Controller
         $user = $request->user();
         abort_unless($user?->can('placements.view') || $user?->can('placements.approve'), 403);
 
-        $placements = $user->can('placements.manage')
+        $placementQuery = $user->can('placements.manage')
             ? Placement::query()
             : Placement::query()->where(fn ($query) => $query
                 ->where('status', 'diajukan')->orWhere('teacher_id', $user->id));
         $activeYear = AcademicYear::query()->where('is_active', true)->first();
+        $placements = $placementQuery->with(['student', 'place', 'teacher', 'supervisor', 'academicYear'])->latest()->get();
 
         return Inertia::render('placements/index', [
-            'placements' => $placements->with(['student', 'place', 'teacher', 'supervisor', 'academicYear'])->latest()->get(),
+            'placements' => $placements,
+            'journalTargets' => JournalTarget::whereIn('placement_id', $placements->pluck('id'))->pluck('target', 'placement_id'),
             'students' => Student::with('academicYear')->orderBy('name')->get(['id', 'name', 'academic_year_id']),
             'places' => Place::query()->where('is_active', true)->orderBy('name')->get()
                 ->map(fn (Place $place) => [
@@ -50,6 +53,7 @@ class PlacementController extends Controller
             'supervisors' => User::role('pembimbing_lapangan')->orderBy('name')->get(['id', 'name', 'place_id']),
             'canApprove' => (bool) $user->can('placements.approve'),
             'canManage' => (bool) $user->can('placements.manage'),
+            'canManageTarget' => (bool) $user->can('journal_targets.manage'),
         ]);
     }
 

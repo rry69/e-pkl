@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\Place;
 use App\Models\Placement;
-use App\Models\AcademicYear;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;

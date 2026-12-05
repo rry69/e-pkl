@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Check, CheckCircle2, FileText, X, XCircle } from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -105,7 +104,7 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
     };
 
     return (
-        <AppLayout breadcrumbs={[{ title: 'Review Absensi & Izin', href: '/attendance/review' }]}>
+        <>
             <Head title="Review Absensi & Izin" />
             <div className="mx-auto max-w-6xl space-y-6 p-6">
                 <div>
@@ -356,6 +355,11 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
                                 className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                             <InputError message={form.errors.decision_note} />
+                            {Object.entries(form.errors)
+                                .filter(([k]) => k !== 'decision_note')
+                                .map(([k, err]) => (
+                                    <p key={k} className="text-sm font-medium text-destructive">{err}</p>
+                                ))}
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setActionModal(null)}>Batal</Button>
@@ -370,6 +374,6 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
                     </form>
                 </DialogContent>
             </Dialog>
-        </AppLayout>
+        </>
     );
 }

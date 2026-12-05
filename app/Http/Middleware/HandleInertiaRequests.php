@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Role;
 use App\Enums\Permission as PermissionEnum;
+use App\Models\Role;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -72,6 +72,13 @@ class HandleInertiaRequests extends Middleware
                     ];
                 },
             ],
+            'notifications' => function () use ($request): ?array {
+                $user = $request->user();
+
+                return $user === null ? null : [
+                    'unread_count' => $user->unreadNotifications()->count(),
+                ];
+            },
             'profileSettings' => function () use ($request): array {
                 $user = $request->user();
 
@@ -80,7 +87,7 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 $settings = [
-                    'admin' => $user->can('academic_years.manage') ? [
+                    'admin' => $user->can('settings.manage') ? [
                         'settings' => [
                             'auto_deactivate' => (bool) Setting::get('auto_deactivate_previous_academic_year', true),
                         ],

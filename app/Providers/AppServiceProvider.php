@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\PklSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Settings are cached for one application lifecycle to avoid repeated lookups per row.
+        PklSettings::forget();
+
         $this->configureDefaults();
     }
 

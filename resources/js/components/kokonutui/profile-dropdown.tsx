@@ -64,6 +64,8 @@ export interface Account {
   email: string;
   /** Shown in the avatar. Defaults to the first letters of `name`. */
   initials?: string;
+  /** Second line under the name. Falls back to `email`. */
+  subtitle?: string;
   /** Draws a Notionists face from `name` over the initials, for a person rather than a workspace. */
   face?: boolean;
   /** Plain label shown in the menu header, such as "Pro". */
@@ -187,7 +189,7 @@ const ITEM_CLASS =
   "flex w-full cursor-default items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-sm text-zinc-700 outline-none transition-colors duration-100 focus:bg-zinc-100 focus:text-zinc-950 dark:text-zinc-300 dark:focus:bg-zinc-800 dark:focus:text-zinc-50";
 
 const TRIGGER_CLASS =
-  "flex w-60 items-center gap-2.5 rounded-2xl border border-zinc-200 bg-white p-2 pr-3 text-left outline-none transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-zinc-800 dark:bg-zinc-900 dark:focus-visible:ring-zinc-500 dark:focus-visible:ring-offset-zinc-950 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/60";
+  "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none transition-colors duration-150 hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:hover:bg-zinc-800/60 dark:focus-visible:ring-zinc-500";
 
 const COMPACT_TRIGGER_CLASS =
   "flex items-center justify-center rounded-full border border-transparent bg-transparent p-1 text-left outline-none transition-colors duration-150 hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-500";
@@ -379,7 +381,7 @@ function Identity({
           layoutId={shared ? `${uid}-email` : undefined}
           transition={transition}
         >
-          {account.email}
+          {account.subtitle ?? account.email}
         </motion.span>
       </span>
     </span>
@@ -931,7 +933,8 @@ export default function ProfileDropdown({
   return (
     <div
       className={cn(
-        "relative isolate inline-block",
+        "relative isolate",
+        compact ? "inline-block" : "block w-full",
         phase !== "closed" && "z-50",
         className
       )}

@@ -9,7 +9,9 @@ use App\Models\Attendance;
 use App\Models\Journal;
 use App\Models\Leave;
 use App\Models\Placement;
+use App\Support\AssessmentCalculator;
 use App\Support\AttendanceDay;
+use App\Support\JournalProgress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -128,6 +130,8 @@ class DashboardController extends Controller
                     'status_label' => $status->label(),
                     'badge_variant' => $status->badgeVariant(),
                     'journal_count' => $journalCount,
+                    'journal_progress' => JournalProgress::forPlacement($placement),
+                    'assessment' => AssessmentCalculator::forPlacement($placement),
                     'isReadOnly' => $isReadOnly,
                 ];
             } else {

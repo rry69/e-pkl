@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Placements;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -26,11 +27,11 @@ class UpdatePlacementRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $placement = $this->route('placement');
-            $teacher = \App\Models\User::find($this->input('teacher_id'));
+            $teacher = User::find($this->input('teacher_id'));
             if ($teacher && ! $teacher->hasRole('guru')) {
                 $validator->errors()->add('teacher_id', 'Guru pembimbing tidak valid.');
             }
-            $supervisor = \App\Models\User::find($this->input('supervisor_id'));
+            $supervisor = User::find($this->input('supervisor_id'));
             if ($supervisor && (! $supervisor->hasRole('pembimbing_lapangan') || $supervisor->place_id !== $placement->place_id)) {
                 $validator->errors()->add('supervisor_id', 'Pembimbing lapangan harus berasal dari tempat penempatan.');
             }

@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests\Placements;
 
-use Illuminate\Validation\Validator;
-
 class StorePlacementRequest extends SubmitPlacementRequest
 {
     public function authorize(): bool

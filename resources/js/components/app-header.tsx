@@ -3,6 +3,7 @@ import { BookOpen, Folder, LayoutGrid, Menu, Search } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { NotificationBell } from '@/components/notification-bell';
 import { ProfileMenu } from '@/components/profile-menu';
 import { Button } from '@/components/ui/button';
 import {
@@ -203,12 +204,15 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                             </div>
                         </div>
                         {auth.user && (
-                            <ProfileMenu
-                                compact
-                                placement="bottom-end"
-                                triggerClassName="size-10"
-                                user={auth.user}
-                            />
+                            <>
+                                <NotificationBell />
+                                <ProfileMenu
+                                    compact
+                                    placement="bottom-end"
+                                    triggerClassName="size-10"
+                                    user={auth.user}
+                                />
+                            </>
                         )}
                     </div>
                 </div>

@@ -1,17 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    Activity,
-    BookOpen,
-    CalendarCheck,
-    CheckCircle2,
-    ChevronRight,
-    Clock,
-    LayoutGrid,
-    MapPin,
-    ShieldCheck,
-    Users,
-} from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
+import { Activity, BookOpen, CalendarCheck, ChevronRight, ClipboardCheck, ShieldCheck, Users } from 'lucide-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +10,6 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { usePermissions } from '@/hooks/use-permissions';
-import { dashboard } from '@/routes';
 
 type Scope = 'all' | 'assigned' | 'own' | null;
 
@@ -51,9 +38,40 @@ type Props = {
         status_label: string;
         badge_variant: string;
         journal_count: number;
+        journal_progress: {
+            target: number;
+            validated_count: number;
+            percentage: number;
+            remaining: number;
+        };
+        assessment: { raw: number; display: number } | null;
         isReadOnly: boolean;
     } | null;
 };
+
+const summaryItems = [
+    { key: 'total', label: 'Penempatan aktif' },
+    { key: 'hadir', label: 'Hadir tepat', color: 'text-emerald-600 dark:text-emerald-400' },
+    { key: 'terlambat', label: 'Terlambat', color: 'text-amber-600 dark:text-amber-400' },
+    { key: 'izin', label: 'Izin', color: 'text-sky-700 dark:text-sky-400' },
+    { key: 'sakit', label: 'Sakit', color: 'text-rose-700 dark:text-rose-400' },
+    { key: 'present', label: 'Dihitung hadir' },
+] as const;
+
+function AttendanceSummary({ summary }: { summary: Summary }) {
+    return (
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-y py-4 sm:grid-cols-3 lg:grid-cols-6">
+                {summaryItems.map((item) => (
+                    <div key={item.key} className="space-y-1">
+                        <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                    <dd className={`text-2xl font-semibold tabular-nums ${'color' in item ? item.color : ''}`}>
+                            {summary[item.key]}
+                        </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
 
 const badgeMap = (variant: string): 'active' | 'inactive' | 'warning' => {
     if (variant === 'success') return 'active';
@@ -70,15 +88,13 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
     const { can } = usePermissions();
 
     return (
-        <AppLayout breadcrumbs={[{ title: 'Dashboard', href: dashboard() }]}>
+        <>
             <Head title="Dashboard" />
 
-            <div className="flex flex-1 flex-col gap-6 p-6">
+            <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Dashboard e-PKL</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Ringkasan aktivitas PKL, kehadiran harian, dan informasi program.
-                    </p>
+                    <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+                    <p className="mt-1 text-sm text-muted-foreground">Ringkasan aktivitas dan kehadiran PKL.</p>
                 </div>
 
                 {/* Scope: OWN (Peserta) */}
@@ -131,6 +147,14 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                                             <span className="text-sm text-muted-foreground">Jurnal terisi:</span>
                                             <span className="text-sm font-semibold">{own.journal_count} entri kegiatan</span>
                                         </div>
+                                        {own.journal_progress.target > 0 && (
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-sm text-muted-foreground">Jurnal tervalidasi:</span>
+                                                <span className="text-sm font-semibold">
+                                                    {own.journal_progress.validated_count}/{own.journal_progress.target} ({own.journal_progress.percentage}%)
+                                                </span>
+                                            </div>
+                                        )}
                                         <Button asChild variant="outline" size="sm" className="w-full gap-2">
                                             <Link href="/journals">
                                                 Tulis Jurnal Harian <ChevronRight className="h-4 w-4" />
@@ -144,41 +168,38 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                                 )}
                             </CardContent>
                         </Card>
+
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <ClipboardCheck className="h-4 w-4 text-primary" />
+                                    Nilai Akhir PKL
+                                </CardTitle>
+                                <CardDescription>Hasil penilaian berbobot komponen lapangan dan sekolah</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {own?.assessment ? (
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm text-muted-foreground">Nilai akhir:</span>
+                                        <span className="text-xl font-bold">{own.assessment.display}</span>
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">
+                                        Nilai akhir tampil setelah kedua komponen penilaian difinalkan.
+                                    </p>
+                                )}
+                            </CardContent>
+                        </Card>
                     </div>
                 )}
 
                 {/* Scope: ASSIGNED (Guru / Pembimbing Lapangan) */}
                 {scope === 'assigned' && assigned && (
                     <div className="space-y-6">
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                            <Card className="p-3">
-                                <p className="text-xs text-muted-foreground">Total Siswa Binaan</p>
-                                <p className="text-2xl font-bold">{assigned.summary.total}</p>
-                            </Card>
-                            <Card className="p-3 bg-green-50/50 dark:bg-green-950/20 border-green-200/50">
-                                <p className="text-xs text-green-700 dark:text-green-400 font-medium">Hadir Tepat</p>
-                                <p className="text-2xl font-bold text-green-800 dark:text-green-300">{assigned.summary.hadir}</p>
-                            </Card>
-                            <Card className="p-3 bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/50">
-                                <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">Terlambat</p>
-                                <p className="text-2xl font-bold text-amber-800 dark:text-amber-300">{assigned.summary.terlambat}</p>
-                            </Card>
-                            <Card className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/50">
-                                <p className="text-xs text-blue-700 dark:text-blue-400 font-medium">Izin</p>
-                                <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{assigned.summary.izin}</p>
-                            </Card>
-                            <Card className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/50">
-                                <p className="text-xs text-blue-700 dark:text-blue-400 font-medium">Sakit</p>
-                                <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{assigned.summary.sakit}</p>
-                            </Card>
-                            <Card className="p-3">
-                                <p className="text-xs text-muted-foreground font-medium">Total Terhitung Hadir</p>
-                                <p className="text-2xl font-bold">{assigned.summary.present}</p>
-                            </Card>
-                        </div>
+                        <AttendanceSummary summary={assigned.summary} />
 
                         <div className="grid gap-6 md:grid-cols-2">
-                            <Card>
+                            <Card className="border-0 border-t rounded-none shadow-none">
                                 <CardHeader>
                                     <CardTitle className="text-base">Siswa Binaan Terbaru</CardTitle>
                                     <CardDescription>Daftar penempatan aktif siswa bimbingan Anda</CardDescription>
@@ -188,8 +209,8 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                                         <p className="text-xs text-muted-foreground">Belum ada siswa binaan aktif.</p>
                                     ) : (
                                         <div className="space-y-3">
-                                            {assigned.students.map((st) => (
-                                                <div key={st.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0">
+                                             {assigned.students.map((st) => (
+                                                <div key={st.id} className="flex items-center justify-between gap-3 border-b pb-2 text-sm last:border-0">
                                                     <div>
                                                         <div className="font-medium">{st.student_name}</div>
                                                         <div className="text-xs text-muted-foreground">{st.place_name}</div>
@@ -204,7 +225,7 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                                 </CardContent>
                             </Card>
 
-                            <Card>
+                            <Card className="border-0 border-t rounded-none shadow-none">
                                 <CardHeader>
                                     <CardTitle className="text-base">Tautan Aksi Cepat</CardTitle>
                                     <CardDescription>Menu pengawasan dan review kegiatan</CardDescription>
@@ -235,37 +256,12 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                 {scope === 'all' && (
                     <div className="space-y-6">
                         {all && (
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                                <Card className="p-3">
-                                    <p className="text-xs text-muted-foreground">Total Seluruh Siswa</p>
-                                    <p className="text-2xl font-bold">{all.summary.total}</p>
-                                </Card>
-                                <Card className="p-3 bg-green-50/50 dark:bg-green-950/20 border-green-200/50">
-                                    <p className="text-xs text-green-700 dark:text-green-400 font-medium">Hadir Tepat</p>
-                                    <p className="text-2xl font-bold text-green-800 dark:text-green-300">{all.summary.hadir}</p>
-                                </Card>
-                                <Card className="p-3 bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/50">
-                                    <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">Terlambat</p>
-                                    <p className="text-2xl font-bold text-amber-800 dark:text-amber-300">{all.summary.terlambat}</p>
-                                </Card>
-                                <Card className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/50">
-                                    <p className="text-xs text-blue-700 dark:text-blue-400 font-medium">Izin</p>
-                                    <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{all.summary.izin}</p>
-                                </Card>
-                                <Card className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/50">
-                                    <p className="text-xs text-blue-700 dark:text-blue-400 font-medium">Sakit</p>
-                                    <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{all.summary.sakit}</p>
-                                </Card>
-                                <Card className="p-3">
-                                    <p className="text-xs text-muted-foreground font-medium">Total Terhitung Hadir</p>
-                                    <p className="text-2xl font-bold">{all.summary.present}</p>
-                                </Card>
-                            </div>
+                            <AttendanceSummary summary={all.summary} />
                         )}
 
                         <div className="grid gap-4 md:grid-cols-3">
                             <Link href="/monitoring">
-                                <Card className="h-full transition-colors hover:bg-muted/50">
+                                <Card className="h-full rounded-md shadow-none transition-colors hover:bg-muted/50">
                                     <CardHeader>
                                         <Activity className="size-6 text-primary" />
                                         <CardTitle>Monitoring Presensi PKL</CardTitle>
@@ -275,7 +271,7 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                             </Link>
                             {can('users.view') && (
                                 <Link href="/users">
-                                    <Card className="h-full transition-colors hover:bg-muted/50">
+                                    <Card className="h-full rounded-md shadow-none transition-colors hover:bg-muted/50">
                                         <CardHeader>
                                             <Users className="size-6 text-muted-foreground" />
                                             <CardTitle>Pengguna</CardTitle>
@@ -286,7 +282,7 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                             )}
                             {can('roles.view') && (
                                 <Link href="/roles">
-                                    <Card className="h-full transition-colors hover:bg-muted/50">
+                                    <Card className="h-full rounded-md shadow-none transition-colors hover:bg-muted/50">
                                         <CardHeader>
                                             <ShieldCheck className="size-6 text-muted-foreground" />
                                             <CardTitle>Peran & Hak Akses</CardTitle>
@@ -310,6 +306,6 @@ export default function Dashboard({ scope, date, all, assigned, own }: Props) {
                     </Card>
                 )}
             </div>
-        </AppLayout>
+        </>
     );
 }

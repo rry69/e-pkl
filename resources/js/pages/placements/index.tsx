@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Check, CheckCircle2, Pencil, Plus, X } from 'lucide-react';
+import { Check, CheckCircle2, Pencil, Plus, Target, X } from 'lucide-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,18 +18,19 @@ export type PlacementRow = {
     id: number; status: string; start_date: string; end_date: string; note: string | null; decision_note: string | null;
     student: Person; place: Place; teacher: Person | null; supervisor: Person | null; academic_year: { name: string };
 };
-type Props = { placements: PlacementRow[]; students: Student[]; places: Place[]; teachers: Person[]; supervisors: Supervisor[]; canApprove: boolean; canManage: boolean };
+type Props = { placements: PlacementRow[]; students: Student[]; places: Place[]; teachers: Person[]; supervisors: Supervisor[]; journalTargets: Record<string, number>; canApprove: boolean; canManage: boolean; canManageTarget: boolean };
 
 const statusLabel: Record<string, string> = { diajukan: 'Diajukan', aktif: 'Aktif', ditolak: 'Ditolak', ditarik: 'Ditarik', selesai: 'Selesai' };
 const badgeStatus = (status: string): 'active' | 'inactive' | 'warning' => status === 'aktif' || status === 'selesai' ? 'active' : status === 'diajukan' ? 'warning' : 'inactive';
 
-export default function PlacementsIndex({ placements, students, places, teachers, supervisors, canApprove, canManage }: Props) {
-    const [open, setOpen] = useState<'create' | 'approve' | 'reject' | 'edit' | null>(null);
+export default function PlacementsIndex({ placements, students, places, teachers, supervisors, journalTargets, canApprove, canManage, canManageTarget }: Props) {
+    const [open, setOpen] = useState<'create' | 'approve' | 'reject' | 'edit' | 'target' | null>(null);
     const [selected, setSelected] = useState<PlacementRow | null>(null);
     const [rejectNote, setRejectNote] = useState('');
     const create = useForm({ student_id: '', place_id: '', start_date: '', end_date: '', note: '' });
     const decision = useForm({ teacher_id: '', supervisor_id: '', decision_note: '' });
     const edit = useForm({ start_date: '', end_date: '', teacher_id: '', supervisor_id: '' });
+    const targetForm = useForm({ target: '0' });
 
     const selectedSupervisors = useMemo(() => supervisors.filter((item) => item.place_id === selected?.place.id), [selected, supervisors]);
     const openApproval = (placement: PlacementRow) => {
@@ -44,11 +45,18 @@ export default function PlacementsIndex({ placements, students, places, teachers
         edit.clearErrors();
         setOpen('edit');
     };
+    const openTarget = (placement: PlacementRow) => {
+        setSelected(placement);
+        targetForm.setData('target', String(journalTargets[placement.id] ?? 0));
+        targetForm.clearErrors();
+        setOpen('target');
+    };
     const close = () => { setOpen(null); setSelected(null); };
     const submitCreate = (event: FormEvent) => { event.preventDefault(); create.post('/placements', { onSuccess: close }); };
     const submitApprove = (event: FormEvent) => { event.preventDefault(); if (selected) decision.patch(`/placements/${selected.id}/approve`, { onSuccess: close }); };
     const submitEdit = (event: FormEvent) => { event.preventDefault(); if (selected) edit.patch(`/placements/${selected.id}`, { onSuccess: close }); };
     const submitReject = (event: FormEvent) => { event.preventDefault(); if (selected) router.patch(`/placements/${selected.id}/reject`, { decision_note: rejectNote }, { onSuccess: close }); };
+    const submitTarget = (event: FormEvent) => { event.preventDefault(); if (selected) targetForm.patch(`/placements/${selected.id}/journal-target`, { preserveScroll: true, onSuccess: close }); };
 
     return <>
         <Head title="Penempatan PKL" />
@@ -58,16 +66,18 @@ export default function PlacementsIndex({ placements, students, places, teachers
                 {canApprove && <Button onClick={() => { create.reset(); create.clearErrors(); setOpen('create'); }}><Plus className="mr-2 size-4" />Pengajuan staf</Button>}
             </div>
             <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
-                <Table className="min-w-[1050px]"><TableHeader><TableRow><TableHead>Peserta</TableHead><TableHead>Tempat</TableHead><TableHead>Periode</TableHead><TableHead>Pembimbing</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Aksi</TableHead></TableRow></TableHeader><TableBody>
-                    {placements.length === 0 ? <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Belum ada data penempatan.</TableCell></TableRow> : placements.map((placement) => <TableRow key={placement.id}>
+                <Table className="min-w-[1120px]"><TableHeader><TableRow><TableHead>Peserta</TableHead><TableHead>Tempat</TableHead><TableHead>Periode</TableHead><TableHead>Pembimbing</TableHead><TableHead>Target Jurnal</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Aksi</TableHead></TableRow></TableHeader><TableBody>
+                    {placements.length === 0 ? <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground">Belum ada data penempatan.</TableCell></TableRow> : placements.map((placement) => <TableRow key={placement.id}>
                         <TableCell><div className="font-medium">{placement.student.name}</div><div className="text-xs text-muted-foreground">{placement.academic_year.name}</div></TableCell>
                         <TableCell>{placement.place.name}</TableCell><TableCell>{placement.start_date} s/d {placement.end_date}</TableCell>
                         <TableCell><div>{placement.teacher?.name ?? '-'}</div><div className="text-xs text-muted-foreground">{placement.supervisor?.name ?? '-'}</div></TableCell>
+                        <TableCell>{journalTargets[placement.id] ? `${journalTargets[placement.id]} jurnal` : 'Belum diatur'}</TableCell>
                         <TableCell><StatusBadge status={badgeStatus(placement.status)} label={statusLabel[placement.status] ?? placement.status} showDot={false} /></TableCell>
                         <TableCell><div className="flex justify-end gap-1">
                             {canApprove && placement.status === 'diajukan' && <><Button size="icon" variant="ghost" aria-label={`Setujui ${placement.student.name}`} title="Setujui" onClick={() => openApproval(placement)}><Check className="size-4 text-emerald-600" /></Button><Button size="icon" variant="ghost" aria-label={`Tolak ${placement.student.name}`} title="Tolak" onClick={() => { setSelected(placement); setRejectNote(''); setOpen('reject'); }}><X className="size-4 text-destructive" /></Button></>}
                             {(canApprove && placement.status === 'aktif') && <Button size="icon" variant="ghost" aria-label={`Tandai selesai ${placement.student.name}`} title="Tandai selesai" onClick={() => router.patch(`/placements/${placement.id}/complete`)}><CheckCircle2 className="size-4" /></Button>}
                             {canManage && placement.status === 'aktif' && <Button size="icon" variant="ghost" aria-label={`Koreksi ${placement.student.name}`} title="Koreksi" onClick={() => openEdit(placement)}><Pencil className="size-4" /></Button>}
+                            {canManageTarget && placement.status === 'aktif' && <Button size="icon" variant="ghost" aria-label={`Atur target jurnal ${placement.student.name}`} title="Target jurnal" onClick={() => openTarget(placement)}><Target className="size-4" /></Button>}
                         </div></TableCell>
                     </TableRow>)}
                 </TableBody></Table>
@@ -91,6 +101,8 @@ export default function PlacementsIndex({ placements, students, places, teachers
         <Dialog open={open === 'reject'} onOpenChange={(value) => !value && close()}><DialogContent><DialogHeader><DialogTitle>Tolak pengajuan</DialogTitle><DialogDescription>Catatan penolakan wajib diisi.</DialogDescription></DialogHeader><form onSubmit={submitReject} className="grid gap-4"><div className="grid gap-2"><Label htmlFor="reject-note">Alasan</Label><Input id="reject-note" value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} /></div><DialogFooter><Button type="submit" variant="destructive" disabled={!rejectNote.trim()}>Tolak pengajuan</Button></DialogFooter></form></DialogContent></Dialog>
 
         <Dialog open={open === 'edit'} onOpenChange={(value) => !value && close()}><DialogContent><DialogHeader><DialogTitle>Koreksi penempatan</DialogTitle><DialogDescription>Tempat magang tidak dapat diubah.</DialogDescription></DialogHeader><form onSubmit={submitEdit} className="grid gap-4"><DateFields data={edit.data} setData={edit.setData} errors={edit.errors} /><PersonSelect label="Guru pembimbing" value={edit.data.teacher_id} items={teachers} onChange={(value) => edit.setData('teacher_id', value)} error={edit.errors.teacher_id} /><PersonSelect label="Pembimbing lapangan" value={edit.data.supervisor_id} items={supervisors.filter((item) => item.place_id === selected?.place.id)} onChange={(value) => edit.setData('supervisor_id', value)} error={edit.errors.supervisor_id} /><DialogFooter><Button type="submit" disabled={edit.processing}>Simpan koreksi</Button></DialogFooter></form></DialogContent></Dialog>
+
+        <Dialog open={open === 'target'} onOpenChange={(value) => !value && close()}><DialogContent><DialogHeader><DialogTitle>Target jurnal</DialogTitle><DialogDescription>{selected?.student.name} · target jumlah jurnal tervalidasi. Progres bersifat informatif dan tidak memblokir jurnal atau penilaian.</DialogDescription></DialogHeader><form onSubmit={submitTarget} className="grid gap-4"><div className="grid gap-2"><Label htmlFor="journal-target">Target jurnal</Label><Input id="journal-target" type="number" min={0} max={1000} value={targetForm.data.target} onChange={(event) => targetForm.setData('target', event.target.value)} /><InputError message={targetForm.errors.target} /><p className="text-xs text-muted-foreground">Isi 0 bila target belum ditetapkan.</p></div><DialogFooter><Button type="submit" disabled={targetForm.processing}>Simpan target</Button></DialogFooter></form></DialogContent></Dialog>
     </>;
 }
 

@@ -25,9 +25,7 @@ final class AttendanceDay
             return DailyStatus::DiLuarPeriode;
         }
 
-        $workDays = config('pkl.work_days', [1, 2, 3, 4, 5]);
-        $holidays = config('pkl.holidays', []);
-        if (! in_array($date->dayOfWeek, $workDays, true) || in_array($day, $holidays, true)) {
+        if (! in_array($date->dayOfWeek, PklSettings::workDays(), true) || in_array($day, PklSettings::holidays(), true)) {
             return DailyStatus::Libur;
         }
 

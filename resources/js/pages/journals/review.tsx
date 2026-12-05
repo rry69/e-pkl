@@ -38,9 +38,17 @@ type Paginated<T> = {
     links: { url: string | null; label: string; active: boolean }[];
 };
 
+type JournalProgress = {
+    target: number;
+    validated_count: number;
+    percentage: number;
+    remaining: number;
+};
+
 type Props = {
     journals: Paginated<Journal>;
     students: { id: number; name: string }[];
+    progress: Record<string, JournalProgress>;
     filters: { student_id: string; date: string; status: string };
     canReview: boolean;
     canComment: boolean;
@@ -55,9 +63,9 @@ const badgeStatus = (status: Journal['status']): 'active' | 'inactive' | 'warnin
     status === 'divalidasi' ? 'active' : status === 'menunggu' ? 'warning' : 'inactive';
 const formatDate = (value: string): string => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
 
-export default function JournalsReview({ journals, students, filters, canReview, canComment }: Props) {
+export default function JournalsReview({ journals, students = [], progress = {}, filters, canReview, canComment }: Props) {
     const [studentId, setStudentId] = useState(filters.student_id || 'all');
-    const [date, setDate] = useState(filters.date);
+    const [date, setDate] = useState(filters.date || '');
     const [status, setStatus] = useState(filters.status || 'all');
     const [commentFor, setCommentFor] = useState<number | null>(null);
     const [rejectJournal, setRejectJournal] = useState<Journal | null>(null);
@@ -141,6 +149,11 @@ export default function JournalsReview({ journals, students, filters, canReview,
                                 <p className="text-sm text-muted-foreground">
                                     {journal.placement.student.name} · {journal.placement.place.name} · {formatDate(journal.date)}
                                 </p>
+                                {progress[journal.placement.id]?.target > 0 && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {progress[journal.placement.id].validated_count}/{progress[journal.placement.id].target} jurnal tervalidasi
+                                    </p>
+                                )}
                             </div>
                             <StatusBadge status={badgeStatus(journal.status)} label={statusLabel[journal.status]} showDot={false} />
                         </div>

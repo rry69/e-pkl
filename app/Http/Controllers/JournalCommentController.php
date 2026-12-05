@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Journals\StoreJournalCommentRequest;
 use App\Models\Journal;
 use App\Models\JournalComment;
+use App\Support\ArchiveGuard;
 use Illuminate\Http\RedirectResponse;
 
 final class JournalCommentController extends Controller
@@ -15,6 +16,7 @@ final class JournalCommentController extends Controller
         abort_unless($user !== null, 403);
 
         $placement = $journal->placement;
+        ArchiveGuard::ensureOpen($placement);
 
         // Only admin or the supervisor of this placement can comment
         $canComment = $user->can('placements.manage')

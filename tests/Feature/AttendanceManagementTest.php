@@ -13,6 +13,7 @@ use App\Models\AttendanceCorrection;
 use App\Models\Leave;
 use App\Models\Place;
 use App\Models\Placement;
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\AttendanceDay;
@@ -231,6 +232,46 @@ class AttendanceManagementTest extends TestCase
         config()->set('pkl.holidays', ['2026-12-03']);
         $holiday = $this->participant();
         $this->actingAs($holiday['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+    }
+
+    public function test_saved_operational_settings_drive_check_in(): void
+    {
+        $this->freeze('2026-12-03 07:20:00');
+        Setting::set('pkl_late_grace_minutes', 30);
+        $ctx = $this->participant();
+
+        $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+        $this->assertSame(AttendanceStatus::Hadir, $ctx['placement']->attendances()->firstOrFail()->check_in_status);
+
+        Setting::set('pkl_max_accuracy_m', 10);
+        $inaccurate = $this->participant();
+        $this->actingAs($inaccurate['user'])->post('/attendance/check-in', $this->gps())->assertRedirect();
+        $this->assertSame(AttendanceStatus::PerluKoreksi, $inaccurate['placement']->attendances()->firstOrFail()->check_in_status);
+
+        Setting::set('pkl_work_days', [1, 2, 3]);
+        $offDay = $this->participant();
+        $this->actingAs($offDay['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+
+        Setting::set('pkl_work_days', [1, 2, 3, 4, 5]);
+        Setting::set('pkl_holidays', ['2026-12-03']);
+        $holiday = $this->participant();
+        $this->actingAs($holiday['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
+    }
+
+    public function test_attendance_day_uses_saved_operational_settings(): void
+    {
+        Setting::set('pkl_work_days', [1, 2, 3]);
+        Setting::set('pkl_holidays', ['2026-12-01']);
+
+        $placement = Placement::factory()->create([
+            'status' => 'aktif',
+            'start_date' => '2026-11-20',
+            'end_date' => '2026-12-31',
+        ]);
+
+        $this->assertSame(DailyStatus::Libur, AttendanceDay::resolve($placement, Carbon::parse('2026-12-03')));
+        $this->assertSame(DailyStatus::Libur, AttendanceDay::resolve($placement, Carbon::parse('2026-12-01')));
+        $this->assertSame(DailyStatus::Alpha, AttendanceDay::resolve($placement, Carbon::parse('2026-12-02')));
     }
 
     public function test_check_in_requires_active_placement(): void

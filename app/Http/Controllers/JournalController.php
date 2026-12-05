@@ -9,6 +9,9 @@ use App\Http\Requests\Journals\UpdateJournalRequest;
 use App\Models\Journal;
 use App\Models\Placement;
 use App\Models\User;
+use App\Support\ArchiveGuard;
+use App\Support\JournalProgress;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -29,6 +32,7 @@ final class JournalController extends Controller
             return Inertia::render('journals/index', [
                 'placement' => null,
                 'journals' => new LengthAwarePaginator([], 0, 15),
+                'progress' => ['target' => 0, 'validated_count' => 0, 'percentage' => 0, 'remaining' => 0],
                 'canWrite' => false,
                 'isReadOnly' => true,
             ]);
@@ -44,6 +48,7 @@ final class JournalController extends Controller
             return Inertia::render('journals/index', [
                 'placement' => null,
                 'journals' => new LengthAwarePaginator([], 0, 15),
+                'progress' => ['target' => 0, 'validated_count' => 0, 'percentage' => 0, 'remaining' => 0],
                 'canWrite' => false,
                 'isReadOnly' => true,
             ]);
@@ -69,6 +74,7 @@ final class JournalController extends Controller
                 'end_date' => $placement->end_date->toDateString(),
             ],
             'journals' => $journals,
+            'progress' => JournalProgress::forPlacement($placement),
             'canWrite' => ! $isReadOnly,
             'isReadOnly' => $isReadOnly,
         ]);
@@ -79,7 +85,8 @@ final class JournalController extends Controller
         $user = $request->user();
         abort_unless($user && ($user->can('journals.review') || $user->can('journals.comment')), 403);
 
-        $visiblePlacementIds = Placement::visibleTo($user)->pluck('id');
+        $visiblePlacements = Placement::visibleTo($user)->get(['id']);
+        $visiblePlacementIds = $visiblePlacements->pluck('id');
 
         $query = Journal::whereIn('placement_id', $visiblePlacementIds)
             ->with(['placement.student', 'placement.place', 'reviewer', 'comments.commenter']);
@@ -98,13 +105,24 @@ final class JournalController extends Controller
 
         $journals = $query->latest('date')->latest('id')->paginate(20)->withQueryString();
 
+        $students = Placement::whereIn('id', $visiblePlacementIds)
+            ->with('student:id,name')
+            ->get()
+            ->pluck('student')
+            ->filter()
+            ->unique('id')
+            ->values()
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name]);
+
         return Inertia::render('journals/review', [
             'journals' => $journals,
+            'students' => $students,
             'filters' => [
-                'status' => $request->input('status'),
-                'date' => $request->input('date'),
-                'student_id' => $request->input('student_id'),
+                'status' => (string) ($request->input('status') ?? ''),
+                'date' => (string) ($request->input('date') ?? ''),
+                'student_id' => (string) ($request->input('student_id') ?? ''),
             ],
+            'progress' => JournalProgress::forPlacements($visiblePlacements),
             'canReview' => (bool) $user->can('journals.review'),
             'canComment' => (bool) $user->can('journals.comment'),
         ]);
@@ -121,6 +139,7 @@ final class JournalController extends Controller
             ->first();
 
         abort_unless($placement !== null, 403, 'Tidak ada penempatan aktif.');
+        ArchiveGuard::ensureOpen($placement);
 
         $date = Carbon::parse($request->input('date'), 'Asia/Jakarta')->toDateString();
         $today = Carbon::today('Asia/Jakarta')->toDateString();
@@ -138,7 +157,7 @@ final class JournalController extends Controller
             }
         }
 
-        Journal::create([
+        $journal = Journal::create([
             'placement_id' => $placement->id,
             'date' => $date,
             'title' => $request->input('title'),
@@ -146,6 +165,19 @@ final class JournalController extends Controller
             'photos' => ! empty($photoPaths) ? $photoPaths : null,
             'status' => JournalStatus::Menunggu,
         ]);
+
+        $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
+        foreach (array_filter([$placement->teacher, $placement->supervisor]) as $reviewer) {
+            Notifier::send(
+                $reviewer,
+                'journal_submitted',
+                'Jurnal baru menunggu validasi',
+                "{$student->name} mengirim jurnal tanggal {$dateLabel}.",
+                '/journals/review',
+                "journal-submitted:{$journal->id}:{$reviewer->id}",
+                $journal->id,
+            );
+        }
 
         return back()->with('success', 'Jurnal kegiatan harian berhasil dibuat.');
     }
@@ -155,6 +187,7 @@ final class JournalController extends Controller
         $user = $request->user();
         abort_unless($journal->placement->student->user_id === $user?->id, 403);
         abort_unless($journal->placement->status->value === 'aktif', 403, 'Penempatan sudah tidak aktif.');
+        ArchiveGuard::ensureOpen($journal->placement);
 
         if (! in_array($journal->status, [JournalStatus::Menunggu, JournalStatus::Ditolak], true)) {
             abort(422, 'Jurnal yang sudah divalidasi tidak dapat diedit.');
@@ -187,6 +220,7 @@ final class JournalController extends Controller
         $user = $request->user();
         abort_unless($journal->placement->student->user_id === $user?->id, 403);
         abort_unless($journal->placement->status->value === 'aktif', 403);
+        ArchiveGuard::ensureOpen($journal->placement);
 
         if (! in_array($journal->status, [JournalStatus::Menunggu, JournalStatus::Ditolak], true)) {
             abort(422, 'Jurnal yang sudah divalidasi tidak dapat dihapus.');
@@ -210,8 +244,9 @@ final class JournalController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeReview($user, $journal->placement);
+        ArchiveGuard::ensureOpen($journal->placement);
 
-        DB::transaction(function () use ($journal, $user) {
+        $journal = DB::transaction(function () use ($journal, $user) {
             $locked = Journal::where('id', $journal->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== JournalStatus::Menunggu) {
@@ -224,7 +259,21 @@ final class JournalController extends Controller
                 'reviewed_at' => now(),
                 'review_note' => null,
             ]);
+
+            return $locked;
         });
+
+        $studentUser = $journal->placement->student->user;
+        $dateLabel = $journal->date->translatedFormat('d M Y');
+        Notifier::send(
+            $studentUser,
+            'journal_validated',
+            'Jurnal divalidasi',
+            "Jurnal tanggal {$dateLabel} telah divalidasi.",
+            '/journals',
+            "journal-validated:{$journal->id}",
+            $journal->id,
+        );
 
         return back()->with('success', 'Jurnal berhasil divalidasi.');
     }
@@ -234,8 +283,9 @@ final class JournalController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
         $this->authorizeReview($user, $journal->placement);
+        ArchiveGuard::ensureOpen($journal->placement);
 
-        DB::transaction(function () use ($journal, $user, $request) {
+        $journal = DB::transaction(function () use ($journal, $user, $request) {
             $locked = Journal::where('id', $journal->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== JournalStatus::Menunggu) {
@@ -248,7 +298,22 @@ final class JournalController extends Controller
                 'reviewed_at' => now(),
                 'review_note' => $request->input('review_note'),
             ]);
+
+            return $locked;
         });
+
+        $studentUser = $journal->placement->student->user;
+        $dateLabel = $journal->date->translatedFormat('d M Y');
+        $note = $journal->review_note ? " Catatan: {$journal->review_note}" : '';
+        Notifier::send(
+            $studentUser,
+            'journal_rejected',
+            'Jurnal ditolak',
+            "Jurnal tanggal {$dateLabel} ditolak.{$note}",
+            '/journals',
+            "journal-rejected:{$journal->id}",
+            $journal->id,
+        );
 
         return back()->with('success', 'Jurnal telah ditolak.');
     }

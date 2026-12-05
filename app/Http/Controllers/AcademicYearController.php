@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AcademicYears\StoreAcademicYearRequest;
 use App\Http\Requests\AcademicYears\UpdateAcademicYearRequest;
 use App\Models\AcademicYear;
+use App\Models\AcademicYearAudit;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +56,11 @@ class AcademicYearController extends Controller
 
     public function update(UpdateAcademicYearRequest $request, AcademicYear $academicYear): RedirectResponse
     {
+        if ($academicYear->isArchived()) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Tahun ajaran yang diarsipkan bersifat read-only. Buka kembali arsip sebelum mengubah data.');
+        }
+
         $data = $request->validated();
         $isActive = (bool) ($data['is_active'] ?? false);
 
@@ -95,6 +101,59 @@ class AcademicYearController extends Controller
 
         return redirect()->route('academic-years.index')
             ->with('success', 'Tahun ajaran berhasil dihapus.');
+    }
+
+    public function archive(Request $request, AcademicYear $academicYear): RedirectResponse
+    {
+        abort_unless($request->user()?->can('academic_years.manage'), 403);
+
+        if ($academicYear->is_active) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Nonaktifkan tahun ajaran sebelum mengarsipkannya.');
+        }
+
+        if ($academicYear->isArchived()) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Tahun ajaran sudah diarsipkan.');
+        }
+
+        $academicYear->update([
+            'archived_at' => now(),
+            'archived_by' => $request->user()->id,
+        ]);
+
+        AcademicYearAudit::create([
+            'academic_year_id' => $academicYear->id,
+            'user_id' => $request->user()->id,
+            'action' => 'archive',
+        ]);
+
+        return redirect()->route('academic-years.index')
+            ->with('success', 'Tahun ajaran diarsipkan. Data menjadi read-only.');
+    }
+
+    public function reopen(Request $request, AcademicYear $academicYear): RedirectResponse
+    {
+        abort_unless($request->user()?->can('academic_years.manage'), 403);
+
+        if (! $academicYear->isArchived()) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Tahun ajaran tidak sedang diarsipkan.');
+        }
+
+        $academicYear->update([
+            'archived_at' => null,
+            'archived_by' => null,
+        ]);
+
+        AcademicYearAudit::create([
+            'academic_year_id' => $academicYear->id,
+            'user_id' => $request->user()->id,
+            'action' => 'reopen',
+        ]);
+
+        return redirect()->route('academic-years.index')
+            ->with('success', 'Arsip tahun ajaran dibuka kembali.');
     }
 
     public function updateSettings(Request $request): RedirectResponse

@@ -37,6 +37,7 @@ export type ProfileSettings = {
 declare module '@inertiajs/core' {
     interface PageProps {
         profileSettings?: ProfileSettings;
+        notifications?: { unread_count: number } | null;
     }
 }
 

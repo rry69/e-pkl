@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
-use App\Models\Role;
 use App\Models\Place;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +70,7 @@ class UserController extends Controller
                 'password' => $password,
                 'is_active' => (bool) $data['is_active'],
                 'place_id' => $data['role'] === 'pembimbing_lapangan' ? ($data['place_id'] ?? null) : null,
-                'must_change_password' => true,
+                'must_change_password' => $data['password_mode'] === 'generate',
             ]);
 
             $user->assignRole($data['role']);

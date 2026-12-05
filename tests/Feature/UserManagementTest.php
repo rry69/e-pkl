@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Place;
+use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -63,7 +63,7 @@ class UserManagementTest extends TestCase
         $user = User::where('username', 'guru.satu')->firstOrFail();
 
         $this->assertTrue($user->hasRole('guru'));
-        $this->assertTrue($user->must_change_password);
+        $this->assertFalse($user->must_change_password);
         $this->assertTrue(Hash::check('rahasia123', $user->password));
     }
 
@@ -81,6 +81,7 @@ class UserManagementTest extends TestCase
         $this->actingAs($admin)->post(route('users.store'), [...$payload, 'place_id' => $place->id])->assertRedirect();
         $supervisor = User::where('username', 'pembimbing.satu')->firstOrFail();
         $this->assertSame($place->id, $supervisor->place_id);
+        $this->assertFalse($supervisor->must_change_password);
 
         $this->actingAs($admin)->patch(route('users.update', $supervisor), [
             'name' => $supervisor->name, 'username' => $supervisor->username, 'email' => null,
@@ -103,6 +104,8 @@ class UserManagementTest extends TestCase
                 'password_mode' => 'generate',
             ])
             ->assertRedirect(route('users.index'));
+
+        $this->assertTrue(User::where('username', 'guru.dua')->firstOrFail()->must_change_password);
 
         $this->actingAs($admin)
             ->get(route('users.index'))

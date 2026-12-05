@@ -20,10 +20,9 @@ export function NavUser() {
         <SidebarMenu>
             <SidebarMenuItem>
                 <ProfileMenu
-                    compact
+                    compact={collapsed}
                     openSettingsInModal
                     placement="top-start"
-                    triggerClassName={collapsed ? 'size-8' : 'w-full justify-start'}
                     user={auth.user}
                 />
             </SidebarMenuItem>

@@ -59,6 +59,7 @@ export function ProfileMenu({
                         id: String(user.id),
                         name: user.name,
                         email: user.email ?? user.username,
+                        subtitle: user.role?.label,
                         initials: getInitials(user.name),
                     },
                 ]}

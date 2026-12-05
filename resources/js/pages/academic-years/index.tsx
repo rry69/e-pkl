@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Pencil, Calendar, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Calendar, AlertCircle, Archive, ArchiveRestore } from 'lucide-react';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
@@ -36,6 +36,7 @@ export type AcademicYearRow = {
     start_date: string;
     end_date: string;
     is_active: boolean;
+    archived_at: string | null;
     students_count: number;
 };
 
@@ -94,6 +95,14 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
 
     const handleDelete = (year: AcademicYearRow) => {
         router.delete(`/academic-years/${year.id}`);
+    };
+
+    const handleArchive = (year: AcademicYearRow) => {
+        router.patch(`/academic-years/${year.id}/archive`, {}, { preserveScroll: true });
+    };
+
+    const handleReopen = (year: AcademicYearRow) => {
+        router.patch(`/academic-years/${year.id}/reopen`, {}, { preserveScroll: true });
     };
 
     const formatDate = (dateStr: string) => {
@@ -172,8 +181,8 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
                                             </TableCell>
                                             <TableCell>
                                                 <StatusBadge
-                                                    status={year.is_active ? 'active' : 'inactive'}
-                                                    label={year.is_active ? 'Aktif' : 'Nonaktif'}
+                                                    status={year.archived_at ? 'warning' : year.is_active ? 'active' : 'inactive'}
+                                                    label={year.archived_at ? 'Arsip' : year.is_active ? 'Aktif' : 'Nonaktif'}
                                                     showDot={false}
                                                 />
                                             </TableCell>
@@ -191,9 +200,33 @@ export default function AcademicYearsIndex({ academicYears, settings, can }: Pro
                                                             onClick={() => openEditDialog(year)}
                                                             title="Ubah"
                                                             className="size-8"
+                                                            disabled={Boolean(year.archived_at)}
                                                         >
                                                             <Pencil className="size-4" />
                                                         </Button>
+
+                                                        {year.archived_at ? (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={() => handleReopen(year)}
+                                                                title="Buka kembali arsip agar data dapat diubah"
+                                                            >
+                                                                <ArchiveRestore className="mr-1 size-4" />
+                                                                Buka Arsip
+                                                            </Button>
+                                                        ) : (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={() => handleArchive(year)}
+                                                                disabled={year.is_active}
+                                                                title={year.is_active ? 'Nonaktifkan tahun ajaran sebelum diarsipkan' : 'Jadikan data read-only'}
+                                                            >
+                                                                <Archive className="mr-1 size-4" />
+                                                                Arsipkan
+                                                            </Button>
+                                                        )}
 
                                                         {isReferenced ? (
                                                             <span

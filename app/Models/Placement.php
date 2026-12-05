@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -38,6 +39,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, AttendanceCorrection> $corrections
  * @property-read Collection<int, Leave> $leaves
  * @property-read Collection<int, Journal> $journals
+ * @property-read JournalTarget|null $journalTarget
+ * @property-read Collection<int, Assessment> $assessments
  */
 #[Fillable([
     'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id',
@@ -116,6 +119,18 @@ class Placement extends Model
     public function journals(): HasMany
     {
         return $this->hasMany(Journal::class);
+    }
+
+    /** @return HasOne<JournalTarget, $this> */
+    public function journalTarget(): HasOne
+    {
+        return $this->hasOne(JournalTarget::class);
+    }
+
+    /** @return HasMany<Assessment, $this> */
+    public function assessments(): HasMany
+    {
+        return $this->hasMany(Assessment::class);
     }
 
     /** @param Builder<Placement> $query */

@@ -42,9 +42,17 @@ type Paginated<T> = {
     links: { url: string | null; label: string; active: boolean }[];
 };
 
+type JournalProgress = {
+    target: number;
+    validated_count: number;
+    percentage: number;
+    remaining: number;
+};
+
 type Props = {
     placement: Placement | null;
     journals: Paginated<Journal>;
+    progress: JournalProgress;
     canWrite: boolean;
     isReadOnly: boolean;
 };
@@ -59,7 +67,7 @@ const statusLabel: Record<Journal['status'], string> = {
 const isEditable = (status: Journal['status']): boolean => status === 'menunggu' || status === 'ditolak';
 const formatDate = (value: string): string => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
 
-export default function JournalsIndex({ placement, journals, canWrite, isReadOnly }: Props) {
+export default function JournalsIndex({ placement, journals, progress, canWrite, isReadOnly }: Props) {
     const [open, setOpen] = useState<'create' | 'edit' | null>(null);
     const [selected, setSelected] = useState<Journal | null>(null);
     const create = useForm<{ date: string; title: string; description: string; photos: File[] }>({
@@ -113,6 +121,18 @@ export default function JournalsIndex({ placement, journals, canWrite, isReadOnl
                 Penempatan di <span className="font-medium text-foreground">{placement.place.name}</span> · {formatDate(placement.start_date)} s/d {formatDate(placement.end_date)}
                 {isReadOnly && <span className="mt-1 block font-medium text-foreground">Penempatan selesai — riwayat jurnal hanya dapat dibaca.</span>}
             </p>}
+
+            {placement && <div className="rounded-lg border bg-card p-3 text-sm">
+                <p className="font-medium">Progres jurnal tervalidasi</p>
+                {progress.target > 0 ? (
+                    <p className="mt-1 text-muted-foreground">
+                        {progress.validated_count} dari {progress.target} jurnal tervalidasi ({progress.percentage}%)
+                        {progress.remaining > 0 ? ` · ${progress.remaining} jurnal lagi` : ' · Target tercapai'}.
+                    </p>
+                ) : (
+                    <p className="mt-1 text-muted-foreground">Target belum ditetapkan. Progres tetap dihitung dari jurnal yang divalidasi.</p>
+                )}
+            </div>}
 
             {!placement ? (
                 <div className="rounded-xl border border-dashed bg-card p-10 text-center">

@@ -1,6 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, User, Users } from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -79,10 +78,7 @@ export default function MonitoringShow({
     canDecide,
 }: Props) {
     return (
-        <AppLayout breadcrumbs={[
-            { title: 'Monitoring Harian', href: `/monitoring?date=${date}` },
-            { title: `Rekap: ${placement.student.name}`, href: '#' },
-        ]}>
+        <>
             <Head title={`Rekap Kehadiran - ${placement.student.name}`} />
             <div className="mx-auto max-w-6xl space-y-6 p-6">
                 <div className="flex items-center justify-between">
@@ -212,6 +208,6 @@ export default function MonitoringShow({
                     </CardContent>
                 </Card>
             </div>
-        </AppLayout>
+        </>
     );
 }

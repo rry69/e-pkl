@@ -19,11 +19,11 @@ class RolePermissionSeeder extends Seeder
     private const ROLES = [
         'guru' => [
             'label' => 'Guru Pembimbing',
-            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::StudentsView, PermissionEnum::PlacesView, PermissionEnum::PlacementsView, PermissionEnum::PlacementsApprove, PermissionEnum::AttendanceView, PermissionEnum::AttendanceDecide, PermissionEnum::JournalsReview, PermissionEnum::MonitoringView],
+            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::StudentsView, PermissionEnum::PlacesView, PermissionEnum::PlacementsView, PermissionEnum::PlacementsApprove, PermissionEnum::AttendanceView, PermissionEnum::AttendanceDecide, PermissionEnum::JournalsReview, PermissionEnum::MonitoringView, PermissionEnum::ExportsView, PermissionEnum::ReportsView, PermissionEnum::AssessmentsSchool],
         ],
         'pembimbing_lapangan' => [
             'label' => 'Pembimbing Lapangan',
-            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::AttendanceView, PermissionEnum::JournalsComment, PermissionEnum::MonitoringView],
+            'permissions' => [PermissionEnum::DashboardViewAssigned, PermissionEnum::SecurityTwoFactor, PermissionEnum::AttendanceView, PermissionEnum::JournalsComment, PermissionEnum::MonitoringView, PermissionEnum::ExportsView, PermissionEnum::ReportsView, PermissionEnum::AssessmentsField],
         ],
         'peserta' => [
             'label' => 'Peserta',

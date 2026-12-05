@@ -30,6 +30,7 @@ class DomainPermissionTest extends TestCase
             'majors.manage',
             'places.view',
             'places.manage',
+            'settings.manage',
         ];
 
         foreach ($expected as $permission) {
@@ -54,6 +55,7 @@ class DomainPermissionTest extends TestCase
         $this->assertTrue($admin->can('majors.manage'));
         $this->assertTrue($admin->can('places.view'));
         $this->assertTrue($admin->can('places.manage'));
+        $this->assertTrue($admin->can('settings.manage'));
     }
 
     public function test_guru_has_students_view_permission_only_from_master_domain(): void
@@ -68,6 +70,7 @@ class DomainPermissionTest extends TestCase
         $this->assertFalse($guru->can('majors.manage'));
         $this->assertTrue($guru->can('places.view'));
         $this->assertFalse($guru->can('places.manage'));
+        $this->assertFalse($guru->can('settings.manage'));
     }
 
     public function test_peserta_has_no_master_domain_permissions(): void
@@ -83,6 +86,38 @@ class DomainPermissionTest extends TestCase
         $this->assertFalse($peserta->can('majors.manage'));
         $this->assertFalse($peserta->can('places.view'));
         $this->assertFalse($peserta->can('places.manage'));
+        $this->assertFalse($peserta->can('settings.manage'));
+    }
+
+    public function test_assessment_permissions_are_registered_and_granted(): void
+    {
+        foreach (['assessments.manage', 'assessments.field', 'assessments.school'] as $permission) {
+            $this->assertContains($permission, PermissionEnum::values());
+            $this->assertDatabaseHas('permissions', ['name' => $permission, 'guard_name' => 'web']);
+        }
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+        $supervisor = User::factory()->create();
+        $supervisor->assignRole('pembimbing_lapangan');
+        $peserta = User::factory()->create();
+        $peserta->assignRole('peserta');
+
+        $this->assertTrue($admin->can('assessments.manage'));
+        $this->assertTrue($admin->can('assessments.field'));
+        $this->assertTrue($admin->can('assessments.school'));
+
+        $this->assertTrue($guru->can('assessments.school'));
+        $this->assertFalse($guru->can('assessments.field'));
+
+        $this->assertTrue($supervisor->can('assessments.field'));
+        $this->assertFalse($supervisor->can('assessments.school'));
+
+        $this->assertFalse($peserta->can('assessments.manage'));
+        $this->assertFalse($peserta->can('assessments.field'));
+        $this->assertFalse($peserta->can('assessments.school'));
     }
 
     public function test_attendance_journal_and_monitoring_permissions_are_registered_and_granted(): void
