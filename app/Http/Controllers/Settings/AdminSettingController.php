@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\DocumentService;
 use App\Support\PklSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class AdminSettingController extends Controller
                 'max_accuracy_m' => PklSettings::maxAccuracyMeters(),
                 'default_radius_m' => PklSettings::defaultRadiusMeters(),
                 'holidays' => PklSettings::holidays(),
+                'document_identity' => DocumentService::schoolIdentity(),
             ],
         ]);
     }
@@ -45,6 +47,12 @@ class AdminSettingController extends Controller
             'default_radius_m' => ['required', 'integer', 'between:1,10000'],
             'holidays' => ['nullable', 'array'],
             'holidays.*' => ['date_format:Y-m-d'],
+            'document_school_name' => ['nullable', 'string', 'max:255'],
+            'document_school_address' => ['nullable', 'string', 'max:500'],
+            'document_school_contact' => ['nullable', 'string', 'max:255'],
+            'document_school_city' => ['nullable', 'string', 'max:100'],
+            'document_signer_name' => ['nullable', 'string', 'max:255'],
+            'document_signer_nip' => ['nullable', 'string', 'max:100'],
         ]);
 
         Setting::set('auto_deactivate_previous_academic_year', (bool) $validated['auto_deactivate']);
@@ -55,6 +63,12 @@ class AdminSettingController extends Controller
         Setting::set('pkl_max_accuracy_m', (int) $validated['max_accuracy_m']);
         Setting::set('pkl_default_radius_m', (int) $validated['default_radius_m']);
         Setting::set('pkl_holidays', array_values($validated['holidays'] ?? []));
+
+        foreach (['document_school_name', 'document_school_address', 'document_school_contact', 'document_school_city', 'document_signer_name', 'document_signer_nip'] as $key) {
+            if (array_key_exists($key, $validated)) {
+                Setting::set($key, trim((string) ($validated[$key] ?? '')));
+            }
+        }
 
         return redirect()->back()
             ->with('success', 'Pengaturan berhasil disimpan.');

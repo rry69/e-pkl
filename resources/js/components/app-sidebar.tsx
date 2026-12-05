@@ -11,6 +11,7 @@ import {
     Bell,
     ClipboardCheck,
     Download,
+    FileText,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -186,6 +187,15 @@ export function AppSidebar() {
                       title: 'Laporan & Arsip',
                       href: '/reports',
                       icon: BarChart3,
+                  },
+              ]
+            : []),
+        ...(can('documents.view')
+            ? [
+                  {
+                      title: 'Dokumen PKL',
+                      href: '/documents',
+                      icon: FileText,
                   },
               ]
             : []),

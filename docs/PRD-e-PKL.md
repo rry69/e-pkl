@@ -7,7 +7,7 @@
 | Nama produk | e-PKL |
 | Versi dokumen | 1.1 |
 | Tanggal | 3 Desember 2026 |
-| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a, Fase 1.3b, Fase 1.4, dan Fase 1.5/2A (penilaian, laporan, arsip) selesai. Dokumen PDF Fase 2B menunggu template resmi sekolah. |
+| Status | Disetujui; Fase 1.1, Fase 1.2, Fase 1.3a, Fase 1.3b, Fase 1.4, Fase 1.5/2A (penilaian, laporan, arsip), dan Fase 2B (dokumen PDF dari template usulan) selesai. Placeholder identitas sekolah menunggu aset resmi. |
 | Pemilik produk | Sekolah (satu institusi) |
 | Platform | Web responsif (mobile-first) |
 
@@ -454,7 +454,8 @@ Per 4 Desember 2026:
 | Settings profil dari menu pengguna | **Implementasi selesai** — modal Stack Panel Kokonut UI, profil, keamanan, admin berbasis permission, konfirmasi password, dan scroll internal; build final dan verifikasi browser lulus |
 | Skema database | Selesai untuk akun, master peserta/tempat, dan penempatan (`users`, `roles`, `permissions`, `academic_years`, `classrooms`, `majors`, `students`, `places`, `placements`, `settings`); absensi, jurnal, penilaian, notifikasi, target jurnal, dan arsip sudah dimigrasikan |
 | Dependensi UI & Animasi | Selesai — Kokonut UI (`HoldButton`, `GeneratedPasswordBanner`, `StatusBadge`, `SmoothSwitch`), `motion`, `lucide-react` |
-| Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; modul cetak PDF ditahan sampai template resmi sekolah tersedia |
+| Dependensi Lanjutan | `maatwebsite/excel` dan `leaflet` selesai terpasang; `spatie/laravel-pdf` + DOMPDF terpasang untuk dokumen PDF Fase 2B |
+| Fase 2B (Dokumen PDF) | **Selesai & terverifikasi otomatis** — surat pengantar, surat keterangan selesai, dan sertifikat (landscape) dari template usulan `template-dokumen-pkl.docx`; nomor per jenis per tahun terbit, snapshot data + hash SHA-256, file privat, terbit ulang membuat versi dan nomor baru, audit penerbitan dan unduhan; `DocumentManagementTest` 8 test lulus. Identitas sekolah (kop, penanda tangan, NIP) diisi dari Pengaturan Admin; placeholder berlaku sampai sekolah menetapkan aset resmi. |
 
 Dokumentasi setup dan deploy ada di `README.md`.
 

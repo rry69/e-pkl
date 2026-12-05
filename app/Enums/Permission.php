@@ -55,6 +55,9 @@ enum Permission: string
     case AssessmentsField = 'assessments.field';
     case AssessmentsSchool = 'assessments.school';
 
+    case DocumentsView = 'documents.view';
+    case DocumentsManage = 'documents.manage';
+
     public function label(): string
     {
         return match ($this) {
@@ -92,6 +95,8 @@ enum Permission: string
             self::AssessmentsManage => 'Kelola seluruh penilaian PKL',
             self::AssessmentsField => 'Beri nilai komponen lapangan',
             self::AssessmentsSchool => 'Beri nilai komponen sekolah',
+            self::DocumentsView => 'Lihat dan unduh dokumen PKL',
+            self::DocumentsManage => 'Terbitkan dokumen PKL',
         };
     }
 
@@ -132,6 +137,8 @@ enum Permission: string
             self::AssessmentsManage,
             self::AssessmentsField,
             self::AssessmentsSchool => 'Penilaian',
+            self::DocumentsView,
+            self::DocumentsManage => 'Dokumen PKL',
         };
     }
 

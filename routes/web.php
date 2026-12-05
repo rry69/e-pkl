@@ -6,6 +6,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\JournalCommentController;
 use App\Http\Controllers\JournalController;
@@ -192,6 +193,14 @@ Route::middleware('auth')->group(function () {
     });
     Route::patch('placements/{placement}/assessment-weights', [AssessmentController::class, 'updateWeights'])
         ->middleware('permission:assessments.manage')->name('assessments.weights');
+
+    Route::middleware('permission:documents.view')->group(function () {
+        Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::post('placements/{placement}/documents', [DocumentController::class, 'issue'])
+            ->middleware('permission:documents.manage')->name('documents.issue');
+        Route::get('documents/{document}/download', [DocumentController::class, 'download'])
+            ->middleware('throttle:10,1')->name('documents.download');
+    });
 
     Route::get('monitoring', [MonitoringController::class, 'index'])
         ->middleware('permission:monitoring.view')->name('monitoring.index');

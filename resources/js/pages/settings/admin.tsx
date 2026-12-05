@@ -18,6 +18,14 @@ type Props = {
         max_accuracy_m: number;
         default_radius_m: number;
         holidays: string[];
+        document_identity: {
+            name: string;
+            address: string;
+            contact: string;
+            city: string;
+            signer_name: string;
+            signer_nip: string;
+        };
     };
 };
 
@@ -41,6 +49,12 @@ export default function AdminSettings({ settings }: Props) {
         max_accuracy_m: settings.max_accuracy_m,
         default_radius_m: settings.default_radius_m,
         holidays: settings.holidays.join('\n'),
+        document_school_name: settings.document_identity.name,
+        document_school_address: settings.document_identity.address,
+        document_school_contact: settings.document_identity.contact,
+        document_school_city: settings.document_identity.city,
+        document_signer_name: settings.document_identity.signer_name,
+        document_signer_nip: settings.document_identity.signer_nip,
     });
 
     const toggleDay = (day: number, checked: boolean) => {
@@ -270,6 +284,134 @@ export default function AdminSettings({ settings }: Props) {
                         className="flex min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     />
                     <InputError message={form.errors.holidays} />
+                </section>
+
+                <section className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
+                    <div>
+                        <h2 className="text-sm font-semibold">
+                            Identitas Dokumen PKL
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                            Dipakai pada kop surat dan blok penanda tangan
+                            dokumen yang diterbitkan. Nilai placeholder
+                            berlaku sampai sekolah menetapkan identitas resmi.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="document-school-name">
+                                Nama sekolah
+                            </Label>
+                            <Input
+                                id="document-school-name"
+                                value={form.data.document_school_name}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_school_name',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <InputError
+                                message={form.errors.document_school_name}
+                            />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="document-school-city">Kota</Label>
+                            <Input
+                                id="document-school-city"
+                                value={form.data.document_school_city}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_school_city',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <InputError
+                                message={form.errors.document_school_city}
+                            />
+                        </div>
+
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="document-school-address">
+                                Bidang dan alamat sekolah
+                            </Label>
+                            <Input
+                                id="document-school-address"
+                                value={form.data.document_school_address}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_school_address',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <InputError
+                                message={form.errors.document_school_address}
+                            />
+                        </div>
+
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="document-school-contact">
+                                Kontak kop surat
+                            </Label>
+                            <Input
+                                id="document-school-contact"
+                                value={form.data.document_school_contact}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_school_contact',
+                                        event.target.value,
+                                    )
+                                }
+                                placeholder="Telp. ... | Email: ... | Website: ..."
+                            />
+                            <InputError
+                                message={form.errors.document_school_contact}
+                            />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="document-signer-name">
+                                Nama penanda tangan
+                            </Label>
+                            <Input
+                                id="document-signer-name"
+                                value={form.data.document_signer_name}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_signer_name',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <InputError
+                                message={form.errors.document_signer_name}
+                            />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="document-signer-nip">
+                                NIP penanda tangan
+                            </Label>
+                            <Input
+                                id="document-signer-nip"
+                                value={form.data.document_signer_nip}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'document_signer_nip',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <InputError
+                                message={form.errors.document_signer_nip}
+                            />
+                        </div>
+                    </div>
                 </section>
 
                 <div className="flex items-center gap-4">

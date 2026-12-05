@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Journal> $journals
  * @property-read JournalTarget|null $journalTarget
  * @property-read Collection<int, Assessment> $assessments
+ * @property-read Collection<int, Document> $documents
  */
 #[Fillable([
     'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id',
@@ -131,6 +132,12 @@ class Placement extends Model
     public function assessments(): HasMany
     {
         return $this->hasMany(Assessment::class);
+    }
+
+    /** @return HasMany<Document, $this> */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
     }
 
     /** @param Builder<Placement> $query */

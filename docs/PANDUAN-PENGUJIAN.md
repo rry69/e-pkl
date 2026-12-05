@@ -736,21 +736,22 @@ menerima tanggal hari ini sampai 7 hari ke belakang; data tanggal tetap ada di f
    dibedakan warna (ada teks status), dan dialog tertutup dengan **Escape**.
 7. Selama pengujian, konsol browser bersih dari error JavaScript dan tidak ada respons 500.
 
-#### S15 - Fase 2B: dokumen otomatis (tertahan)
+#### S15 - Fase 2B: dokumen otomatis (diimplementasikan dari template usulan)
 
-Surat, keterangan selesai, dan sertifikat PDF belum dibuat sampai sekolah mengisi kontrak di
-`docs/superpowers/specs/2026-12-05-document-template-contract.md`. Setelah kontrak tersedia,
-skenario minimal yang wajib dijalankan:
+Surat, keterangan selesai, dan sertifikat PDF diimplementasikan 6 Desember 2026 dari template
+usulan `template-dokumen-pkl.docx` (kontrak:
+`docs/superpowers/specs/2026-12-05-document-template-contract.md`). Skenario minimal yang wajib
+dijalankan di staging:
 
 1. Generate dokumen hanya untuk penempatan berstatus memenuhi syarat; percobaan ganda tidak
    membuat penomoran duplikat.
-2. Nomor surat berurutan per tahun ajaran, isi PDF sama dengan template resmi (field, tanda
-   tangan, cap, dan format tanggal).
-3. Aturan terbit ulang: kapan dokumen boleh dibuat ulang, nomor lama dicabut/dipertahankan, dan
-   siapa yang berwenang.
-4. Akses: peserta hanya dapat mengunduh dokumen miliknya, staf sesuai scope, tanpa login ditolak,
-   dan file disimpan privat (bukan URL publik).
-5. Riwayat pembuatan/terbit ulang tercatat dan tampil pada detail penempatan.
+2. Nomor surat berurutan per jenis per tahun terbit, isi PDF sama dengan template usulan (field,
+   blok tanda tangan, dan format tanggal Indonesia).
+3. Terbit ulang membuat nomor dan versi baru; versi lama tetap tersimpan dan dapat diunduh.
+4. Akses: peserta tidak memiliki akses halaman dokumen, staf sesuai scope penempatan yang
+   terlihat, tanpa login ditolak, dan file disimpan privat (bukan URL publik).
+5. Riwayat pembuatan/terbit ulang dan unduhan tercatat sebagai audit dan tampil pada halaman
+   Dokumen PKL.
 6. Unduh dan cetak PDF pada 360 px serta desktop; pastikan file terbuka benar dan tidak ada
    konten terpotong.
 
