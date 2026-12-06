@@ -1,7 +1,15 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Camera, Settings } from 'lucide-react';
+import { ChangeProfilePhoto } from '@/components/change-profile-photo';
 import ProfileDropdown from '@/components/kokonutui/profile-dropdown';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { ProfileSettingsDialog } from '@/components/profile-settings-dialog';
 import type {
     ProfileDropdownPlacement,
@@ -32,11 +40,20 @@ export function ProfileMenu({
     openSettingsInModal = placement === 'top-start',
 }: Props) {
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [photoOpen, setPhotoOpen] = useState(false);
     const { appearance, updateAppearance } = useAppearance();
     const getInitials = useInitials();
     const cleanup = useMobileNavigation();
 
     const items: ProfileMenuItem[] = [
+        {
+            label: 'Ganti foto profil',
+            icon: <Camera className="size-4" />,
+            onSelect: () => {
+                cleanup();
+                setPhotoOpen(true);
+            },
+        },
         {
             label: 'Settings',
             icon: <Settings className="size-4" />,
@@ -61,6 +78,8 @@ export function ProfileMenu({
                         email: user.email ?? user.username,
                         subtitle: user.role?.label,
                         initials: getInitials(user.name),
+                        avatarUrl: user.avatar ?? undefined,
+                        avatarSeed: user.avatar_seed ?? undefined,
                     },
                 ]}
                 className={className}
@@ -77,6 +96,17 @@ export function ProfileMenu({
                 theme={appearance}
                 triggerClassName={triggerClassName}
             />
+            <Dialog onOpenChange={setPhotoOpen} open={photoOpen}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Ganti foto profil</DialogTitle>
+                        <DialogDescription>
+                            Pilih avatar generated atau unggah fotomu sendiri.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ChangeProfilePhoto user={user} />
+                </DialogContent>
+            </Dialog>
             {openSettingsInModal && (
                 <ProfileSettingsDialog
                     open={settingsOpen}

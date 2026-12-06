@@ -8,6 +8,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { ChangeProfilePhoto } from '@/components/change-profile-photo';
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -93,6 +94,7 @@ export function ProfileSettingsDialog({
             sections: [],
             content: (
                 <form className="w-full space-y-4 py-2" onSubmit={submit}>
+                    <ChangeProfilePhoto user={user} />
                     <div className="grid gap-2">
                         <Label htmlFor="profile-dialog-name">Nama</Label>
                         <Input

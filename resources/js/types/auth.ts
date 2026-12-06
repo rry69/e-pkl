@@ -8,7 +8,10 @@ export type User = {
     name: string;
     username: string;
     email: string | null;
-    avatar?: string;
+    /** Public URL of the uploaded profile photo, or null when using a generated avatar/initials. */
+    avatar?: string | null;
+    /** Seed (`name:variant`) of the generated avatar; stored verbatim so the face stays stable. */
+    avatar_seed?: string | null;
     is_active: boolean;
     must_change_password: boolean;
     role: Role | null;

@@ -1,5 +1,6 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import { ChangeProfilePhoto } from '@/components/change-profile-photo';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,15 @@ export default function Profile() {
                     title="Profil"
                     description="Perbarui nama dan email akun Anda"
                 />
+
+                <div className="space-y-3">
+                    <Heading
+                        variant="small"
+                        title="Foto profil"
+                        description="Pilih avatar generated atau unggah fotomu sendiri"
+                    />
+                    <ChangeProfilePhoto user={user} />
+                </div>
 
                 <Form
                     {...ProfileController.update.form()}

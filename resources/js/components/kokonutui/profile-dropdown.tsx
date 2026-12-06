@@ -49,6 +49,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { MorphingFace } from "@/components/kokonutui/avatar-picker";
 import { cn } from "@/lib/utils";
 
 /**
@@ -68,6 +69,10 @@ export interface Account {
   subtitle?: string;
   /** Draws a Notionists face from `name` over the initials, for a person rather than a workspace. */
   face?: boolean;
+  /** Uploaded profile photo URL; takes priority over `avatarSeed` and `face`. */
+  avatarUrl?: string;
+  /** Seed of the generated avatar face; takes priority over `face`. */
+  avatarSeed?: string;
   /** Plain label shown in the menu header, such as "Pro". */
   plan?: string;
 }
@@ -299,7 +304,16 @@ function Avatar({
       )}
     >
       {initialsOf(account)}
-      {account.face ? (
+      {account.avatarUrl ? (
+        <span
+          className="absolute inset-0 rounded-full bg-center bg-cover"
+          style={{ backgroundImage: `url("${account.avatarUrl}")` }}
+        />
+      ) : account.avatarSeed ? (
+        <span className="absolute inset-0 overflow-hidden rounded-full">
+          <MorphingFace morph={false} seed={account.avatarSeed} />
+        </span>
+      ) : account.face ? (
         <span
           className="absolute inset-0 rounded-full bg-center bg-cover"
           style={{ backgroundImage: face(account.name) }}

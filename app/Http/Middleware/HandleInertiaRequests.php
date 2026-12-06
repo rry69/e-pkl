@@ -6,6 +6,7 @@ use App\Enums\Permission as PermissionEnum;
 use App\Models\Role;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Middleware;
 use Laravel\Fortify\Features;
@@ -62,6 +63,10 @@ class HandleInertiaRequests extends Middleware
                         'name' => $user->name,
                         'username' => $user->username,
                         'email' => $user->email,
+                        'avatar' => $user->profile_photo_path
+                            ? Storage::disk('public')->url($user->profile_photo_path)
+                            : null,
+                        'avatar_seed' => $user->avatar_seed,
                         'is_active' => $user->is_active,
                         'must_change_password' => $user->must_change_password,
                         'role' => $role instanceof Role ? [
