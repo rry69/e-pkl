@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -187,6 +188,14 @@ class StudentManagementTest extends TestCase
             'username' => '0051112222',
             'password' => Hash::make('password-lama'),
             'must_change_password' => false,
+            'remember_token' => 'old-token',
+        ]);
+
+        DB::table('sessions')->insert([
+            'id' => 'other-session',
+            'user_id' => $user->id,
+            'payload' => '',
+            'last_activity' => time(),
         ]);
         $student = Student::create([
             'user_id' => $user->id,
@@ -207,6 +216,8 @@ class StudentManagementTest extends TestCase
         $this->assertEquals('0051112222', $flash['username']);
         $this->assertTrue(Hash::check($flash['password'], $user->fresh()->password));
         $this->assertTrue($user->fresh()->must_change_password);
+        $this->assertNull($user->fresh()->remember_token);
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-session']);
     }
 
     public function test_admin_can_delete_student_and_user_account(): void

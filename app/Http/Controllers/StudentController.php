@@ -168,10 +168,15 @@ class StudentController extends Controller
 
         $user = $student->user;
 
-        $user->update([
+        $user->forceFill([
             'password' => Hash::make($plainPassword),
             'must_change_password' => true,
-        ]);
+            'remember_token' => null,
+        ])->save();
+
+        DB::table(config('session.table', 'sessions'))
+            ->where('user_id', $user->id)
+            ->delete();
 
         $request->session()->flash('generated_password', [
             'username' => $user->username,

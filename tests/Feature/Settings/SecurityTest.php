@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -71,7 +72,14 @@ class SecurityTest extends TestCase
 
     public function test_password_can_be_updated()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['remember_token' => 'old-token']);
+
+        DB::table('sessions')->insert([
+            'id' => 'other-session',
+            'user_id' => $user->id,
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
 
         $this->actingAs($user)
             ->from(route('security.edit'))
@@ -84,6 +92,9 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('security.edit'));
 
         $this->assertTrue(Hash::check('new-password1', $user->refresh()->password));
+        $this->assertNotEquals('old-token', $user->refresh()->remember_token);
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-session']);
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_changing_a_temporary_password_clears_the_flag_and_opens_the_dashboard()
