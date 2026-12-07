@@ -14,6 +14,7 @@ use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -94,8 +95,32 @@ class PlacementController extends Controller
     public function store(StorePlacementRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $student = Student::findOrFail($data['student_id']);
-        $this->createPlacement($student, $data);
+        $student = Student::findOrFail((int) $data['student_id']);
+        $placement = $this->createPlacement($student, $data);
+        $placement->loadMissing(['student.user', 'place']);
+
+        $approvers = User::permission('placements.approve')->where('is_active', true)->get();
+        Notifier::sendMany(
+            $approvers,
+            'placement_submitted',
+            'Pengajuan PKL baru',
+            "{$student->name} diajukan ke {$placement->place->name}.",
+            '/placements',
+            "placement-submitted:{$placement->id}",
+            $placement->id,
+            $request->user(),
+        );
+
+        Notifier::sendMany(
+            [$placement->student->user],
+            'placement_submitted',
+            'Pengajuan PKL dibuat',
+            "Pengajuan penempatan PKL Anda di {$placement->place->name} telah dibuat dan menunggu persetujuan.",
+            '/my-placement',
+            "placement-submitted:{$placement->id}",
+            $placement->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Pengajuan penempatan berhasil dibuat.');
     }
@@ -104,7 +129,20 @@ class PlacementController extends Controller
     {
         $student = $request->user()->student;
         abort_if($student === null, 404);
-        $this->createPlacement($student, $request->validated());
+        $placement = $this->createPlacement($student, $request->validated());
+        $placement->loadMissing('place');
+
+        $approvers = User::permission('placements.approve')->where('is_active', true)->get();
+        Notifier::sendMany(
+            $approvers,
+            'placement_submitted',
+            'Pengajuan PKL baru',
+            "{$student->name} mengajukan penempatan PKL di {$placement->place->name}.",
+            '/placements',
+            "placement-submitted:{$placement->id}",
+            $placement->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Pengajuan penempatan berhasil dikirim.');
     }
@@ -119,6 +157,19 @@ class PlacementController extends Controller
             'decided_at' => now(),
             'decision_note' => 'Ditarik oleh peserta.',
         ]);
+
+        $placement->loadMissing(['student', 'place']);
+        $approvers = User::permission('placements.approve')->where('is_active', true)->get();
+        Notifier::sendMany(
+            $approvers,
+            'placement_withdrawn',
+            'Pengajuan PKL ditarik',
+            "{$placement->student->name} menarik pengajuan penempatan di {$placement->place->name}.",
+            '/placements',
+            "placement-withdrawn:{$placement->id}",
+            $placement->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Pengajuan berhasil ditarik.');
     }
@@ -147,6 +198,42 @@ class PlacementController extends Controller
             ]);
         });
 
+        $placement->refresh()->load(['student.user', 'place', 'teacher', 'supervisor']);
+        $actor = $request->user();
+
+        Notifier::sendMany(
+            [$placement->student->user],
+            'placement_approved',
+            'Penempatan PKL disetujui',
+            "Pengajuan penempatan PKL Anda di {$placement->place->name} telah disetujui.",
+            '/my-placement',
+            "placement-approved:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+
+        Notifier::sendMany(
+            [$placement->teacher],
+            'placement_assigned',
+            'Penugasan bimbingan PKL baru',
+            "Anda ditugaskan membimbing {$placement->student->name} di {$placement->place->name}.",
+            '/placements',
+            "placement-assigned:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+
+        Notifier::sendMany(
+            [$placement->supervisor],
+            'placement_assigned',
+            'Penugasan bimbingan PKL baru',
+            "Anda ditugaskan membimbing {$placement->student->name} di {$placement->place->name}.",
+            '/monitoring',
+            "placement-assigned:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+
         return back()->with('success', 'Penempatan disetujui.');
     }
 
@@ -158,6 +245,19 @@ class PlacementController extends Controller
             'decided_by' => $request->user()->id, 'decided_at' => now(),
         ]);
 
+        $placement->loadMissing(['student.user', 'place']);
+        $note = $placement->decision_note ? " Catatan: {$placement->decision_note}" : '';
+        Notifier::sendMany(
+            [$placement->student->user],
+            'placement_rejected',
+            'Pengajuan PKL ditolak',
+            "Pengajuan penempatan PKL Anda di {$placement->place->name} ditolak.{$note}",
+            '/my-placement',
+            "placement-rejected:{$placement->id}",
+            $placement->id,
+            $request->user(),
+        );
+
         return back()->with('success', 'Pengajuan ditolak.');
     }
 
@@ -167,13 +267,99 @@ class PlacementController extends Controller
         abort_unless($placement->status === PlacementStatus::Aktif, 422);
         $placement->update(['status' => 'selesai']);
 
+        $placement->loadMissing(['student.user', 'place', 'teacher', 'supervisor']);
+        $actor = $request->user();
+        $body = "Penempatan PKL {$placement->student->name} di {$placement->place->name} telah ditandai selesai.";
+
+        Notifier::sendMany(
+            [$placement->student->user],
+            'placement_completed',
+            'Penempatan PKL selesai',
+            $body,
+            '/my-placement',
+            "placement-completed:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+        Notifier::sendMany(
+            [$placement->teacher],
+            'placement_completed',
+            'Penempatan PKL selesai',
+            $body,
+            '/placements',
+            "placement-completed:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+        Notifier::sendMany(
+            [$placement->supervisor],
+            'placement_completed',
+            'Penempatan PKL selesai',
+            $body,
+            '/monitoring',
+            "placement-completed:{$placement->id}",
+            $placement->id,
+            $actor,
+        );
+
         return back()->with('success', 'Penempatan ditandai selesai.');
     }
 
     public function update(UpdatePlacementRequest $request, Placement $placement): RedirectResponse
     {
         abort_unless($placement->status === PlacementStatus::Aktif, 422);
+
+        $before = [
+            'start_date' => $placement->start_date->toDateString(),
+            'end_date' => $placement->end_date->toDateString(),
+            'teacher_id' => $placement->teacher_id,
+            'supervisor_id' => $placement->supervisor_id,
+        ];
+
         $placement->update($request->validated());
+        $placement->refresh()->load(['student.user', 'place', 'teacher', 'supervisor']);
+
+        $changed = $before['start_date'] !== $placement->start_date->toDateString()
+            || $before['end_date'] !== $placement->end_date->toDateString()
+            || $before['teacher_id'] !== $placement->teacher_id
+            || $before['supervisor_id'] !== $placement->supervisor_id;
+
+        if ($changed) {
+            $actor = $request->user();
+            $stamp = now()->format('YmdHisu');
+            $body = "Detail penempatan PKL {$placement->student->name} di {$placement->place->name} telah diperbarui.";
+
+            Notifier::sendMany(
+                [$placement->student->user],
+                'placement_updated',
+                'Penempatan PKL diperbarui',
+                $body,
+                '/my-placement',
+                "placement-updated:{$placement->id}:{$stamp}",
+                $placement->id,
+                $actor,
+            );
+            Notifier::sendMany(
+                [$placement->teacher],
+                'placement_updated',
+                'Penempatan PKL diperbarui',
+                $body,
+                '/placements',
+                "placement-updated:{$placement->id}:{$stamp}",
+                $placement->id,
+                $actor,
+            );
+            Notifier::sendMany(
+                [$placement->supervisor],
+                'placement_updated',
+                'Penempatan PKL diperbarui',
+                $body,
+                '/monitoring',
+                "placement-updated:{$placement->id}:{$stamp}",
+                $placement->id,
+                $actor,
+            );
+        }
 
         return back()->with('success', 'Penempatan diperbarui.');
     }

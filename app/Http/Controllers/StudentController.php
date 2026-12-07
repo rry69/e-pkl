@@ -10,6 +10,7 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Major;
 use App\Models\Student;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,6 +178,18 @@ class StudentController extends Controller
         DB::table(config('session.table', 'sessions'))
             ->where('user_id', $user->id)
             ->delete();
+
+        if ($user->is_active) {
+            Notifier::send(
+                $user,
+                'password_reset',
+                'Password akun direset admin',
+                'Password akun Anda telah direset oleh admin. Segera perbarui password setelah login.',
+                '/settings/security',
+                "password-reset:{$user->id}:".now()->format('YmdHisu'),
+                $user->id,
+            );
+        }
 
         $request->session()->flash('generated_password', [
             'username' => $user->username,

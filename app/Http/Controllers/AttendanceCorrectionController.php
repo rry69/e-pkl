@@ -96,18 +96,21 @@ final class AttendanceCorrectionController extends Controller
             'status' => ApprovalStatus::Diajukan,
         ]);
 
-        if ($placement->teacher !== null) {
-            $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
-            Notifier::send(
-                $placement->teacher,
-                'correction_submitted',
-                'Pengajuan koreksi absensi baru',
-                "{$student->name} mengajukan koreksi absensi tanggal {$dateLabel}.",
-                '/attendance/review',
-                "correction-submitted:{$correction->id}",
-                $correction->id,
-            );
+        $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
+        $recipients = array_filter([$placement->teacher, $placement->supervisor]);
+        if ($recipients === []) {
+            $recipients = User::permission('placements.manage')->where('is_active', true)->get()->all();
         }
+        Notifier::sendMany(
+            $recipients,
+            'correction_submitted',
+            'Pengajuan koreksi absensi baru',
+            "{$student->name} mengajukan koreksi absensi tanggal {$dateLabel}.",
+            '/attendance/review',
+            "correction-submitted:{$correction->id}",
+            $correction->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Pengajuan koreksi absensi berhasil dikirim.');
     }
@@ -153,7 +156,8 @@ final class AttendanceCorrectionController extends Controller
             }
         });
 
-        $studentUser = $correction->placement->student->user;
+        $student = $correction->placement->student;
+        $studentUser = $student->user;
         $dateLabel = $correction->date->translatedFormat('d M Y');
         Notifier::send(
             $studentUser,
@@ -163,6 +167,16 @@ final class AttendanceCorrectionController extends Controller
             '/attendance',
             "correction-decided:{$correction->id}:approved",
             $correction->id,
+        );
+        Notifier::sendMany(
+            [$correction->placement->supervisor],
+            'correction_approved',
+            'Koreksi absensi disetujui',
+            "{$student->name} — koreksi absensi tanggal {$dateLabel} telah disetujui.",
+            '/attendance/review',
+            "correction-decided:{$correction->id}:approved",
+            $correction->id,
+            $user,
         );
 
         return back()->with('success', 'Koreksi absensi telah disetujui.');
@@ -190,7 +204,8 @@ final class AttendanceCorrectionController extends Controller
             ]);
         });
 
-        $studentUser = $correction->placement->student->user;
+        $student = $correction->placement->student;
+        $studentUser = $student->user;
         $dateLabel = $correction->date->translatedFormat('d M Y');
         $note = $request->input('decision_note') ? " Catatan: {$request->input('decision_note')}" : '';
         Notifier::send(
@@ -201,6 +216,16 @@ final class AttendanceCorrectionController extends Controller
             '/attendance',
             "correction-decided:{$correction->id}:rejected",
             $correction->id,
+        );
+        Notifier::sendMany(
+            [$correction->placement->supervisor],
+            'correction_rejected',
+            'Koreksi absensi ditolak',
+            "{$student->name} — koreksi absensi tanggal {$dateLabel} ditolak.{$note}",
+            '/attendance/review',
+            "correction-decided:{$correction->id}:rejected",
+            $correction->id,
+            $user,
         );
 
         return back()->with('success', 'Koreksi absensi telah ditolak.');

@@ -6,6 +6,7 @@ use App\Enums\Permission as PermissionEnum;
 use App\Models\Role;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Middleware;
@@ -80,8 +81,26 @@ class HandleInertiaRequests extends Middleware
             'notifications' => function () use ($request): ?array {
                 $user = $request->user();
 
-                return $user === null ? null : [
+                if ($user === null) {
+                    return null;
+                }
+
+                return [
                     'unread_count' => $user->unreadNotifications()->count(),
+                    'recent' => $user->notifications()
+                        ->latest()
+                        ->limit(10)
+                        ->get()
+                        ->map(fn (DatabaseNotification $notification): array => [
+                            'id' => $notification->id,
+                            'type' => $notification->data['type'] ?? 'info',
+                            'title' => $notification->data['title'] ?? 'Notifikasi',
+                            'body' => $notification->data['body'] ?? '',
+                            'url' => $notification->data['url'] ?? null,
+                            'read_at' => $notification->read_at?->toIso8601String(),
+                            'created_at_label' => $notification->created_at?->diffForHumans(),
+                        ])
+                        ->all(),
                 ];
             },
             'profileSettings' => function () use ($request): array {

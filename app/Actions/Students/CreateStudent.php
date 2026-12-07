@@ -4,6 +4,7 @@ namespace App\Actions\Students;
 
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -41,6 +42,18 @@ class CreateStudent
                 'gender' => $attributes['gender'],
                 'phone' => $attributes['phone'] ?? null,
             ]);
+
+            if ($user->is_active) {
+                Notifier::send(
+                    $user,
+                    'account_created',
+                    'Akun peserta PKL dibuat',
+                    "Akun peserta untuk {$student->name} ({$user->username}) telah dibuat. Segera ganti password sementara Anda.",
+                    '/settings/security',
+                    "account-created:{$user->id}",
+                    $user->id,
+                );
+            }
 
             return [
                 'student' => $student,

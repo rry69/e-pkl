@@ -105,20 +105,23 @@ final class LeaveController extends Controller
             'status' => ApprovalStatus::Diajukan,
         ]);
 
-        if ($placement->teacher !== null) {
-            $startLabel = $startDate->translatedFormat('d M Y');
-            $endLabel = $endDate->translatedFormat('d M Y');
-            $range = $startDate->isSameDay($endDate) ? $startLabel : "{$startLabel} - {$endLabel}";
-            Notifier::send(
-                $placement->teacher,
-                'leave_submitted',
-                'Pengajuan izin/sakit baru',
-                "{$student->name} mengajukan izin/sakit untuk {$range}.",
-                '/attendance/review',
-                "leave-submitted:{$leave->id}",
-                $leave->id,
-            );
+        $startLabel = $startDate->translatedFormat('d M Y');
+        $endLabel = $endDate->translatedFormat('d M Y');
+        $range = $startDate->isSameDay($endDate) ? $startLabel : "{$startLabel} - {$endLabel}";
+        $recipients = array_filter([$placement->teacher, $placement->supervisor]);
+        if ($recipients === []) {
+            $recipients = User::permission('placements.manage')->where('is_active', true)->get()->all();
         }
+        Notifier::sendMany(
+            $recipients,
+            'leave_submitted',
+            'Pengajuan izin/sakit baru',
+            "{$student->name} mengajukan izin/sakit untuk {$range}.",
+            '/attendance/review',
+            "leave-submitted:{$leave->id}",
+            $leave->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Pengajuan izin/sakit berhasil dikirim.');
     }
@@ -184,7 +187,8 @@ final class LeaveController extends Controller
             ]);
         });
 
-        $studentUser = $leave->placement->student->user;
+        $student = $leave->placement->student;
+        $studentUser = $student->user;
         $startLabel = $leave->start_date->translatedFormat('d M Y');
         $endLabel = $leave->end_date->translatedFormat('d M Y');
         $range = $leave->start_date->isSameDay($leave->end_date) ? $startLabel : "{$startLabel} - {$endLabel}";
@@ -196,6 +200,16 @@ final class LeaveController extends Controller
             '/attendance',
             "leave-decided:{$leave->id}:approved",
             $leave->id,
+        );
+        Notifier::sendMany(
+            [$leave->placement->supervisor],
+            'leave_approved',
+            'Pengajuan izin/sakit disetujui',
+            "{$student->name} — izin/sakit untuk {$range} telah disetujui.",
+            '/attendance/review',
+            "leave-decided:{$leave->id}:approved",
+            $leave->id,
+            $user,
         );
 
         return back()->with('success', 'Pengajuan izin/sakit telah disetujui.');
@@ -225,7 +239,8 @@ final class LeaveController extends Controller
             ]);
         });
 
-        $studentUser = $leave->placement->student->user;
+        $student = $leave->placement->student;
+        $studentUser = $student->user;
         $startLabel = $leave->start_date->translatedFormat('d M Y');
         $endLabel = $leave->end_date->translatedFormat('d M Y');
         $range = $leave->start_date->isSameDay($leave->end_date) ? $startLabel : "{$startLabel} - {$endLabel}";
@@ -238,6 +253,16 @@ final class LeaveController extends Controller
             '/attendance',
             "leave-decided:{$leave->id}:rejected",
             $leave->id,
+        );
+        Notifier::sendMany(
+            [$leave->placement->supervisor],
+            'leave_rejected',
+            'Pengajuan izin/sakit ditolak',
+            "{$student->name} — izin/sakit untuk {$range} ditolak.{$note}",
+            '/attendance/review',
+            "leave-decided:{$leave->id}:rejected",
+            $leave->id,
+            $user,
         );
 
         return back()->with('success', 'Pengajuan izin/sakit telah ditolak.');

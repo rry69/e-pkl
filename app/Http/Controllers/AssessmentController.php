@@ -12,6 +12,7 @@ use App\Models\AssessmentAudit;
 use App\Models\Placement;
 use App\Support\ArchiveGuard;
 use App\Support\AssessmentCalculator;
+use App\Support\Notifier;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -167,6 +168,38 @@ final class AssessmentController extends Controller
             'new_status' => $status->value,
         ]);
 
+        if ($status === AssessmentStatus::Final) {
+            $placement->loadMissing(['student.user', 'teacher', 'supervisor']);
+            $componentLabel = $componentEnum->label();
+
+            Notifier::sendMany(
+                [$placement->student->user],
+                'assessment_finalized',
+                "Nilai {$componentLabel} difinalkan",
+                "Nilai komponen {$componentLabel} Anda telah difinalkan.",
+                '/dashboard',
+                "assessment-finalized:{$assessment->id}",
+                $assessment->id,
+                $user,
+            );
+
+            $counterpart = $componentEnum === AssessmentComponent::Lapangan
+                ? $placement->teacher
+                : $placement->supervisor;
+
+            if ($counterpart !== null && $counterpart->id !== $user->id) {
+                Notifier::send(
+                    $counterpart,
+                    'assessment_finalized',
+                    "Nilai {$componentLabel} difinalkan",
+                    "Nilai {$componentLabel} untuk {$placement->student->name} telah difinalkan.",
+                    '/assessments',
+                    "assessment-finalized:{$assessment->id}:{$counterpart->id}",
+                    $assessment->id,
+                );
+            }
+        }
+
         return back()->with(
             'success',
             $status === AssessmentStatus::Final ? 'Nilai komponen difinalkan.' : 'Nilai komponen disimpan sebagai draft.',
@@ -212,6 +245,18 @@ final class AssessmentController extends Controller
         $components = $this->ensureComponents($placement);
         $components->get(AssessmentComponent::Lapangan->value)->update(['weight' => $data['lapangan']]);
         $components->get(AssessmentComponent::Sekolah->value)->update(['weight' => $data['sekolah']]);
+
+        $placement->loadMissing(['student', 'teacher', 'supervisor']);
+        Notifier::sendMany(
+            [$placement->teacher, $placement->supervisor],
+            'assessment_weights_updated',
+            'Bobot penilaian diperbarui',
+            "Bobot penilaian {$placement->student->name} diubah menjadi Lapangan {$data['lapangan']}% / Sekolah {$data['sekolah']}%.",
+            '/assessments',
+            "assessment-weights:{$placement->id}:".now()->format('YmdHisu'),
+            $placement->id,
+            $request->user(),
+        );
 
         return back()->with('success', 'Bobot penilaian diperbarui.');
     }

@@ -34,10 +34,23 @@ export type ProfileSettings = {
     } | null;
 };
 
+export type NotificationItem = {
+    id: string;
+    type: string;
+    title: string;
+    body: string;
+    url: string | null;
+    read_at: string | null;
+    created_at_label: string | null;
+};
+
 declare module '@inertiajs/core' {
     interface PageProps {
         profileSettings?: ProfileSettings;
-        notifications?: { unread_count: number } | null;
+        notifications?: {
+            unread_count: number;
+            recent: NotificationItem[];
+        } | null;
     }
 }
 

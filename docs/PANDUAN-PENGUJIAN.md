@@ -316,7 +316,7 @@ Catatan: pengujian menggunakan data pengembangan dan jam kerja sementara. Jam ke
 | Route | Permission | Fungsi |
 |---|---|---|
 | `GET/PATCH /settings/admin` | `settings.manage` | Pengaturan operasional (hari/jam kerja, toleransi, akurasi, radius, hari libur, auto-nonaktif tahun ajaran). |
-| `GET/PATCH /notifications`, `PATCH /notifications/read-all` | login | Pusat notifikasi in-app milik sendiri. |
+| `PATCH /notifications/read-all`, `PATCH /notifications/{notification}/read` | login | Dropdown notifikasi in-app milik sendiri pada header (ikon bell + badge angka). |
 | `GET /exports`, `GET /exports/download` | `exports.view` | Ekspor rekap absensi/jurnal `.xlsx`, throttle 10/menit. |
 | `PATCH /placements/{placement}/journal-target` | `journal_targets.manage` | Target jurnal per penempatan. |
 | `GET /assessments`, `PATCH /placements/{placement}/assessments/{component}` | `assessments.manage`, `assessments.field`, `assessments.school` | Nilai komponen lapangan/sekolah. |
@@ -338,9 +338,7 @@ guru, dan pembimbing lapangan; peserta tidak mendapat akses laporan.
   `journal`). Hasil kosong tidak membuat file; pengguna diarahkan ulang dengan toast.
 - Filter laporan: `academic_year_id`, `classroom_id`, `major_id`, `place_id`, `teacher_id`,
   `supervisor_id`, `status`. Semua data dibatasi `Placement::visibleTo()`.
-- Event notifikasi: `leave_submitted`, `leave_approved`, `leave_rejected`,
-  `correction_submitted`, `correction_approved`, `correction_rejected`,
-  `journal_submitted`, `journal_validated`, `journal_rejected`, `daily_reminder`.
+- Event notifikasi mencakup siklus penempatan (`placement_submitted`, `placement_withdrawn`, `placement_approved`, `placement_assigned`, `placement_rejected`, `placement_completed`, `placement_updated`), izin/koreksi (`leave_submitted`, `leave_approved`, `leave_rejected`, `correction_submitted`, `correction_approved`, `correction_rejected`), jurnal (`journal_submitted`, `journal_resubmitted`, `journal_validated`, `journal_rejected`, `journal_commented`), penilaian (`assessment_finalized`, `assessment_weights_updated`), dokumen (`document_issued`), tahun ajaran (`academic_year_activated`, `academic_year_archived`, `academic_year_reopened`), akun (`account_created`, `password_reset`), dan `daily_reminder`.
   Notifikasi disimpan di tabel `notifications` dan dikirim sinkron, jadi tidak wajib worker.
 - Penilaian: dua komponen (`lapangan` default 60, `sekolah` default 40), skor 0-100,
   total bobot wajib 100. Draft masih dapat diubah; final read-only. Nilai akhir hanya
@@ -461,22 +459,22 @@ Baseline setelah seeder: 7 akun uji, 3 peserta uji, 3 penempatan uji, 8 absensi,
 13. **Ekspektasi**: halaman menampilkan nilai baseline lagi. Skenario S6 bergantung pada
     pemulihan ini.
 
-#### S2 - Pusat notifikasi (`/notifications`)
+#### S2 - Dropdown notifikasi (ikon bell di header)
 
 1. Login `uji.guru`, buka `/attendance/review`. Setujui izin Ayu tanggal **10 Agustus 2026**
    dengan catatan `Disetujui untuk uji.`.
 2. **Ekspektasi**: toast sukses; status izin menjadi **Disetujui**.
-3. Login `uji.ayu`. Badge notifikasi bernilai **1**. Buka `/notifications`.
+3. Login `uji.ayu`. Badge ikon bell di header bernilai **1**. Klik ikon bell untuk membuka panel dropdown.
 4. **Ekspektasi**: tepat 1 item berjudul **"Pengajuan izin/sakit disetujui"** dengan tautan ke
    `/attendance`.
-5. Klik **Tandai dibaca** pada item tersebut.
-6. **Ekspektasi**: badge menjadi **0**, item tetap ada (tidak hilang).
-7. Login `uji.bima`, buka `/notifications`.
-8. **Ekspektasi**: badge **0** dan empty state **"Belum ada notifikasi"**; notifikasi Ayu tidak
+5. Klik item tersebut atau tombol **Tandai semua dibaca**.
+6. **Ekspektasi**: badge menjadi **0**, item tetap ada di dropdown (tanpa penanda belum dibaca).
+7. Login `uji.bima`, buka dropdown bell di header.
+8. **Ekspektasi**: badge **0** dan empty state **"Belum ada notifikasi."**; notifikasi Ayu tidak
    terlihat.
 9. Login `uji.citra`; hasilnya sama (0 notifikasi, empty state).
 10. Login `uji.ayu` lagi; pastikan item tetap 1 dan sudah bertanda dibaca.
-11. **Ekspektasi DB**: tabel `notifications` hanya berisi 1 baris untuk Ayu, tipe
+11. **Ekspektasi DB**: tabel `notifications` berisi baris untuk Ayu, tipe
     `leave_approved`, `read_at` terisi setelah langkah 5.
 
 #### S3 - Ekspor absensi (`/exports`)
@@ -569,8 +567,7 @@ hari kerja berikutnya setelah menjalankan ulang seeder.
 5. **Ekspektasi**: `1 pengingat dikirim.`
 6. Jalankan lagi perintah yang sama pada hari yang sama.
 7. **Ekspektasi**: `0 pengingat dikirim.` (kunci `daily-reminder:YYYY-MM-DD` mencegah duplikat).
-8. Buka `/notifications` sebagai `uji.ayu`: total menjadi **2** item, yaitu 1 izin dari S2
-   (sudah dibaca) dan 1 pengingat berjudul **"Pengingat absensi dan jurnal"** (belum dibaca).
+8. Buka dropdown bell di header sebagai `uji.ayu`: total bertambah item pengingat berjudul **"Pengingat absensi dan jurnal"** (belum dibaca).
 9. Kembalikan `daily_reminder_enabled` menjadi `false`.
 
 #### S7 - Nilai komponen lapangan (pembimbing lapangan)
@@ -724,8 +721,8 @@ menerima tanggal hari ini sampai 7 hari ke belakang; data tanggal tetap ada di f
 
 #### S14 - Tampilan 360 px dan desktop
 
-1. Buka `/settings/admin`, `/notifications`, `/exports`, `/assessments`, `/reports`,
-   `/placements`, `/journals`, dan `/academic-years` pada lebar **360 px** dan desktop.
+1. Buka `/settings/admin`, `/exports`, `/assessments`, `/reports`,
+   `/placements`, `/journals`, dan `/academic-years` (serta panel dropdown ikon bell) pada lebar **360 px** dan desktop.
 2. **Ekspektasi 360 px**: filter bertumpuk vertikal, tabel dapat digeser horizontal tanpa
    memotong halaman, tombol aksi tetap dapat dijangkau, dialog tidak melebar keluar layar, dan
    tidak ada scroll horizontal pada halaman.

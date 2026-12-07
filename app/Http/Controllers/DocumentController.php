@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\DocumentAudit;
 use App\Models\Placement;
 use App\Support\DocumentService;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -88,6 +89,18 @@ final class DocumentController extends Controller
         $type = DocumentType::from((string) $data['type']);
 
         $document = DocumentService::issue($placement, $type, $user);
+
+        $placement->loadMissing('student.user');
+        Notifier::sendMany(
+            [$placement->student->user],
+            'document_issued',
+            "{$type->label()} terbit",
+            "{$type->label()} ({$document->number}) telah diterbitkan.",
+            '/my-placement',
+            "document-issued:{$document->id}",
+            $document->id,
+            $user,
+        );
 
         return back()->with('success', "{$type->label()} {$document->number} diterbitkan.");
     }

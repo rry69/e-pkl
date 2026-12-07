@@ -202,6 +202,8 @@ final class JournalController extends Controller
             ]);
         }
 
+        $wasRejected = $journal->status === JournalStatus::Ditolak;
+
         $journal->update([
             'date' => $date,
             'title' => $request->input('title'),
@@ -211,6 +213,24 @@ final class JournalController extends Controller
             'reviewed_by' => null,
             'reviewed_at' => null,
         ]);
+
+        if ($wasRejected) {
+            $placement = $journal->placement;
+            $studentName = $placement->student->name;
+            $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
+            $stamp = now()->format('YmdHisu');
+
+            Notifier::sendMany(
+                [$placement->teacher, $placement->supervisor],
+                'journal_resubmitted',
+                'Jurnal dikirim ulang',
+                "{$studentName} memperbaiki dan mengirim ulang jurnal tanggal {$dateLabel}.",
+                '/journals/review',
+                "journal-resubmitted:{$journal->id}:{$stamp}",
+                $journal->id,
+                $user,
+            );
+        }
 
         return back()->with('success', 'Jurnal berhasil diperbarui.');
     }

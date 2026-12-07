@@ -8,7 +8,6 @@ import {
     BookOpen,
     Activity,
     BarChart3,
-    Bell,
     ClipboardCheck,
     Download,
     FileText,
@@ -119,7 +118,9 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can('assessments.manage') || can('assessments.field') || can('assessments.school')
+        ...(can('assessments.manage') ||
+        can('assessments.field') ||
+        can('assessments.school')
             ? [
                   {
                       title: 'Penilaian PKL',
@@ -166,11 +167,6 @@ export function AppSidebar() {
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
-        },
-        {
-            title: 'Notifikasi',
-            href: '/notifications',
-            icon: Bell,
         },
         ...(can('exports.view')
             ? [
@@ -226,14 +222,14 @@ export function AppSidebar() {
                   },
               ]
             : isStudentOnly
-                ? [
-                      {
-                          title: 'Penempatan Saya',
-                          href: '/my-placement',
-                          icon: BriefcaseBusiness,
-                      },
-                  ]
-                : []),
+              ? [
+                    {
+                        title: 'Penempatan Saya',
+                        href: '/my-placement',
+                        icon: BriefcaseBusiness,
+                    },
+                ]
+              : []),
         ...(accessItems.length > 0
             ? [
                   {

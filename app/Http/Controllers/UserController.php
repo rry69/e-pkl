@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Place;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,18 @@ class UserController extends Controller
 
             return $user;
         });
+
+        if ($user->is_active && $user->id !== $request->user()?->id) {
+            Notifier::send(
+                $user,
+                'account_created',
+                'Akun baru dibuat',
+                "Akun {$user->name} ({$user->username}) telah dibuat. Segera periksa keamanan akun Anda.",
+                $user->must_change_password ? '/settings/security' : '/dashboard',
+                "account-created:{$user->id}",
+                $user->id,
+            );
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Akun berhasil dibuat.')]);
 
@@ -183,6 +196,18 @@ class UserController extends Controller
 
             $this->revokeAccess($user);
         });
+
+        if ($user->is_active) {
+            Notifier::send(
+                $user,
+                'password_reset',
+                'Password akun direset admin',
+                'Password akun Anda telah direset oleh admin. Segera perbarui password setelah login.',
+                '/settings/security',
+                "password-reset:{$user->id}:".now()->format('YmdHisu'),
+                $user->id,
+            );
+        }
 
         $request->session()->flash('generated_password', [
             'username' => $user->username,

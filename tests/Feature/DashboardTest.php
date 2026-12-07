@@ -213,7 +213,12 @@ class DashboardTest extends TestCase
                 ->where('all.summary.hadir', 1)
                 ->where('all.summary.izin', 1)
                 ->where('all.summary.present', 2)
-                ->where('all.summary.total', 2));
+                ->where('all.summary.total', 2)
+                ->has('all.cumulative')
+                ->has('all.activities')
+                ->has('all.placement_distribution')
+                ->has('all.attendance_trend')
+                ->has('all.dudi_compliance'));
     }
 
     /** @param array<string, mixed> $attributes */

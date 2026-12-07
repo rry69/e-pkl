@@ -6,6 +6,7 @@ use App\Http\Requests\Journals\StoreJournalCommentRequest;
 use App\Models\Journal;
 use App\Models\JournalComment;
 use App\Support\ArchiveGuard;
+use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 
 final class JournalCommentController extends Controller
@@ -24,11 +25,24 @@ final class JournalCommentController extends Controller
 
         abort_unless($canComment, 403, 'Hanya pembimbing lapangan penempatan ini atau admin yang dapat memberikan komentar.');
 
-        JournalComment::create([
+        $comment = JournalComment::create([
             'journal_id' => $journal->id,
             'user_id' => $user->id,
             'body' => $request->input('body'),
         ]);
+
+        $placement->loadMissing('student.user');
+        $dateLabel = $journal->date->translatedFormat('d M Y');
+        Notifier::sendMany(
+            [$placement->student->user],
+            'journal_commented',
+            'Komentar baru pada jurnal',
+            "{$user->name} mengomentari jurnal tanggal {$dateLabel}.",
+            '/journals',
+            "journal-commented:{$comment->id}",
+            $journal->id,
+            $user,
+        );
 
         return back()->with('success', 'Komentar berhasil ditambahkan.');
     }
