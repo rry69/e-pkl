@@ -251,8 +251,9 @@ class MonitoringTest extends TestCase
         $queries = DB::getQueryLog();
         // Placements + count + eager loads (students, classrooms, majors, places, teachers,
         // supervisors, attendances, leaves, journals count) + operational settings cache
-        // (2) + notifications (unread count + recent 10) (2). Should be constant regardless of row count.
-        $this->assertLessThanOrEqual(19, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
+        // (3: work_days, holidays, work_end) + notifications (unread count + recent 10) (2).
+        // Should be constant regardless of row count.
+        $this->assertLessThanOrEqual(20, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
     }
 
     /** @param array<string, mixed> $attributes */

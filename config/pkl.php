@@ -15,4 +15,9 @@ return [
     'holidays' => [],
     // Aktifkan lewat cron cPanel bila pengingat harian dibutuhkan.
     'daily_reminder_enabled' => false,
+    // Dashboard analytics cache: fresh window, then served stale while one request refreshes in the background.
+    'dashboard_cache_ttl' => env('DASHBOARD_CACHE_TTL', 60),
+    'dashboard_cache_swr' => env('DASHBOARD_CACHE_SWR', 120),
+    // Per-placement workday target behind the "Kehadiran Efektif" activity ring.
+    'attendance_target_days' => env('PKL_ATTENDANCE_TARGET_DAYS', 24),
 ];

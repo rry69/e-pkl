@@ -4,22 +4,35 @@ namespace App\Http\Controllers;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\AssessmentStatus;
-use App\Enums\DailyStatus;
+use App\Enums\AttendanceStatus;
 use App\Enums\JournalStatus;
 use App\Enums\LeaveType;
 use App\Enums\Permission as PermissionEnum;
+use App\Enums\PlacementStatus;
+use App\Models\AcademicYear;
 use App\Models\Assessment;
 use App\Models\Attendance;
+use App\Models\AttendanceCorrection;
 use App\Models\Journal;
 use App\Models\Leave;
 use App\Models\Place;
 use App\Models\Placement;
+use App\Models\User;
 use App\Support\AssessmentCalculator;
 use App\Support\AttendanceDay;
+use App\Support\DashboardCacheVersion;
 use App\Support\JournalProgress;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\ParticipantDevelopment;
+use App\Support\ParticipantProgress;
+use App\Support\PklSettings;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,6 +55,13 @@ class DashboardController extends Controller
         $today = Carbon::today('Asia/Jakarta');
         $todayStr = $today->toDateString();
 
+        // Participant monitoring filters are validated here and only ever
+        // narrow the permission-scoped placement query — they can never
+        // widen it. Live-computed (not cached): action items must never
+        // point at work that was just finished.
+        $participantFilters = $this->participantFilters($request);
+        $developmentFilters = $this->developmentFilters($request, $today);
+
         $data = [
             'scope' => $scope,
             'date' => $todayStr,
@@ -55,33 +75,48 @@ class DashboardController extends Controller
 
         if ($scope === 'assigned') {
             $placementsQuery = Placement::visibleTo($user);
-            $activePlacements = (clone $placementsQuery)
-                ->where('status', 'aktif')
-                ->with([
-                    'student.classroom',
-                    'student.major',
-                    'place',
-                    'attendances' => fn ($q) => $q->whereDate('date', $todayStr),
-                    'leaves' => fn ($q) => $q->where('status', ApprovalStatus::Disetujui)
-                        ->whereDate('start_date', '<=', $todayStr)
-                        ->whereDate('end_date', '>=', $todayStr),
-                ])
-                ->get();
 
-            $todaySummary = $this->resolveTodaySummary($activePlacements, $today);
+            $todaySummary = $this->todaySummary($placementsQuery, $today);
 
-            $assignedStudents = $activePlacements->take(5)->map(fn (Placement $p) => [
-                'id' => $p->id,
-                'student_name' => $p->student?->name ?? 'Siswa',
-                'place_name' => $p->place?->name ?? 'DUDI',
-            ])->values();
+            $assignedStudents = (clone $placementsQuery)
+                ->where('status', PlacementStatus::Aktif->value)
+                ->with(['student:id,name', 'place:id,name'])
+                ->limit(5)
+                ->get(['id', 'student_id', 'place_id'])
+                ->map(fn (Placement $p) => [
+                    'id' => $p->id,
+                    'student_name' => $p->student?->name ?? 'Siswa',
+                    'place_name' => $p->place?->name ?? 'DUDI',
+                ])->values();
 
-            $allAssignedIds = (clone $placementsQuery)->pluck('id');
-            $analytics = $this->buildAnalytics($allAssignedIds, $today);
+            // The cache key must carry the visibility basis, not just the user
+            // id: role/permission changes do not bump the cache version, so
+            // without the basis a guru->pembimbing downgrade (or revoking
+            // placements.manage) would keep serving the previous basis's
+            // snapshot. Keep this precedence in sync with
+            // Placement::scopeVisibleTo().
+            $visibilityBasis = $user->can('placements.manage')
+                ? 'manage'
+                : ($user->hasRole('guru')
+                    ? 'guru'
+                    : ($user->hasRole('pembimbing_lapangan') ? 'pembimbing' : 'none'));
+
+            $analytics = $this->cachedAnalytics(
+                "assigned:user:{$user->id}:{$visibilityBasis}:{$todayStr}",
+                fn (): array => $this->buildAnalytics(clone $placementsQuery, $today),
+            );
+
+            $participantRows = collect(ParticipantProgress::rows(clone $placementsQuery, $today));
+            $development = ParticipantDevelopment::analyze(clone $placementsQuery, $today, Carbon::parse($developmentFilters['start']), Carbon::parse($developmentFilters['end']));
 
             $data['assigned'] = [
                 'summary' => $todaySummary,
                 'students' => $assignedStudents,
+                'action_center' => $this->actionCenter($user, $participantRows),
+                'participants' => $this->participantPage($participantRows, $participantFilters, $user, 'assigned', $request),
+                'participant_filters' => $participantFilters,
+                'participant_options' => $this->participantOptions(clone $placementsQuery),
+                'development' => $this->developmentPayload($development, $developmentFilters, $user, 'assigned', $request),
                 'cumulative' => $analytics['cumulative'],
                 'activities' => $analytics['activities'],
                 'placement_distribution' => $analytics['placement_distribution'],
@@ -92,26 +127,41 @@ class DashboardController extends Controller
             $student = $user->student;
             $placement = $student?->placements()
                 ->whereIn('status', ['aktif', 'selesai'])
+                ->with('journalTarget')
                 ->latest()
                 ->first();
 
             if ($placement) {
                 $isReadOnly = $placement->status->value !== 'aktif';
-                $att = $placement->attendances()->whereDate('date', $todayStr)->first();
+                $att = $placement->attendances()->where('date', $todayStr)->first();
+                // Deterministic pick when legacy approved leaves overlap (app flow prevents overlap).
                 $lv = $placement->leaves()->where('status', ApprovalStatus::Disetujui)
-                    ->whereDate('start_date', '<=', $todayStr)
-                    ->whereDate('end_date', '>=', $todayStr)
+                    ->where('start_date', '<=', $todayStr)
+                    ->where('end_date', '>=', $todayStr)
+                    ->orderBy('start_date')
+                    ->orderBy('id')
                     ->first();
 
                 $status = AttendanceDay::resolve($placement, $today, $att, $lv);
                 $journalCount = Journal::where('placement_id', $placement->id)
-                    ->whereDate('date', $todayStr)
+                    ->where('date', $todayStr)
                     ->count();
 
-                $placementIds = collect([$placement->id]);
-                $analytics = $this->buildAnalytics($placementIds, $today);
+                $analytics = $this->cachedAnalytics(
+                    "own:placement:{$placement->id}:{$todayStr}",
+                    fn (): array => $this->buildAnalytics(Placement::whereKey($placement->id), $today, includeDudi: false),
+                );
+
+                $participantRows = collect(ParticipantProgress::rows(Placement::whereKey($placement->id), $today));
+                $ownRow = $participantRows->first();
+                $development = ParticipantDevelopment::analyze(Placement::whereKey($placement->id), $today, Carbon::parse($developmentFilters['start']), Carbon::parse($developmentFilters['end']));
 
                 $data['own'] = [
+                    'action_center' => $this->ownActionCenter($placement, $today, $att !== null, $lv !== null, $journalCount, is_array($ownRow) ? $ownRow : []),
+                    'participants' => $this->participantPage($participantRows, $participantFilters, $user, 'own', $request),
+                    'participant_filters' => $participantFilters,
+                    'participant_options' => ['teachers' => [], 'places' => [], 'years' => []],
+                    'development' => $this->developmentPayload($development, $developmentFilters, $user, 'own', $request),
                     'placement' => [
                         'id' => $placement->id,
                         'status' => $placement->status->value,
@@ -132,21 +182,23 @@ class DashboardController extends Controller
                 $data['own'] = null;
             }
         } elseif ($scope === 'all') {
-            $activePlacements = Placement::where('status', 'aktif')
-                ->with([
-                    'attendances' => fn ($q) => $q->whereDate('date', $todayStr),
-                    'leaves' => fn ($q) => $q->where('status', ApprovalStatus::Disetujui)
-                        ->whereDate('start_date', '<=', $todayStr)
-                        ->whereDate('end_date', '>=', $todayStr),
-                ])
-                ->get();
+            $todaySummary = $this->todaySummary(Placement::query(), $today);
 
-            $todaySummary = $this->resolveTodaySummary($activePlacements, $today);
-            $allPlacementIds = Placement::pluck('id');
-            $analytics = $this->buildAnalytics($allPlacementIds, $today);
+            $analytics = $this->cachedAnalytics(
+                "all:{$todayStr}",
+                fn (): array => $this->buildAnalytics(Placement::query(), $today),
+            );
+
+            $participantRows = collect(ParticipantProgress::rows(Placement::query(), $today));
+            $development = ParticipantDevelopment::analyze(Placement::query(), $today, Carbon::parse($developmentFilters['start']), Carbon::parse($developmentFilters['end']));
 
             $data['all'] = [
                 'summary' => $todaySummary,
+                'action_center' => $this->actionCenter($user, $participantRows),
+                'participants' => $this->participantPage($participantRows, $participantFilters, $user, 'all', $request),
+                'participant_filters' => $participantFilters,
+                'participant_options' => $this->participantOptions(Placement::query()),
+                'development' => $this->developmentPayload($development, $developmentFilters, $user, 'all', $request),
                 'cumulative' => $analytics['cumulative'],
                 'activities' => $analytics['activities'],
                 'placement_distribution' => $analytics['placement_distribution'],
@@ -159,96 +211,646 @@ class DashboardController extends Controller
     }
 
     /**
-     * @param Collection<int, Placement> $placements
-     * @return array{hadir: int, terlambat: int, izin: int, sakit: int, present: int, total: int}
+     * @return array{search: string, teacher_id: int|null, place_id: int|null, academic_year_id: int|null, status: string|null, condition: string|null, page: int}
      */
-    private function resolveTodaySummary(Collection $placements, Carbon $today): array
+    private function participantFilters(Request $request): array
     {
-        $total = $placements->count();
-        $hadir = 0;
-        $terlambat = 0;
-        $izin = 0;
-        $sakit = 0;
-        $present = 0;
+        $intOrNull = function (string $key) use ($request): ?int {
+            $value = $request->input($key);
 
-        foreach ($placements as $placement) {
-            /** @var Attendance|null $att */
-            $att = $placement->attendances->first();
-            /** @var Leave|null $lv */
-            $lv = $placement->leaves->first();
+            return is_numeric($value) && (int) $value > 0 ? (int) $value : null;
+        };
 
-            $status = AttendanceDay::resolve($placement, $today, $att, $lv);
-            if ($status === DailyStatus::Hadir) {
-                $hadir++;
-            } elseif ($status === DailyStatus::Terlambat) {
-                $terlambat++;
-            } elseif ($status === DailyStatus::Izin) {
-                $izin++;
-            } elseif ($status === DailyStatus::Sakit) {
-                $sakit++;
+        $status = $request->input('participant_status');
+
+        $condition = $request->input('participant_condition');
+
+        return [
+            'search' => mb_substr(trim((string) $request->input('participant_search', '')), 0, 100),
+            'teacher_id' => $intOrNull('participant_teacher_id'),
+            'place_id' => $intOrNull('participant_place_id'),
+            'academic_year_id' => $intOrNull('participant_period_id'),
+            'status' => in_array($status, [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value], true) ? $status : null,
+            'condition' => in_array($condition, [ParticipantProgress::CONDITION_NORMAL, ParticipantProgress::CONDITION_ATTENTION, ParticipantProgress::CONDITION_PROBLEM], true) ? $condition : null,
+            'page' => max(1, (int) $request->input('participant_page', 1)),
+        ];
+    }
+
+    /**
+     * Filter + paginate participant rows. Rows arrive sorted worst-first, so
+     * filtering preserves the attention-first order without re-sorting.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array{search: string, teacher_id: int|null, place_id: int|null, academic_year_id: int|null, status: string|null, condition: string|null, page: int}  $filters
+     * @return array<string, mixed>
+     */
+    private function participantPage(Collection $rows, array $filters, User $user, string $scope, Request $request): array
+    {
+        $filtered = $rows;
+
+        if ($scope !== 'own') {
+            if ($filters['search'] !== '') {
+                $filtered = $filtered->filter(function (array $row) use ($filters): bool {
+                    return mb_stripos($row['student']['name'], $filters['search']) !== false
+                        || mb_stripos((string) ($row['student']['nis'] ?? ''), $filters['search']) !== false;
+                });
             }
-
-            if ($status->countsAsPresent()) {
-                $present++;
+            if ($filters['teacher_id'] !== null) {
+                $filtered = $filtered->where('teacher_id', $filters['teacher_id']);
+            }
+            if ($filters['place_id'] !== null) {
+                $filtered = $filtered->filter(fn (array $row): bool => $row['place']['id'] === $filters['place_id']);
+            }
+            if ($filters['academic_year_id'] !== null) {
+                $filtered = $filtered->where('academic_year_id', $filters['academic_year_id']);
+            }
+            if ($filters['status'] !== null) {
+                $filtered = $filtered->where('placement_status', $filters['status']);
+            }
+            if ($filters['condition'] !== null) {
+                $filtered = $filtered->where('condition', $filters['condition']);
             }
         }
 
+        $filtered = $filtered->values()->map(function (array $row) use ($user, $scope): array {
+            // Detail target is decided by the backend permission, never the client.
+            $row['detail_url'] = $user->can(PermissionEnum::MonitoringView->value)
+                ? '/monitoring/'.$row['placement_id']
+                : ($scope === 'own' ? '/my-placement' : null);
+
+            return $row;
+        });
+
+        $perPage = 10;
+        $page = $scope === 'own' ? 1 : $filters['page'];
+
+        return (new LengthAwarePaginator(
+            $filtered->forPage($page, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        ))->toArray();
+    }
+
+    /**
+     * Filter options derived from placements inside the caller's scope only.
+     *
+     * @param  Builder<Placement>  $placementScope
+     * @return array{teachers: mixed, places: mixed, years: mixed}
+     */
+    private function participantOptions(Builder $placementScope): array
+    {
+        $teacherIds = (clone $placementScope)->whereNotNull('teacher_id')->distinct()->pluck('teacher_id');
+
         return [
-            'hadir' => $hadir,
-            'terlambat' => $terlambat,
-            'izin' => $izin,
-            'sakit' => $sakit,
-            'present' => $present,
-            'total' => $total,
+            'teachers' => User::whereIn('id', $teacherIds)->orderBy('name')->get(['id', 'name']),
+            'places' => Place::whereIn('id', (clone $placementScope)->distinct()->pluck('place_id'))->orderBy('name')->get(['id', 'name']),
+            'years' => AcademicYear::orderByDesc('start_date')->get(['id', 'name']),
         ];
+    }
+
+    /**
+     * Development-analysis filters, validated server-side. The range clamps
+     * to [today-84d, today] so a crafted request cannot widen the work or
+     * pull future weeks into the comparison.
+     *
+     * @return array{start: string, end: string, search: string, trend: string|null, page: int}
+     */
+    private function developmentFilters(Request $request, Carbon $today): array
+    {
+        $parse = function (string $key) use ($request): ?Carbon {
+            $value = $request->input($key);
+            if (! is_string($value) || $value === '') {
+                return null;
+            }
+            try {
+                return Carbon::createFromFormat('Y-m-d', $value)?->startOfDay();
+            } catch (\Throwable) {
+                return null;
+            }
+        };
+
+        $end = $parse('analysis_end') ?? $today->copy();
+        if ($end->gt($today)) {
+            $end = $today->copy();
+        }
+        $start = $parse('analysis_start') ?? $today->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(3);
+        if ($start->gt($end)) {
+            $start = $end->copy();
+        }
+        if ($start->lt($end->copy()->subDays(83))) {
+            $start = $end->copy()->subDays(83);
+        }
+
+        $trend = $request->input('analysis_trend');
+
+        return [
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'search' => mb_substr(trim((string) $request->input('analysis_search', '')), 0, 100),
+            'trend' => in_array($trend, [ParticipantDevelopment::TREND_IMPROVING, ParticipantDevelopment::TREND_STABLE, ParticipantDevelopment::TREND_DECLINING, ParticipantDevelopment::TREND_INSUFFICIENT], true) ? $trend : null,
+            'page' => max(1, (int) $request->input('analysis_page', 1)),
+        ];
+    }
+
+    /**
+     * Filter + paginate development rows (arrive worst-trend first). Only
+     * narrows the permission-scoped set computed by ParticipantDevelopment.
+     *
+     * @param  array{weeks: list<array<string, mixed>>, rows: list<array<string, mixed>>, summary: array<string, mixed>}  $development
+     * @param  array{start: string, end: string, search: string, trend: string|null, page: int}  $filters
+     * @return array<string, mixed>
+     */
+    private function developmentPayload(array $development, array $filters, User $user, string $scope, Request $request): array
+    {
+        $rows = collect($development['rows']);
+
+        if ($scope !== 'own') {
+            if ($filters['search'] !== '') {
+                $rows = $rows->filter(fn (array $row): bool => mb_stripos($row['student']['name'], $filters['search']) !== false
+                    || mb_stripos((string) ($row['student']['nis'] ?? ''), $filters['search']) !== false);
+            }
+            if ($filters['trend'] !== null) {
+                $rows = $rows->where('trend', $filters['trend']);
+            }
+        }
+
+        $rows = $rows->values()->map(function (array $row) use ($user, $scope): array {
+            $row['detail_url'] = $user->can(PermissionEnum::MonitoringView->value)
+                ? '/monitoring/'.$row['placement_id']
+                : ($scope === 'own' ? '/my-placement' : null);
+
+            return $row;
+        });
+
+        $perPage = 10;
+        $page = $scope === 'own' ? 1 : $filters['page'];
+
+        return [
+            'range_start' => $filters['start'],
+            'range_end' => $filters['end'],
+            'filters' => $filters,
+            'summary' => $development['summary'],
+            'weeks' => $development['weeks'],
+            'participants' => (new LengthAwarePaginator(
+                $rows->forPage($page, $perPage)->values(),
+                $rows->count(),
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()],
+            ))->toArray(),
+        ];
+    }
+
+    /**
+     * Work items for all/assigned dashboards. An item only appears when the
+     * user can actually act on it (mirrors the review/decide authorization in
+     * the operational controllers) and its count is above zero.
+     *
+     * @param  Collection<int, array<string, mixed>>  $participantRows
+     * @return list<array{key: string, label: string, count: int, url: string, priority: string}>
+     */
+    private function actionCenter(User $user, Collection $participantRows): array
+    {
+        $items = [];
+
+        $add = function (string $key, string $label, int $count, string $url, string $priority) use (&$items): void {
+            if ($count > 0) {
+                $items[] = ['key' => $key, 'label' => $label, 'count' => $count, 'url' => $url, 'priority' => $priority];
+            }
+        };
+
+        // Same authority the operational controllers enforce for validate/decide:
+        // placements.manage, or the guru who teaches the placement. Pembimbing
+        // lapangan may only comment, so their journal item links to review
+        // without promising a validation action. See JournalController.
+        $authorityScope = $user->can('placements.manage')
+            ? Placement::query()
+            : ($user->hasRole('guru') ? Placement::where('teacher_id', $user->id) : null);
+
+        if ($authorityScope !== null && $user->can(PermissionEnum::JournalsReview->value)) {
+            $add(
+                'jurnal_menunggu',
+                'Jurnal menunggu validasi',
+                Journal::where('status', JournalStatus::Menunggu)
+                    ->whereIn('placement_id', (clone $authorityScope)->select('id'))->count(),
+                '/journals/review',
+                'sedang',
+            );
+        } elseif ($user->can(PermissionEnum::JournalsComment->value)) {
+            $add(
+                'jurnal_menunggu',
+                'Jurnal menunggu tindak lanjut',
+                Journal::where('status', JournalStatus::Menunggu)
+                    ->whereIn('placement_id', Placement::visibleTo($user)->select('id'))->count(),
+                '/journals/review',
+                'sedang',
+            );
+        }
+
+        if ($authorityScope !== null && $user->can(PermissionEnum::AttendanceDecide->value)) {
+            $add(
+                'cuti_menunggu',
+                'Pengajuan cuti menunggu keputusan',
+                Leave::where('status', ApprovalStatus::Diajukan)
+                    ->whereIn('placement_id', (clone $authorityScope)->select('id'))->count(),
+                '/attendance/review',
+                'tinggi',
+            );
+            $add(
+                'koreksi_menunggu',
+                'Koreksi absensi menunggu keputusan',
+                AttendanceCorrection::where('status', ApprovalStatus::Diajukan)
+                    ->whereIn('placement_id', (clone $authorityScope)->select('id'))->count(),
+                '/attendance/review',
+                'tinggi',
+            );
+        }
+
+        if ($user->can(PermissionEnum::PlacementsApprove->value)) {
+            $add(
+                'penempatan_menunggu',
+                'Pengajuan penempatan menunggu keputusan',
+                Placement::visibleTo($user)->where('status', PlacementStatus::Diajukan->value)->count(),
+                '/placements',
+                'sedang',
+            );
+        }
+
+        $canField = $user->can(PermissionEnum::AssessmentsField->value);
+        $canSchool = $user->can(PermissionEnum::AssessmentsSchool->value);
+        if ($user->can(PermissionEnum::AssessmentsManage->value) || $canField || $canSchool) {
+            $assessableScope = $user->can(PermissionEnum::AssessmentsManage->value)
+                ? Placement::query()
+                : Placement::query()->where(function (Builder $q) use ($user, $canField, $canSchool): void {
+                    if ($canField) {
+                        $q->orWhere('supervisor_id', $user->id);
+                    }
+                    if ($canSchool) {
+                        $q->orWhere('teacher_id', $user->id);
+                    }
+                });
+
+            $assessableTotal = (clone $assessableScope)
+                ->whereIn('status', [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value])
+                ->count();
+
+            $scopedIds = fn (): Builder => (clone $assessableScope)
+                ->whereIn('status', [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value])
+                ->select('id');
+
+            $completed = Assessment::query()
+                ->whereIn('placement_id', $scopedIds())
+                ->where('status', AssessmentStatus::Final)
+                ->selectRaw('placement_id, COUNT(*) as final_count, COUNT(score) as scored_count, COALESCE(SUM(weight), 0) as weight_sum, MIN(score) as min_score, MAX(score) as max_score, MIN(weight) as min_weight, MAX(weight) as max_weight')
+                ->groupBy('placement_id')
+                ->having('final_count', 2)
+                ->having('scored_count', 2)
+                ->having('weight_sum', 100)
+                ->having('min_score', '>=', 0)
+                ->having('max_score', '<=', 100)
+                ->having('min_weight', '>=', 0)
+                ->having('max_weight', '<=', 100)
+                ->count();
+
+            $add('penilaian_belum_selesai', 'Penilaian belum selesai', max(0, $assessableTotal - $completed), '/assessments', 'sedang');
+        }
+
+        $add(
+            'peserta_bermasalah',
+            'Peserta bermasalah perlu tindak lanjut',
+            $participantRows->where('condition', ParticipantProgress::CONDITION_PROBLEM)->count(),
+            '/dashboard#monitoring-peserta',
+            'tinggi',
+        );
+
+        return $this->sortActionItems($items);
+    }
+
+    /**
+     * @param  array<string, mixed>  $ownRow
+     * @return list<array{key: string, label: string, count: int, url: string, priority: string}>
+     */
+    private function ownActionCenter(Placement $placement, Carbon $today, bool $hasAttendanceToday, bool $hasApprovedLeaveToday, int $journalCountToday, array $ownRow): array
+    {
+        $items = [];
+
+        $add = function (string $key, string $label, int $count, string $url, string $priority) use (&$items): void {
+            if ($count > 0) {
+                $items[] = ['key' => $key, 'label' => $label, 'count' => $count, 'url' => $url, 'priority' => $priority];
+            }
+        };
+
+        $todayStr = $today->toDateString();
+        $isWorkDayToday = in_array($today->dayOfWeek, PklSettings::workDays(), true)
+            && ! in_array($todayStr, PklSettings::holidays(), true);
+        $inPeriodToday = $placement->status === PlacementStatus::Aktif
+            && $todayStr >= $placement->start_date->toDateString()
+            && $todayStr <= $placement->end_date->toDateString();
+
+        if ($inPeriodToday && $isWorkDayToday && ! $hasAttendanceToday && ! $hasApprovedLeaveToday) {
+            $add('belum_checkin', 'Belum check-in hari ini', 1, '/attendance', 'tinggi');
+        }
+
+        if ($inPeriodToday && $isWorkDayToday && ! $hasApprovedLeaveToday && $journalCountToday === 0) {
+            $add('jurnal_hari_ini', 'Belum mengisi jurnal hari ini', 1, '/journals', 'sedang');
+        }
+
+        $journals = $ownRow['journals'] ?? [];
+        $add('jurnal_ditolak', 'Jurnal ditolak perlu perbaikan', (int) ($journals['rejected'] ?? 0), '/journals', 'tinggi');
+
+        $attendance = $ownRow['attendance'] ?? [];
+        $add('hari_tanpa_presensi', 'Hari kerja tanpa presensi perlu koreksi', (int) ($attendance['alpha_days'] ?? 0), '/attendance', 'tinggi');
+
+        return $this->sortActionItems($items);
+    }
+
+    /**
+     * @param  list<array{key: string, label: string, count: int, url: string, priority: string}>  $items
+     * @return list<array{key: string, label: string, count: int, url: string, priority: string}>
+     */
+    private function sortActionItems(array $items): array
+    {
+        $rank = ['tinggi' => 0, 'sedang' => 1, 'rendah' => 2];
+
+        $indexed = [];
+        foreach ($items as $index => $item) {
+            $indexed[] = [$index, $item];
+        }
+
+        usort($indexed, function (array $a, array $b) use ($rank): int {
+            $byPriority = ($rank[$a[1]['priority']] ?? 3) <=> ($rank[$b[1]['priority']] ?? 3);
+
+            return $byPriority !== 0 ? $byPriority : $a[0] <=> $b[0];
+        });
+
+        return array_map(fn (array $pair): array => $pair[1], $indexed);
+    }
+
+    /**
+     * Resolve analytics through the cache with stale-while-revalidate.
+     *
+     * Fresh hits never lock; the stale-window refresh is single-flight via
+     * flexible()'s internal lock, and a cold miss is single-flight via
+     * withoutOverlapping so concurrent first hits build the value once.
+     * Keys are derived from the already permission-checked scope and must
+     * stay scoped per user/placement — never share a key across users.
+     *
+     * @param  Closure(): array<string, mixed>  $build
+     * @return array<string, mixed>
+     */
+    private function cachedAnalytics(string $key, Closure $build): array
+    {
+        // Version segment is bumped by model observers on operational writes, so
+        // fresh data invalidates immediately; TTL/SWR below remains the backstop.
+        $key = 'dashboard:v1:'.DashboardCacheVersion::version().":{$key}";
+
+        $ttl = (int) config('pkl.dashboard_cache_ttl', 60);
+        $swr = (int) config('pkl.dashboard_cache_swr', 120);
+
+        // shortcut: a cold-miss race between has() and flexible() may compute twice; only lock-everywhere if that shows up in practice.
+        if (Cache::has($key)) {
+            return Cache::flexible($key, [$ttl, $swr], $build);
+        }
+
+        try {
+            return Cache::withoutOverlapping("{$key}:lock", fn (): array => Cache::flexible($key, [$ttl, $swr], $build), lockFor: 15, waitFor: 5);
+        } catch (LockTimeoutException) {
+            return Cache::flexible($key, [$ttl, $swr], $build);
+        }
+    }
+
+    /**
+     * Today's summary for active placements in scope.
+     *
+     * Mirrors AttendanceDay::resolve() for "today" (out-of-period and
+     * non-workday placements count toward total only; an approved leave wins
+     * over attendance) but reads three light column sets instead of hydrating
+     * every placement with its relations.
+     *
+     * @param  Builder<Placement>  $placementScope
+     * @return array{hadir: int, terlambat: int, izin: int, sakit: int, present: int, total: int}
+     */
+    private function todaySummary(Builder $placementScope, Carbon $today): array
+    {
+        $todayStr = $today->toDateString();
+
+        $placements = (clone $placementScope)
+            ->where('status', PlacementStatus::Aktif->value)
+            ->get(['id', 'start_date', 'end_date']);
+
+        $summary = [
+            'hadir' => 0,
+            'terlambat' => 0,
+            'izin' => 0,
+            'sakit' => 0,
+            'present' => 0,
+            'total' => $placements->count(),
+        ];
+
+        $isWorkDay = in_array($today->dayOfWeek, PklSettings::workDays(), true)
+            && ! in_array($todayStr, PklSettings::holidays(), true);
+
+        if (! $isWorkDay) {
+            return $summary;
+        }
+
+        $scopedActiveIds = fn (): Builder => (clone $placementScope)
+            ->where('status', PlacementStatus::Aktif->value)
+            ->select('id');
+
+        $attendances = Attendance::query()
+            ->whereIn('placement_id', $scopedActiveIds())
+            ->where('date', $todayStr)
+            ->get(['placement_id', 'check_in_status'])
+            ->keyBy('placement_id');
+
+        // Deterministic pick when legacy approved leaves overlap (app flow prevents overlap).
+        $leaves = Leave::query()
+            ->whereIn('placement_id', $scopedActiveIds())
+            ->where('status', ApprovalStatus::Disetujui)
+            ->where('start_date', '<=', $todayStr)
+            ->where('end_date', '>=', $todayStr)
+            ->orderBy('start_date')
+            ->orderBy('id')
+            ->get(['placement_id', 'type'])
+            ->groupBy('placement_id')
+            ->map(fn ($group) => $group->first());
+
+        foreach ($placements as $placement) {
+            if ($todayStr < $placement->start_date->toDateString()
+                || $todayStr > $placement->end_date->toDateString()) {
+                continue;
+            }
+
+            $leave = $leaves->get($placement->id);
+            if ($leave !== null) {
+                $summary[$leave->type === LeaveType::Sakit ? 'sakit' : 'izin']++;
+                $summary['present']++;
+
+                continue;
+            }
+
+            $attendance = $attendances->get($placement->id);
+            if ($attendance === null) {
+                continue;
+            }
+
+            if ($attendance->check_in_status === AttendanceStatus::Hadir) {
+                $summary['hadir']++;
+                $summary['present']++;
+            } elseif ($attendance->check_in_status === AttendanceStatus::Terlambat) {
+                $summary['terlambat']++;
+                $summary['present']++;
+            }
+        }
+
+        return $summary;
     }
 
     /**
      * Build rich cumulative metrics and KokonutUI datasets.
      *
-     * @param \Illuminate\Support\Collection<int, int> $placementIds
+     * @param  Builder<Placement>  $placementScope  Placements included in the metrics; consumed as a subquery, never materialised as an ID list.
      * @return array<string, mixed>
      */
-    private function buildAnalytics(\Illuminate\Support\Collection $placementIds, Carbon $today): array
+    private function buildAnalytics(Builder $placementScope, Carbon $today, bool $includeDudi = true): array
     {
-        $totalPlacements = Placement::whereIn('id', $placementIds)->count();
-        $activePlacements = Placement::whereIn('id', $placementIds)->where('status', 'aktif')->count();
-        $completedPlacements = Placement::whereIn('id', $placementIds)->where('status', 'selesai')->count();
-        $pendingPlacements = Placement::whereIn('id', $placementIds)->where('status', 'diajukan')->count();
-        $rejectedPlacements = Placement::whereIn('id', $placementIds)->whereIn('status', ['ditolak', 'ditarik'])->count();
+        $scopedIds = fn (): Builder => (clone $placementScope)->select('id');
+
+        $placementStats = Placement::query()
+            ->whereIn('id', $scopedIds())
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." SUM(CASE WHEN status = '".PlacementStatus::Aktif->value."' THEN 1 ELSE 0 END) as active,"
+                ." SUM(CASE WHEN status = '".PlacementStatus::Selesai->value."' THEN 1 ELSE 0 END) as completed,"
+                ." SUM(CASE WHEN status = '".PlacementStatus::Diajukan->value."' THEN 1 ELSE 0 END) as pending,"
+                ." SUM(CASE WHEN status IN ('".PlacementStatus::Ditolak->value."', '".PlacementStatus::Ditarik->value."') THEN 1 ELSE 0 END) as rejected"
+            )
+            ->first();
+
+        $placementStats = $placementStats?->getAttributes() ?? [];
+
+        $totalPlacements = (int) ($placementStats['total'] ?? 0);
+        $activePlacements = (int) ($placementStats['active'] ?? 0);
+        $completedPlacements = (int) ($placementStats['completed'] ?? 0);
+        $pendingPlacements = (int) ($placementStats['pending'] ?? 0);
+        $rejectedPlacements = (int) ($placementStats['rejected'] ?? 0);
 
         // Cumulative attendances
-        $hadirCount = Attendance::whereIn('placement_id', $placementIds)->where('check_in_status', 'hadir')->count();
-        $terlambatCount = Attendance::whereIn('placement_id', $placementIds)->where('check_in_status', 'terlambat')->count();
-        $luarRadiusCount = Attendance::whereIn('placement_id', $placementIds)->where('check_in_status', 'luar_radius')->count();
-        $perluKoreksiCount = Attendance::whereIn('placement_id', $placementIds)->where('check_in_status', 'perlu_koreksi')->count();
-        $totalCheckIns = Attendance::whereIn('placement_id', $placementIds)->count();
+        $attendanceStats = Attendance::query()
+            ->whereIn('placement_id', $scopedIds())
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::Hadir->value."' THEN 1 ELSE 0 END) as hadir,"
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::Terlambat->value."' THEN 1 ELSE 0 END) as terlambat,"
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::LuarRadius->value."' THEN 1 ELSE 0 END) as luar_radius,"
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::PerluKoreksi->value."' THEN 1 ELSE 0 END) as perlu_koreksi"
+            )
+            ->first();
 
-        // Cumulative approved leaves
-        $izinCount = Leave::whereIn('placement_id', $placementIds)
+        $attendanceStats = $attendanceStats?->getAttributes() ?? [];
+
+        $hadirCount = (int) ($attendanceStats['hadir'] ?? 0);
+        $terlambatCount = (int) ($attendanceStats['terlambat'] ?? 0);
+        $luarRadiusCount = (int) ($attendanceStats['luar_radius'] ?? 0);
+        $perluKoreksiCount = (int) ($attendanceStats['perlu_koreksi'] ?? 0);
+
+        // Cumulative approved leaves, counted per workday like AttendanceDay:
+        // a multi-day leave contributes one per effective workday in its
+        // range, not one per submission row. The same expansion feeds the
+        // daily trend's "Izin & Sakit" bucket below.
+        // shortcut: overlapping legacy leaves would double-count a day; the
+        // approval flow prevents overlaps, and ranges are validated ≤30 days.
+        $approvedLeaves = Leave::query()
+            ->whereIn('placement_id', $scopedIds())
             ->where('status', ApprovalStatus::Disetujui)
-            ->where('type', LeaveType::Izin)
-            ->count();
-        $sakitCount = Leave::whereIn('placement_id', $placementIds)
-            ->where('status', ApprovalStatus::Disetujui)
-            ->where('type', LeaveType::Sakit)
-            ->count();
+            ->get(['placement_id', 'type', 'start_date', 'end_date']);
+
+        $workDays = PklSettings::workDays();
+        $holidays = PklSettings::holidays();
+
+        $izinCount = 0;
+        $sakitCount = 0;
+        $leaveDaysByDate = [];
+
+        foreach ($approvedLeaves as $leave) {
+            $cursor = Carbon::parse($leave->start_date->toDateString());
+            $end = Carbon::parse($leave->end_date->toDateString());
+            $iterations = 0;
+
+            while ($cursor->lte($end) && $iterations++ < 3660) {
+                if (in_array($cursor->dayOfWeek, $workDays, true)
+                    && ! in_array($cursor->toDateString(), $holidays, true)) {
+                    if ($leave->type === LeaveType::Sakit) {
+                        $sakitCount++;
+                    } else {
+                        $izinCount++;
+                    }
+
+                    $dayKey = $cursor->toDateString();
+                    $leaveDaysByDate[$dayKey] = ($leaveDaysByDate[$dayKey] ?? 0) + 1;
+                }
+
+                $cursor->addDay();
+            }
+        }
 
         // Cumulative journals
-        $totalJournals = Journal::whereIn('placement_id', $placementIds)->count();
-        $validatedJournals = Journal::whereIn('placement_id', $placementIds)->where('status', JournalStatus::Divalidasi)->count();
-        $pendingJournals = Journal::whereIn('placement_id', $placementIds)->where('status', JournalStatus::Menunggu)->count();
+        $journalStats = Journal::query()
+            ->whereIn('placement_id', $scopedIds())
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." SUM(CASE WHEN status = '".JournalStatus::Divalidasi->value."' THEN 1 ELSE 0 END) as validated,"
+                ." SUM(CASE WHEN status = '".JournalStatus::Menunggu->value."' THEN 1 ELSE 0 END) as pending"
+            )
+            ->first();
+
+        $journalStats = $journalStats?->getAttributes() ?? [];
+
+        $totalJournals = (int) ($journalStats['total'] ?? 0);
+        $validatedJournals = (int) ($journalStats['validated'] ?? 0);
+        $pendingJournals = (int) ($journalStats['pending'] ?? 0);
 
         // Assessments
-        $finalizedAssessments = Assessment::whereIn('placement_id', $placementIds)->where('status', AssessmentStatus::Final)->count();
+        $finalizedAssessments = Assessment::whereIn('placement_id', $scopedIds())->where('status', AssessmentStatus::Final)->count();
 
-        $presentCumulative = $hadirCount + $terlambatCount;
-        $totalPresensiEntries = $presentCumulative + $izinCount + $sakitCount + $luarRadiusCount;
+        // Placements whose assessment is complete — both components final
+        // AND valid by AssessmentCalculator's rules (both scored, weights
+        // sum to 100, scores/weights in range), so the ring agrees with the
+        // report's "finalized" count and the student's own final result.
+        // The ring's unit is students, not assessment rows.
+        $completedAssessments = Assessment::query()
+            ->whereIn('placement_id', $scopedIds())
+            ->where('status', AssessmentStatus::Final)
+            ->selectRaw(
+                'placement_id, COUNT(*) as final_count, COUNT(score) as scored_count,'
+                .' COALESCE(SUM(weight), 0) as weight_sum,'
+                .' MIN(score) as min_score, MAX(score) as max_score,'
+                .' MIN(weight) as min_weight, MAX(weight) as max_weight'
+            )
+            ->groupBy('placement_id')
+            ->having('final_count', 2)
+            ->having('scored_count', 2)
+            ->having('weight_sum', 100)
+            ->having('min_score', '>=', 0)
+            ->having('max_score', '<=', 100)
+            ->having('min_weight', '>=', 0)
+            ->having('max_weight', '<=', 100)
+            ->count();
+
+        // One KPI dictionary everywhere (matches the today summary):
+        // present = hadir + terlambat + izin + sakit (workdays);
+        // total_presensi = every resolved daily entry, anomalies included.
+        $presentCumulative = $hadirCount + $terlambatCount + $izinCount + $sakitCount;
+        $totalPresensiEntries = $presentCumulative + $luarRadiusCount + $perluKoreksiCount;
         $attendanceRate = $totalPresensiEntries > 0
             ? round(($presentCumulative / $totalPresensiEntries) * 100, 1)
             : 0;
 
-        $targetWorkDays = max(1, $activePlacements + $completedPlacements) * 24;
+        $assessablePlacements = $activePlacements + $completedPlacements;
+        $targetWorkDays = max(1, $assessablePlacements) * (int) config('pkl.attendance_target_days', 24);
 
         // 1. Apple Activity Card
         $activities = [
@@ -258,7 +860,7 @@ class DashboardController extends Controller
                 'colorEnd' => '#34d399',
                 'size' => 196,
                 'current' => $presentCumulative,
-                'target' => max($presentCumulative, $targetWorkDays),
+                'target' => $targetWorkDays,
                 'unit' => 'presensi',
             ],
             [
@@ -275,8 +877,8 @@ class DashboardController extends Controller
                 'color' => '#f59e0b',
                 'colorEnd' => '#fbbf24',
                 'size' => 100,
-                'current' => $finalizedAssessments,
-                'target' => max(1, $totalPlacements),
+                'current' => $completedAssessments,
+                'target' => max(1, $assessablePlacements),
                 'unit' => 'siswa',
             ],
         ];
@@ -318,38 +920,30 @@ class DashboardController extends Controller
         $startDateStr = $startDate->toDateString();
         $todayStr = $today->toDateString();
 
-        $dailyAtt = Attendance::whereIn('placement_id', $placementIds)
+        $dailyAtt = Attendance::query()
+            ->whereIn('placement_id', $scopedIds())
             ->whereBetween('date', [$startDateStr, $todayStr])
-            ->selectRaw('date, check_in_status, count(*) as count')
-            ->groupBy('date', 'check_in_status')
+            ->selectRaw(
+                'date,'
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::Hadir->value."' THEN 1 ELSE 0 END) as hadir,"
+                ." SUM(CASE WHEN check_in_status = '".AttendanceStatus::Terlambat->value."' THEN 1 ELSE 0 END) as terlambat"
+            )
+            ->groupBy('date')
             ->get()
-            ->groupBy(fn ($item) => Carbon::parse($item->date)->toDateString());
+            ->keyBy(fn ($item) => Carbon::parse($item->date)->toDateString());
 
         $attendanceTrend = [];
         $cursor = $startDate->copy();
         while ($cursor->lte($today)) {
             $dStr = $cursor->toDateString();
-            $group = $dailyAtt->get($dStr);
+            $row = $dailyAtt->get($dStr);
 
-            $hadir = 0;
-            $terlambat = 0;
-            $izinSakit = 0;
-
-            if ($group) {
-                foreach ($group as $g) {
-                    $checkInStatus = $g->check_in_status instanceof \BackedEnum
-                        ? $g->check_in_status->value
-                        : (string) $g->check_in_status;
-
-                    if ($checkInStatus === 'hadir' || $checkInStatus === 'luar_radius') {
-                        $hadir += (int) $g->count;
-                    } elseif ($checkInStatus === 'terlambat') {
-                        $terlambat += (int) $g->count;
-                    } else {
-                        $izinSakit += (int) $g->count;
-                    }
-                }
-            }
+            $attrs = $row?->getAttributes() ?? [];
+            $hadir = (int) ($attrs['hadir'] ?? 0);
+            $terlambat = (int) ($attrs['terlambat'] ?? 0);
+            // Third segment is literally "Izin & Sakit" (approved leave workdays);
+            // luar_radius/perlu_koreksi are anomalies tracked in cumulative + DUDI.
+            $izinSakit = $leaveDaysByDate[$dStr] ?? 0;
 
             $attendanceTrend[] = [
                 'date' => $dStr,
@@ -360,36 +954,62 @@ class DashboardController extends Controller
         }
 
         // 4. Uptime Card (Top Places Compliance 30 days)
-        $topPlaces = Place::whereHas('placements', fn ($q) => $q->whereIn('id', $placementIds))
-            ->with(['placements' => fn ($q) => $q->whereIn('id', $placementIds)])
-            ->take(4)
-            ->get();
-
         $dudiServices = [];
         $uptimeDays = 30;
-        $uptimeStart = $today->copy()->subDays($uptimeDays - 1);
 
-        foreach ($topPlaces as $place) {
-            $placePlacementIds = $place->placements->pluck('id');
-            $placeAtt = Attendance::whereIn('placement_id', $placePlacementIds)
-                ->whereBetween('date', [$uptimeStart->toDateString(), $todayStr])
-                ->get(['date', 'check_in_status'])
-                ->groupBy(fn ($item) => Carbon::parse($item->date)->toDateString());
+        if ($includeDudi) {
+            $topPlaces = Place::query()
+                ->whereHas('placements', fn ($q) => $q->whereIn('id', $scopedIds()))
+                ->orderBy('id')
+                ->limit(4)
+                ->get(['id', 'name']);
 
-            $incidents = [];
-            for ($i = 0; $i < $uptimeDays; $i++) {
-                $curDay = $uptimeStart->copy()->addDays($i);
-                $curDayStr = $curDay->toDateString();
-                $recs = $placeAtt->get($curDayStr);
+            $topPlaceIds = $topPlaces->pluck('id');
+            $incidentsByPlace = [];
 
-                if (! $curDay->isWeekend() && $recs) {
-                    $statuses = $recs->map(fn ($r) => $r->check_in_status instanceof \BackedEnum
-                        ? $r->check_in_status->value
-                        : (string) $r->check_in_status);
-                    $hasLate = $statuses->contains('terlambat');
-                    $hasAnomaly = $statuses->contains(fn ($s) => in_array($s, ['luar_radius', 'perlu_koreksi'], true));
+            if ($topPlaceIds->isNotEmpty()) {
+                $uptimeStartStr = $today->copy()->subDays($uptimeDays - 1)->toDateString();
 
-                    if ($hasAnomaly) {
+                $placeDayStats = Attendance::query()
+                    ->join('placements', 'placements.id', '=', 'attendances.placement_id')
+                    ->whereIn('placements.id', $scopedIds())
+                    ->whereIn('placements.place_id', $topPlaceIds)
+                    ->whereBetween('attendances.date', [$uptimeStartStr, $todayStr])
+                    ->selectRaw(
+                        'placements.place_id as place_id, attendances.date as date,'
+                        ." SUM(CASE WHEN attendances.check_in_status IN ('".AttendanceStatus::LuarRadius->value."', '".AttendanceStatus::PerluKoreksi->value."') THEN 1 ELSE 0 END) as anomalies,"
+                        ." SUM(CASE WHEN attendances.check_in_status = '".AttendanceStatus::Terlambat->value."' THEN 1 ELSE 0 END) as lates"
+                    )
+                    ->groupBy('placements.place_id', 'attendances.date')
+                    ->get();
+
+                foreach ($placeDayStats as $stat) {
+                    $incidentsByPlace[(int) ($stat->getAttributes()['place_id'] ?? 0)][Carbon::parse($stat->date)->toDateString()] = $stat;
+                }
+            }
+
+            $uptimeStart = $today->copy()->subDays($uptimeDays - 1);
+
+            foreach ($topPlaces as $place) {
+                $incidents = [];
+                for ($i = 0; $i < $uptimeDays; $i++) {
+                    $curDay = $uptimeStart->copy()->addDays($i);
+
+                    // Align with AttendanceDay's Libur definition, not a fixed weekend.
+                    if (! in_array($curDay->dayOfWeek, $workDays, true)
+                        || in_array($curDay->toDateString(), $holidays, true)) {
+                        continue;
+                    }
+
+                    $stat = $incidentsByPlace[$place->id][$curDay->toDateString()] ?? null;
+
+                    if ($stat === null) {
+                        continue;
+                    }
+
+                    $statAttributes = $stat->getAttributes();
+
+                    if ((int) ($statAttributes['anomalies'] ?? 0) > 0) {
                         $incidents[$i] = [
                             'title' => 'Anomali Lokasi/Radius GPS',
                             'status' => 'down',
@@ -402,7 +1022,7 @@ class DashboardController extends Controller
                                 ],
                             ],
                         ];
-                    } elseif ($hasLate) {
+                    } elseif ((int) ($statAttributes['lates'] ?? 0) > 0) {
                         $incidents[$i] = [
                             'title' => 'Keterlambatan Peserta',
                             'status' => 'degraded',
@@ -417,15 +1037,15 @@ class DashboardController extends Controller
                         ];
                     }
                 }
-            }
 
-            $dudiServices[] = [
-                'name' => $place->name,
-                'incidents' => (object) $incidents,
-            ];
+                $dudiServices[] = [
+                    'name' => $place->name,
+                    'incidents' => (object) $incidents,
+                ];
+            }
         }
 
-        return [
+        $result = [
             'cumulative' => [
                 'hadir' => $hadirCount,
                 'terlambat' => $terlambatCount,
@@ -434,7 +1054,7 @@ class DashboardController extends Controller
                 'izin' => $izinCount,
                 'sakit' => $sakitCount,
                 'present' => $presentCumulative,
-                'total_presensi' => $totalCheckIns,
+                'total_presensi' => $totalPresensiEntries,
                 'attendance_rate' => $attendanceRate,
                 'total_placements' => $totalPlacements,
                 'active_placements' => $activePlacements,
@@ -446,13 +1066,17 @@ class DashboardController extends Controller
             'activities' => $activities,
             'placement_distribution' => $placementDistribution,
             'attendance_trend' => $attendanceTrend,
-            'dudi_compliance' => [
+        ];
+
+        if ($includeDudi) {
+            $result['dudi_compliance'] = [
                 'title' => 'Kepatuhan Presensi DUDI (30 Hari Terakhir)',
                 'days' => $uptimeDays,
                 'endDate' => $todayStr,
                 'services' => $dudiServices,
-            ],
-        ];
+            ];
+        }
+
+        return $result;
     }
 }
-

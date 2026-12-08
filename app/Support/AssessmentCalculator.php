@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\AssessmentStatus;
 use App\Models\Assessment;
 use App\Models\Placement;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 /**
@@ -91,9 +92,20 @@ final class AssessmentCalculator
             return null;
         }
 
-        return self::calculate($items->map(fn (Assessment $assessment) => [
-            'score' => $assessment->score,
-            'weight' => $assessment->weight,
-        ])->all());
+        try {
+            return self::calculate($items->map(fn (Assessment $assessment) => [
+                'score' => $assessment->score,
+                'weight' => $assessment->weight,
+            ])->all());
+        } catch (InvalidArgumentException $e) {
+            // Inconsistent legacy/imported rows must not 500 every reader
+            // (dashboard, reports, documents) — treat as "no final result".
+            Log::warning('Assessment final tidak valid, hasil akhir disembunyikan.', [
+                'placement_id' => $items->first()?->placement_id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 }

@@ -45,6 +45,30 @@ final class AttendanceDay
             };
         }
 
-        return $day < Carbon::today()->toDateString() ? DailyStatus::Alpha : DailyStatus::BelumCheckIn;
+        return self::isDue($date) ? DailyStatus::Alpha : DailyStatus::BelumCheckIn;
+    }
+
+    /**
+     * A workday only becomes due (countable as alpha when unattended) once
+     * its configured work end has passed; past days are always due and
+     * future days never are. Uses the operational work_end setting rather
+     * than a hardcoded hour.
+     */
+    public static function isDue(Carbon $date): bool
+    {
+        $day = $date->toDateString();
+        $today = Carbon::today()->toDateString();
+
+        if ($day < $today) {
+            return true;
+        }
+        if ($day > $today) {
+            return false;
+        }
+
+        [$hour, $minute] = array_pad(explode(':', PklSettings::workEnd()), 2, '0');
+        $workEnd = Carbon::today()->setTime((int) $hour, (int) $minute, 0);
+
+        return Carbon::now()->gte($workEnd);
     }
 }
