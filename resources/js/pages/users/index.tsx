@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Eye, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { Eye, Pencil, Plus, KeyRound } from 'lucide-react';
 import { UserForm } from '@/components/user-form';
 import { GeneratedPasswordBanner } from '@/components/kokonutui/generated-password-banner';
 import { HoldButton } from '@/components/kokonutui/hold-button';
@@ -59,10 +59,8 @@ export default function UsersIndex({ users, roles = [], places = [] }: Props) {
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<UserRow | null>(null);
 
-    const resetPassword = (user: UserRow) => {
-        if (confirm(`Reset password untuk ${user.username}?`)) {
-            router.post(`/users/${user.id}/reset-password`);
-        }
+    const handleResetPassword = (user: UserRow) => {
+        router.post(`/users/${user.id}/reset-password`);
     };
 
     const destroyUser = (user: UserRow) => {
@@ -188,20 +186,21 @@ export default function UsersIndex({ users, roles = [], places = [] }: Props) {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    title="Ubah"
-                                                    onClick={() => setEditingUser(user)}
+                                                    onClick={() =>
+                                                        handleResetPassword(user)
+                                                    }
+                                                    title="Reset Password Akun"
+                                                    className="size-8 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
                                                 >
-                                                    <Pencil />
+                                                    <KeyRound className="size-4" />
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    title="Reset password"
-                                                    onClick={() =>
-                                                        resetPassword(user)
-                                                    }
+                                                    title="Ubah"
+                                                    onClick={() => setEditingUser(user)}
                                                 >
-                                                    <RotateCcw />
+                                                    <Pencil />
                                                 </Button>
                                                 {user.id !== auth.user?.id && (
                                                     <HoldButton

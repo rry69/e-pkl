@@ -23,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $review_note
  * @property int|null $reviewed_by
  * @property Carbon|null $reviewed_at
+ * @property string|null $rejection_note
+ * @property int|null $rejection_by
+ * @property Carbon|null $rejection_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Placement $placement
@@ -32,6 +35,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'placement_id', 'date', 'title', 'description', 'photos', 'status',
     'review_note', 'reviewed_by', 'reviewed_at',
+    'rejection_note', 'rejection_by', 'rejection_at',
 ])]
 class Journal extends Model
 {
@@ -45,6 +49,7 @@ class Journal extends Model
             'photos' => 'array',
             'status' => JournalStatus::class,
             'reviewed_at' => 'datetime',
+            'rejection_at' => 'datetime',
         ];
     }
 
@@ -65,9 +70,21 @@ class Journal extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    /** @return BelongsTo<User, Journal> */
+    public function rejecter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejection_by');
+    }
+
     /** @return HasMany<JournalComment, $this> */
     public function comments(): HasMany
     {
         return $this->hasMany(JournalComment::class);
+    }
+
+    /** @return HasMany<JournalAudit, Journal> */
+    public function audits(): HasMany
+    {
+        return $this->hasMany(JournalAudit::class)->oldest();
     }
 }

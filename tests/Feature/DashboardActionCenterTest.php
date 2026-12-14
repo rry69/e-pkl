@@ -55,8 +55,7 @@ class DashboardActionCenterTest extends TestCase
         $items = collect($this->props($this->actingAs($admin)->get(route('dashboard')))['all']['action_center'])
             ->keyBy('key');
 
-        $this->assertSame(2, $items['jurnal_menunggu']['count']);
-        $this->assertSame('/journals/review', $items['jurnal_menunggu']['url']);
+        $this->assertArrayNotHasKey('jurnal_menunggu', $items->all());
         $this->assertSame(1, $items['cuti_menunggu']['count']);
         $this->assertSame(1, $items['koreksi_menunggu']['count']);
         $this->assertSame('/attendance/review', $items['cuti_menunggu']['url']);
@@ -66,7 +65,8 @@ class DashboardActionCenterTest extends TestCase
         // No attendances over past workdays: the placement is bermasalah.
         $this->assertSame(1, $items['peserta_bermasalah']['count']);
         // selesai work never appears: the validated journal is not an item.
-        $this->assertCount(6, $items);
+        // Admin also has no journal access, so no jurnal_menunggu item.
+        $this->assertCount(5, $items);
     }
 
     public function test_action_center_dan_monitoring_kosong_saat_tidak_ada_data(): void
@@ -262,6 +262,18 @@ class DashboardActionCenterTest extends TestCase
         $this->assertSame(2, $invalid['all']['participants']['total']);
     }
 
+    public function test_monitoring_bisa_dicari_berdasarkan_sebagian_nis(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $this->placement([], 'Tanpa NIS Cocok');
+        $target = $this->placement([], 'Siswa Target');
+        $target->student->update(['nis' => '99887766']);
+
+        $props = $this->props($this->actingAs($admin)->get(route('dashboard', ['participant_search' => '9988'])));
+        $this->assertSame(1, $props['all']['participants']['total']);
+        $this->assertSame('Siswa Target', $props['all']['participants']['data'][0]['student']['name']);
+    }
+
     public function test_monitoring_peserta_hanya_melihat_progresnya_sendiri(): void
     {
         $userA = $this->userWithRole('peserta');
@@ -322,19 +334,19 @@ class DashboardActionCenterTest extends TestCase
 
     public function test_action_center_terupdate_setelah_jurnal_divalidasi(): void
     {
-        $admin = $this->userWithRole('admin');
-        $placement = $this->placement([], 'Siswa Live');
+        $guru = $this->userWithRole('guru');
+        $placement = $this->placement(['teacher_id' => $guru->id], 'Siswa Live');
         $journal = Journal::factory()->create([
             'placement_id' => $placement->id,
             'status' => JournalStatus::Menunggu,
         ]);
 
-        $before = collect($this->props($this->actingAs($admin)->get(route('dashboard')))['all']['action_center'])->keyBy('key');
+        $before = collect($this->props($this->actingAs($guru)->get(route('dashboard')))['assigned']['action_center'])->keyBy('key');
         $this->assertSame(1, $before['jurnal_menunggu']['count']);
 
         $journal->update(['status' => JournalStatus::Divalidasi]);
 
-        $after = collect($this->props($this->actingAs($admin)->get(route('dashboard')))['all']['action_center'])->keyBy('key');
+        $after = collect($this->props($this->actingAs($guru)->get(route('dashboard')))['assigned']['action_center'])->keyBy('key');
         $this->assertArrayNotHasKey('jurnal_menunggu', $after->all());
     }
 

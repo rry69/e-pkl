@@ -6,16 +6,22 @@ use App\Enums\AssessmentComponent;
 use App\Enums\AssessmentStatus;
 use App\Enums\Permission as PermissionEnum;
 use App\Enums\PlacementStatus;
+use App\Http\Requests\Assessments\CorrectAssessmentRequest;
 use App\Http\Requests\Assessments\UpdateAssessmentRequest;
 use App\Models\Assessment;
+use App\Models\AssessmentWeightAudit;
+use App\Models\User;
 use App\Models\AssessmentAudit;
 use App\Models\Placement;
 use App\Support\ArchiveGuard;
 use App\Support\AssessmentCalculator;
+use App\Support\AssessmentRubric;
 use App\Support\Notifier;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,20 +40,99 @@ final class AssessmentController extends Controller
             403,
         );
 
-        $placements = ($canManage ? Placement::query() : Placement::visibleTo($user))
+        $search = mb_substr(trim((string) $request->input('search', '')), 0, 100);
+        $assessmentStatus = (string) $request->input('assessment_status', '');
+        $placementStatus = (string) $request->input('placement_status', '');
+        $teacherId = ctype_digit((string) $request->input('teacher_id', '')) ? (int) $request->input('teacher_id') : 0;
+        $supervisorId = ctype_digit((string) $request->input('supervisor_id', '')) ? (int) $request->input('supervisor_id') : 0;
+
+        $query = ($canManage ? Placement::query() : Placement::visibleTo($user))
             ->whereIn('status', [PlacementStatus::Aktif, PlacementStatus::Selesai])
-            ->with(['student.classroom', 'student.major', 'place', 'teacher', 'supervisor'])
+            ->when(in_array($placementStatus, ['aktif', 'selesai'], true), fn ($q) => $q->where('status', $placementStatus))
+            ->when($teacherId > 0, fn ($q) => $q->where('teacher_id', $teacherId))
+            ->when($supervisorId > 0, fn ($q) => $q->where('supervisor_id', $supervisorId))
+            ->when(in_array($assessmentStatus, ['belum', 'sebagian', 'lengkap'], true), function ($q) use ($assessmentStatus): void {
+                $finalCount = match ($assessmentStatus) {
+                    'lengkap' => 2,
+                    'sebagian' => 1,
+                    default => 0,
+                };
+                $q->whereRaw("(SELECT COUNT(*) FROM assessments WHERE assessments.placement_id = placements.id AND assessments.status = 'final') = ?", [$finalCount]);
+            })
+            ->when(! $canManage, function ($q) use ($user): void {
+                $q->where(function ($qq) use ($user): void {
+                    $qq->where('supervisor_id', '!=', $user->id)
+                        ->orWhere('teacher_id', $user->id)
+                        ->orWhere('place_id', $user->place_id);
+                });
+            })
+            ->when($search !== '', function ($q) use ($search): void {
+                $term = '%' . $search . '%';
+                $q->where(function ($qq) use ($term): void {
+                    $qq->whereHas('student', fn ($s) => $s->where('name', 'like', $term)->orWhere('nis', 'like', $term))
+                        ->orWhereHas('place', fn ($p) => $p->where('name', 'like', $term));
+                });
+            })
             ->orderByDesc('start_date')
-            ->get();
+            ->orderByDesc('id');
 
-        $rows = $placements->map(function (Placement $placement) use ($user, $canManage): array {
-            $assessments = $this->ensureComponents($placement);
+        $paginator = $query
+            ->with(['student.classroom', 'student.major', 'place', 'teacher', 'supervisor', 'academicYear', 'assessments'])
+            ->paginate(25, ['*'], 'page', max(1, (int) $request->input('page', 1)));
 
-            $audits = AssessmentAudit::whereIn('assessment_id', $assessments->pluck('id'))
+        $placements = $paginator->getCollection();
+
+        $assessmentToPlacement = [];
+        $assessmentIds = [];
+
+        foreach ($placements as $placement) {
+            foreach ($placement->assessments as $loaded) {
+                $assessmentToPlacement[$loaded->id] = $placement->id;
+                $assessmentIds[] = $loaded->id;
+            }
+        }
+
+        $componentAuditsByPlacement = $placements->mapWithKeys(fn (Placement $p) => [$p->id => collect()]);
+        $weightAuditsByPlacement = $placements->mapWithKeys(fn (Placement $p) => [$p->id => collect()]);
+
+        if ($assessmentIds !== []) {
+            AssessmentAudit::whereIn('assessment_id', $assessmentIds)
                 ->with('user:id,name')
-                ->latest('id')
-                ->limit(20)
-                ->get();
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get()
+                ->each(function (AssessmentAudit $audit) use ($assessmentToPlacement, $componentAuditsByPlacement): void {
+                    $placementId = $assessmentToPlacement[$audit->assessment_id] ?? null;
+                    if ($placementId !== null && $componentAuditsByPlacement->get($placementId)->count() < 20) {
+                        $componentAuditsByPlacement->get($placementId)->push($audit);
+                    }
+                });
+        }
+
+        if ($placements->isNotEmpty()) {
+            AssessmentWeightAudit::whereIn('placement_id', $placements->pluck('id'))
+                ->with('user:id,name')
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get()
+                ->groupBy('placement_id')
+                ->each(function ($group, $placementId) use ($weightAuditsByPlacement): void {
+                    $weightAuditsByPlacement->put($placementId, $group->take(20)->values());
+                });
+        }
+
+        $componentAuditCounts = $assessmentIds === [] ? collect() : AssessmentAudit::whereIn('assessment_id', $assessmentIds)
+            ->selectRaw('assessment_id, COUNT(*) as aggregate')
+            ->groupBy('assessment_id')
+            ->pluck('aggregate', 'assessment_id');
+
+        $weightAuditCounts = $placements->isEmpty() ? collect() : AssessmentWeightAudit::whereIn('placement_id', $placements->pluck('id'))
+            ->selectRaw('placement_id, COUNT(*) as aggregate')
+            ->groupBy('placement_id')
+            ->pluck('aggregate', 'placement_id');
+
+        $rows = $placements->map(function (Placement $placement) use ($user, $canManage, $componentAuditsByPlacement, $weightAuditsByPlacement, $componentAuditCounts, $weightAuditCounts): array {
+            $assessments = $this->componentsInMemory($placement);
 
             $components = [];
 
@@ -61,6 +146,7 @@ final class AssessmentController extends Controller
                 $isEvaluator = match ($component) {
                     AssessmentComponent::Lapangan => $placement->supervisor_id !== null
                         && $placement->supervisor_id === $user->id
+                        && $user->place_id === $placement->place_id
                         && $user->can(PermissionEnum::AssessmentsField->value),
                     AssessmentComponent::Sekolah => $placement->teacher_id !== null
                         && $placement->teacher_id === $user->id
@@ -71,13 +157,27 @@ final class AssessmentController extends Controller
                     'name' => $assessment->name,
                     'weight' => $assessment->weight,
                     'score' => $assessment->score,
+                    'aspects' => $assessment->aspects,
+                    'note' => $assessment->note,
                     'status' => $assessment->status->value,
                     'finalized_at' => $assessment->finalized_at?->toDateTimeString(),
                     'evaluator' => $evaluator?->name,
                     'can_edit' => $assessment->status !== AssessmentStatus::Final
                         && ($canManage || $isEvaluator),
+                    'can_correct' => $canManage && $assessment->status === AssessmentStatus::Final,
                 ];
             }
+
+            $mergedAudits = $componentAuditsByPlacement->get($placement->id)
+                ->map(fn (AssessmentAudit $audit) => $this->componentAuditToArray($audit))
+                ->concat($weightAuditsByPlacement->get($placement->id)->map(fn (AssessmentWeightAudit $audit) => $this->weightAuditToArray($audit)))
+                ->sortByDesc(fn (array $row) => [(string) ($row['created_at'] ?? ''), (string) $row['key']])
+                ->values();
+
+            $auditsTotal = $assessments->sum(fn (Assessment $a) => (int) ($componentAuditCounts->get($a->id, 0)))
+                + (int) $weightAuditCounts->get($placement->id, 0);
+
+            $finalCount = $assessments->filter(fn (Assessment $a): bool => $a->status === AssessmentStatus::Final)->count();
 
             return [
                 'placement_id' => $placement->id,
@@ -89,28 +189,64 @@ final class AssessmentController extends Controller
                     'major' => $placement->student->major->name,
                 ],
                 'place' => $placement->place->name,
+                'academic_year' => $placement->academicYear?->name,
                 'status' => $placement->status->value,
                 'teacher_name' => $placement->teacher?->name,
                 'supervisor_name' => $placement->supervisor?->name,
                 'components' => $components,
-                'final' => AssessmentCalculator::forPlacement($placement),
-                'audits' => $audits->map(fn (AssessmentAudit $audit) => [
-                    'id' => $audit->id,
-                    'action' => $audit->action,
-                    'user' => $audit->user?->name,
-                    'old_score' => $audit->old_score,
-                    'new_score' => $audit->new_score,
-                    'old_status' => $audit->old_status,
-                    'new_status' => $audit->new_status,
-                    'created_at' => $audit->created_at?->toDateTimeString(),
-                ])->all(),
+                'final' => AssessmentCalculator::forAssessments($assessments->values()),
+                'progress' => [
+                    'final_count' => $finalCount,
+                    'total' => 2,
+                    'percent' => $finalCount * 50,
+                    'label' => match ($finalCount) {
+                        2 => 'Lengkap — kedua komponen final',
+                        1 => 'Sebagian final — menunggu 1 komponen',
+                        default => 'Belum ada komponen final',
+                    },
+                ],
+                'audits' => $mergedAudits->take(20)->all(),
+                'audits_total' => $auditsTotal,
             ];
         });
+
+        $optionScope = $canManage ? Placement::query() : Placement::visibleTo($user);
+        $filterOptionUsers = fn (string $column): array => User::whereIn(
+            'id',
+            (clone $optionScope)->whereNotNull($column)->distinct()->pluck($column),
+        )->orderBy('name')->get(['id', 'name'])
+            ->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])
+            ->values()->all();
 
         return Inertia::render('assessments/index', [
             'rows' => $rows,
             'canManage' => $canManage,
+            'filterOptions' => [
+                'teachers' => $filterOptionUsers('teacher_id'),
+                'supervisors' => $filterOptionUsers('supervisor_id'),
+            ],
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+            'filters' => [
+                'search' => $search,
+                'assessment_status' => in_array($assessmentStatus, ['belum', 'sebagian', 'lengkap'], true) ? $assessmentStatus : '',
+                'placement_status' => in_array($placementStatus, ['aktif', 'selesai'], true) ? $placementStatus : '',
+                'teacher_id' => $teacherId,
+                'supervisor_id' => $supervisorId,
+            ],
         ]);
+    }
+
+    public function audits(Request $request, Placement $placement): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $this->canViewPlacementAssessments($user, $placement), 403);
+
+        return response()->json($this->mergedHistoryPage($placement, max(1, (int) $request->input('page', 1))));
     }
 
     public function update(UpdateAssessmentRequest $request, Placement $placement, string $component): RedirectResponse
@@ -118,65 +254,124 @@ final class AssessmentController extends Controller
         $componentEnum = AssessmentComponent::tryFrom($component);
         abort_if($componentEnum === null, 404);
 
-        abort_unless(
-            in_array($placement->status, [PlacementStatus::Aktif, PlacementStatus::Selesai], true),
-            422,
-            'Penilaian hanya tersedia untuk penempatan aktif atau selesai.',
-        );
-        ArchiveGuard::ensureOpen($placement);
-
         $user = $request->user();
-        $canManage = $user->can(PermissionEnum::AssessmentsManage->value);
-
-        $isEvaluator = match ($componentEnum) {
-            AssessmentComponent::Lapangan => $placement->supervisor_id !== null
-                && $placement->supervisor_id === $user->id
-                && $user->can(PermissionEnum::AssessmentsField->value),
-            AssessmentComponent::Sekolah => $placement->teacher_id !== null
-                && $placement->teacher_id === $user->id
-                && $user->can(PermissionEnum::AssessmentsSchool->value),
-        };
-
-        abort_unless($canManage || $isEvaluator, 403);
-
-        /** @var Assessment $assessment */
-        $assessment = $this->ensureComponents($placement)->get($componentEnum->value);
-
-        abort_if(
-            $assessment->status === AssessmentStatus::Final,
-            422,
-            'Nilai komponen ini sudah final dan tidak dapat diubah.',
-        );
-
-        $oldScore = $assessment->score;
-        $oldStatus = $assessment->status->value;
         $status = AssessmentStatus::from($request->validated('status'));
+        $score = $request->validated('score');
+        $hasExpected = array_key_exists('expected_score', $request->validated());
+        $expectedScore = $request->validated('expected_score');
+        $aspects = $request->validated('aspects');
+        $note = trim((string) ($request->validated('note') ?? ''));
 
-        $assessment->update([
-            'score' => $request->validated('score'),
-            'status' => $status,
-            'finalized_at' => $status === AssessmentStatus::Final ? now() : null,
-        ]);
+        // Nilai, status, dan audit ditulis dalam satu transaksi dengan baris
+        // penempatan dan penilaian terkunci: finalisasi yang tumpang tindih
+        // terserialisasi, dan kegagalan audit me-rollback nilai (Q31-Q39).
+        $assessment = DB::transaction(function () use ($aspects, $componentEnum, $expectedScore, $hasExpected, $note, $placement, $score, $status, $user): Assessment {
+            $lockedPlacement = Placement::whereKey($placement->id)->lockForUpdate()->firstOrFail();
 
-        AssessmentAudit::create([
-            'assessment_id' => $assessment->id,
-            'user_id' => $user->id,
-            'action' => $status === AssessmentStatus::Final ? 'finalized' : 'saved',
-            'old_score' => $oldScore,
-            'new_score' => $assessment->score,
-            'old_status' => $oldStatus,
-            'new_status' => $status->value,
-        ]);
+            abort_unless(
+                in_array($lockedPlacement->status, [PlacementStatus::Aktif, PlacementStatus::Selesai], true),
+                422,
+                'Penilaian hanya tersedia untuk penempatan aktif atau selesai.',
+            );
+            ArchiveGuard::ensureOpen($lockedPlacement);
+
+            $canManage = $user->can(PermissionEnum::AssessmentsManage->value);
+            $isEvaluator = match ($componentEnum) {
+                AssessmentComponent::Lapangan => $lockedPlacement->supervisor_id !== null
+                    && $lockedPlacement->supervisor_id === $user->id
+                    && $user->place_id === $lockedPlacement->place_id
+                    && $user->can(PermissionEnum::AssessmentsField->value),
+                AssessmentComponent::Sekolah => $lockedPlacement->teacher_id !== null
+                    && $lockedPlacement->teacher_id === $user->id
+                    && $user->can(PermissionEnum::AssessmentsSchool->value),
+            };
+            abort_unless($canManage || $isEvaluator, 403);
+
+            /** @var Assessment $existing */
+            $existing = $this->ensureComponents($lockedPlacement)->get($componentEnum->value);
+            $lockedAssessment = Assessment::whereKey($existing->id)->lockForUpdate()->firstOrFail();
+
+            abort_if(
+                $lockedAssessment->status === AssessmentStatus::Final,
+                422,
+                'Nilai komponen ini sudah final dan tidak dapat diubah.',
+            );
+
+            if ($hasExpected && !$this->scoreMatches($expectedScore, $lockedAssessment->score)) {
+                throw ValidationException::withMessages([
+                    'score' => 'Data nilai sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.',
+                ]);
+            }
+
+            // Rubrik: bila aspek dikirim, nilai komponen dihitung server dari
+            // bobot aspek tetap dan nilai total dari klien harus cocok.
+            $storedAspects = null;
+            if (is_array($aspects) && $aspects !== []) {
+                try {
+                    $computed = AssessmentRubric::compute($aspects);
+                } catch (InvalidArgumentException $e) {
+                    throw ValidationException::withMessages(['aspects' => $e->getMessage()]);
+                }
+                if (number_format((float) $score, 2, '.', '') !== number_format($computed, 2, '.', '')) {
+                    throw ValidationException::withMessages([
+                        'score' => 'Nilai total tidak sesuai perhitungan rubrik ('.number_format($computed, 2, ',', '.').'). Muat ulang halaman, lalu coba lagi.',
+                    ]);
+                }
+                $storedAspects = [];
+                foreach (AssessmentRubric::keys() as $key) {
+                    $storedAspects[$key] = number_format((float) $aspects[$key], 2, '.', '');
+                }
+            }
+
+            $oldScore = $lockedAssessment->score;
+            $oldStatus = $lockedAssessment->status->value;
+
+            $lockedAssessment->update([
+                'score' => $score,
+                'status' => $status,
+                'finalized_at' => $status === AssessmentStatus::Final ? now() : null,
+                ...($storedAspects !== null ? ['aspects' => $storedAspects] : []),
+                ...($note !== '' || $storedAspects !== null ? ['note' => $note !== '' ? $note : null] : []),
+            ]);
+
+            AssessmentAudit::create([
+                'assessment_id' => $lockedAssessment->id,
+                'user_id' => $user->id,
+                'action' => $status === AssessmentStatus::Final ? 'finalized' : 'saved',
+                'old_score' => $oldScore,
+                'new_score' => $lockedAssessment->score,
+                'old_status' => $oldStatus,
+                'new_status' => $status->value,
+                'note' => $note !== '' ? $note : null,
+            ]);
+
+            return $lockedAssessment;
+        });
 
         if ($status === AssessmentStatus::Final) {
             $placement->loadMissing(['student.user', 'teacher', 'supervisor']);
             $componentLabel = $componentEnum->label();
+            $other = $componentEnum === AssessmentComponent::Lapangan
+                ? AssessmentComponent::Sekolah
+                : AssessmentComponent::Lapangan;
+            $otherLabel = $other->label();
+            $bothFinal = $placement->assessments()
+                ->where('component', $other->value)
+                ->where('status', AssessmentStatus::Final->value)
+                ->exists();
+
+            $studentBody = $bothFinal
+                ? "Nilai komponen {$componentLabel} Anda telah difinalkan. Kedua komponen sudah final — nilai akhir Anda sekarang tersedia di dashboard."
+                : "Nilai komponen {$componentLabel} Anda telah difinalkan. Nilai akhir belum tersedia karena komponen {$otherLabel} masih menunggu; nilai akhir akan tampil setelah komponen itu difinalkan.";
+            $counterpartBody = $bothFinal
+                ? "Nilai {$componentLabel} untuk {$placement->student->name} telah difinalkan. Kedua komponen sudah final, nilai akhir siswa sekarang tersedia."
+                : "Nilai {$componentLabel} untuk {$placement->student->name} telah difinalkan. Nilai akhir belum tersedia karena komponen {$otherLabel} masih menunggu.";
 
             Notifier::sendMany(
                 [$placement->student->user],
                 'assessment_finalized',
                 "Nilai {$componentLabel} difinalkan",
-                "Nilai komponen {$componentLabel} Anda telah difinalkan.",
+                $studentBody,
                 '/dashboard',
                 "assessment-finalized:{$assessment->id}",
                 $assessment->id,
@@ -192,7 +387,7 @@ final class AssessmentController extends Controller
                     $counterpart,
                     'assessment_finalized',
                     "Nilai {$componentLabel} difinalkan",
-                    "Nilai {$componentLabel} untuk {$placement->student->name} telah difinalkan.",
+                    $counterpartBody,
                     '/assessments',
                     "assessment-finalized:{$assessment->id}:{$counterpart->id}",
                     $assessment->id,
@@ -206,6 +401,95 @@ final class AssessmentController extends Controller
         );
     }
 
+    public function correct(CorrectAssessmentRequest $request, Placement $placement, string $component): RedirectResponse
+    {
+        $componentEnum = AssessmentComponent::tryFrom($component);
+        abort_if($componentEnum === null, 404);
+
+        $user = $request->user();
+        $score = $request->validated('score');
+        $reason = $request->validated('reason');
+        $hasExpected = array_key_exists('expected_score', $request->validated());
+        $expectedScore = $request->validated('expected_score');
+
+        // Koreksi resmi: hanya Admin; status tetap final dan audit finalisasi
+        // asli tidak diubah — koreksi dicatat sebagai audit 'corrected'
+        // baru beserta alasannya (Q41-Q43).
+        $assessment = DB::transaction(function () use ($componentEnum, $expectedScore, $hasExpected, $placement, $reason, $score, $user): Assessment {
+            $lockedPlacement = Placement::whereKey($placement->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless(
+                in_array($lockedPlacement->status, [PlacementStatus::Aktif, PlacementStatus::Selesai], true),
+                422,
+                'Koreksi penilaian hanya tersedia untuk penempatan aktif atau selesai.',
+            );
+            ArchiveGuard::ensureOpen($lockedPlacement);
+            abort_unless($user->can(PermissionEnum::AssessmentsManage->value), 403);
+
+            /** @var Assessment $existing */
+            $existing = $this->ensureComponents($lockedPlacement)->get($componentEnum->value);
+            $lockedAssessment = Assessment::whereKey($existing->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless(
+                $lockedAssessment->status === AssessmentStatus::Final,
+                422,
+                'Hanya nilai yang sudah final yang dapat dikoreksi.',
+            );
+
+            if ($hasExpected && !$this->scoreMatches($expectedScore, $lockedAssessment->score)) {
+                throw ValidationException::withMessages([
+                    'score' => 'Data nilai sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.',
+                ]);
+            }
+
+            $oldScore = $lockedAssessment->score;
+
+            $lockedAssessment->update(['score' => $score]);
+
+            AssessmentAudit::create([
+                'assessment_id' => $lockedAssessment->id,
+                'user_id' => $user->id,
+                'action' => 'corrected',
+                'old_score' => $oldScore,
+                'new_score' => $lockedAssessment->score,
+                'old_status' => AssessmentStatus::Final->value,
+                'new_status' => AssessmentStatus::Final->value,
+                'note' => $reason,
+            ]);
+
+            return $lockedAssessment;
+        });
+
+        $placement->loadMissing(['student.user', 'teacher', 'supervisor']);
+        $componentLabel = $componentEnum->label();
+        $sourceKey = "assessment-corrected:{$assessment->id}:".now()->format('YmdHisu');
+
+        if ($placement->student?->user !== null) {
+            Notifier::send(
+                $placement->student->user,
+                'assessment_corrected',
+                "Nilai {$componentLabel} dikoreksi",
+                "Nilai komponen {$componentLabel} Anda telah dikoreksi oleh Admin.",
+                '/dashboard',
+                "{$sourceKey}:{$placement->student->user->id}",
+                $assessment->id,
+            );
+        }
+
+        Notifier::sendMany(
+            [$placement->teacher, $placement->supervisor],
+            'assessment_corrected',
+            "Nilai {$componentLabel} dikoreksi",
+            "Nilai {$componentLabel} untuk {$placement->student->name} telah dikoreksi oleh Admin.",
+            '/assessments',
+            $sourceKey,
+            $assessment->id,
+            $user,
+        );
+
+        return back()->with('success', 'Nilai final dikoreksi.');
+    }
+
     public function updateWeights(Request $request, Placement $placement): RedirectResponse
     {
         abort_unless($request->user()?->can(PermissionEnum::AssessmentsManage->value), 403);
@@ -217,11 +501,10 @@ final class AssessmentController extends Controller
         );
         ArchiveGuard::ensureOpen($placement);
 
-        abort_if(
-            $placement->assessments()->where('status', AssessmentStatus::Final)->exists(),
-            422,
-            'Bobot tidak dapat diubah setelah ada komponen yang final.',
-        );
+        $unknown = array_diff(array_keys($request->all()), ['lapangan', 'sekolah', '_method']);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(array_fill_keys($unknown, 'Field ini tidak dikenali.'));
+        }
 
         /** @var array{lapangan: int, sekolah: int} $data */
         $data = $request->validate([
@@ -242,9 +525,32 @@ final class AssessmentController extends Controller
             throw ValidationException::withMessages(['lapangan' => 'Total bobot lapangan dan sekolah harus 100.']);
         }
 
-        $components = $this->ensureComponents($placement);
-        $components->get(AssessmentComponent::Lapangan->value)->update(['weight' => $data['lapangan']]);
-        $components->get(AssessmentComponent::Sekolah->value)->update(['weight' => $data['sekolah']]);
+        DB::transaction(function () use ($data, $placement, $request): void {
+            $lockedPlacement = Placement::whereKey($placement->id)->lockForUpdate()->firstOrFail();
+
+            abort_if(
+                $lockedPlacement->assessments()->where('status', AssessmentStatus::Final)->exists(),
+                422,
+                'Bobot tidak dapat diubah setelah ada komponen yang final.',
+            );
+
+            $components = $this->ensureComponents($lockedPlacement);
+            $oldLapangan = (int) $components->get(AssessmentComponent::Lapangan->value)->weight;
+            $oldSekolah = (int) $components->get(AssessmentComponent::Sekolah->value)->weight;
+            $components->get(AssessmentComponent::Lapangan->value)->update(['weight' => $data['lapangan']]);
+            $components->get(AssessmentComponent::Sekolah->value)->update(['weight' => $data['sekolah']]);
+
+            if ($oldLapangan !== (int) $data['lapangan'] || $oldSekolah !== (int) $data['sekolah']) {
+                AssessmentWeightAudit::create([
+                    'placement_id' => $lockedPlacement->id,
+                    'user_id' => $request->user()->id,
+                    'old_lapangan' => $oldLapangan,
+                    'old_sekolah' => $oldSekolah,
+                    'new_lapangan' => (int) $data['lapangan'],
+                    'new_sekolah' => (int) $data['sekolah'],
+                ]);
+            }
+        });
 
         $placement->loadMissing(['student', 'teacher', 'supervisor']);
         Notifier::sendMany(
@@ -259,6 +565,158 @@ final class AssessmentController extends Controller
         );
 
         return back()->with('success', 'Bobot penilaian diperbarui.');
+    }
+
+    /**
+     * Components from the already-loaded relation, synthesizing unsaved
+     * defaults for legacy placements without rows. Keeps GET read-only:
+     * rows are only created by the transactional write endpoints.
+     *
+     * @return Collection<string, Assessment>
+     */
+    private function componentsInMemory(Placement $placement): Collection
+    {
+        $existing = $placement->assessments
+            ->keyBy(fn (Assessment $assessment) => $assessment->component->value);
+
+        foreach (AssessmentComponent::cases() as $component) {
+            if ($existing->has($component->value)) {
+                continue;
+            }
+
+            $synthetic = new Assessment([
+                'placement_id' => $placement->id,
+                'component' => $component,
+                'name' => $component->defaultName(),
+                'weight' => $component->defaultWeight(),
+                'status' => AssessmentStatus::Draft,
+            ]);
+            $existing->put($component->value, $synthetic);
+        }
+
+        return $existing;
+    }
+
+    private function canViewPlacementAssessments(User $user, Placement $placement): bool
+    {
+        if ($user->can(PermissionEnum::AssessmentsManage->value)) {
+            return true;
+        }
+
+        if ($placement->teacher_id === $user->id && $user->can(PermissionEnum::AssessmentsSchool->value)) {
+            return true;
+        }
+
+        return $placement->supervisor_id === $user->id
+            && $user->place_id === $placement->place_id
+            && $user->can(PermissionEnum::AssessmentsField->value);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function componentAuditToArray(AssessmentAudit $audit): array
+    {
+        return [
+            'key' => "a-{$audit->id}",
+            'source' => 'assessment',
+            'id' => $audit->id,
+            'action' => $audit->action,
+            'user' => $audit->user?->name,
+            'old_score' => $audit->old_score,
+            'new_score' => $audit->new_score,
+            'old_status' => $audit->old_status,
+            'new_status' => $audit->new_status,
+            'note' => $audit->note,
+            'created_at' => $audit->created_at?->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function weightAuditToArray(AssessmentWeightAudit $audit): array
+    {
+        return [
+            'key' => "w-{$audit->id}",
+            'source' => 'weights',
+            'id' => $audit->id,
+            'action' => 'weights_updated',
+            'user' => $audit->user?->name,
+            'old_score' => null,
+            'new_score' => null,
+            'old_status' => null,
+            'new_status' => null,
+            'note' => "Bobot diubah: Lapangan {$audit->old_lapangan}% menjadi {$audit->new_lapangan}%, Sekolah {$audit->old_sekolah}% menjadi {$audit->new_sekolah}%.",
+            'created_at' => $audit->created_at?->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * One paginated, newest-first history merging component audits and
+     * weight audits for a placement (endpoint for rows beyond the first 20).
+     *
+     * @return array<string, mixed>
+     */
+    private function mergedHistoryPage(Placement $placement, int $page, int $perPage = 20): array
+    {
+        $componentQuery = AssessmentAudit::whereHas(
+            'assessment',
+            fn ($q) => $q->where('placement_id', $placement->id),
+        );
+        $weightQuery = AssessmentWeightAudit::where('placement_id', $placement->id);
+
+        $total = (clone $componentQuery)->count() + (clone $weightQuery)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+
+        // shortcut: merge lightweight id/timestamp stubs and slice one page;
+        // full rows are hydrated only for that page. Revisit with SQL UNION
+        // if histories ever reach tens of thousands per placement.
+        $stubs = (clone $componentQuery)->select(['id', 'created_at'])->get()
+            ->map(fn (AssessmentAudit $a) => ['source' => 'assessment', 'id' => $a->id, 'at' => $a->created_at?->timestamp ?? 0, 'seq' => $a->id])
+            ->concat((clone $weightQuery)->select(['id', 'created_at'])->get()
+                ->map(fn (AssessmentWeightAudit $a) => ['source' => 'weights', 'id' => $a->id, 'at' => $a->created_at?->timestamp ?? 0, 'seq' => 1000000000 + $a->id]))
+            ->sortByDesc(fn (array $row) => [$row['at'], $row['seq']])
+            ->values();
+
+        $slice = $stubs->slice(($page - 1) * $perPage, $perPage)->values();
+
+        $componentIds = $slice->where('source', 'assessment')->pluck('id')->all();
+        $weightIds = $slice->where('source', 'weights')->pluck('id')->all();
+
+        $componentAudits = $componentIds === [] ? collect() : AssessmentAudit::whereIn('id', $componentIds)
+            ->with('user:id,name')->get()->keyBy('id');
+        $weightAudits = $weightIds === [] ? collect() : AssessmentWeightAudit::whereIn('id', $weightIds)
+            ->with('user:id,name')->get()->keyBy('id');
+
+        $data = $slice->map(function (array $stub) use ($componentAudits, $weightAudits): ?array {
+            if ($stub['source'] === 'assessment') {
+                $audit = $componentAudits->get($stub['id']);
+
+                return $audit !== null ? $this->componentAuditToArray($audit) : null;
+            }
+
+            $audit = $weightAudits->get($stub['id']);
+
+            return $audit !== null ? $this->weightAuditToArray($audit) : null;
+        })->filter()->values()->all();
+
+        return [
+            'data' => $data,
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'last_page' => $lastPage,
+            'total' => $total,
+        ];
+    }
+
+    private function scoreMatches(mixed $expected, mixed $current): bool
+    {
+        if ($expected === null || $current === null) {
+            return $expected === null && $current === null;
+        }
+
+        return number_format((float) $expected, 2, '.', '') === number_format((float) $current, 2, '.', '');
     }
 
     /**

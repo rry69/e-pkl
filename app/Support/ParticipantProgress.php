@@ -33,9 +33,11 @@ use Illuminate\Support\Carbon;
  *   behind the pro-rata share of the target for the elapsed period.
  * - normal: none of the above.
  *
- * shortcut: rows are computed in PHP from four grouped queries over the
- * scoped placements (no N+1, no per-row queries). Fine at school scale; if
- * placement counts grow an order of magnitude, move this to SQL aggregates.
+ * Cheap placement/student filters (search, teacher, place, year, status)
+ * are pushed into the placement query so aggregates only run for matched
+ * placements; the derived condition filter stays in PHP over the computed
+ * rows. Attendance is counted with grouped SQL aggregates — rows() runs a
+ * fixed handful of queries regardless of placement/attendance counts.
  */
 final class ParticipantProgress
 {
@@ -47,14 +49,27 @@ final class ParticipantProgress
 
     /**
      * @param  Builder<Placement>  $placementScope  Permission-scoped placements; only aktif/selesai are monitored.
+     * @param  array{search?: string, teacher_id?: int|null, place_id?: int|null, academic_year_id?: int|null, status?: string|null}  $filters  Cheap SQL-pushdown filters only (already validated + scope-checked by the caller); condition is derived, never pushed down.
      * @return list<array<string, mixed>> Rows sorted worst-condition first.
      */
-    public static function rows(Builder $placementScope, Carbon $today): array
+    public static function rows(Builder $placementScope, Carbon $today, array $filters = []): array
     {
         $todayStr = $today->toDateString();
 
+        $statusFilter = $filters['status'] ?? null;
+
         $placements = (clone $placementScope)
             ->whereIn('status', [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value])
+            ->when($statusFilter !== null, fn (Builder $q) => $q->where('status', $statusFilter))
+            ->when(($filters['teacher_id'] ?? null) !== null, fn (Builder $q) => $q->where('teacher_id', $filters['teacher_id']))
+            ->when(($filters['place_id'] ?? null) !== null, fn (Builder $q) => $q->where('place_id', $filters['place_id']))
+            ->when(($filters['academic_year_id'] ?? null) !== null, fn (Builder $q) => $q->where('academic_year_id', $filters['academic_year_id']))
+            ->when(($filters['search'] ?? '') !== '', function (Builder $q) use ($filters): void {
+                $term = '%'.$filters['search'].'%';
+                $q->whereHas('student', fn (Builder $student) => $student
+                    ->where('name', 'like', $term)
+                    ->orWhere('nis', 'like', $term));
+            })
             ->with(['student:id,name,nis', 'place:id,name'])
             ->get(['id', 'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id', 'status', 'start_date', 'end_date']);
 
@@ -67,24 +82,46 @@ final class ParticipantProgress
         $workDays = PklSettings::workDays();
         $holidays = PklSettings::holidays();
 
-        // Attendance inside each placement's own period, up to today.
+        // Attendance counted per placement in ONE grouped query instead of
+        // hydrating every daily row. Only effective workdays (configured
+        // workdays minus holidays) inside each placement's own period, up
+        // to today, count. Attendance covered by an approved leave is
+        // excluded here because the leave expansion below already settles
+        // those dates as present (AttendanceDay precedence; attendances
+        // are unique per placement+date, so counts == distinct dates).
         // DATE() normalises placements.start_date (a datetime on some
         // drivers) so plain string comparison stays correct everywhere.
-        $attendanceStats = Attendance::query()
-            ->join('placements', 'placements.id', '=', 'attendances.placement_id')
-            ->whereIn('attendances.placement_id', $ids)
-            ->whereRaw('attendances.date >= DATE(placements.start_date)')
-            ->whereRaw('attendances.date <= DATE(placements.end_date)')
-            ->where('attendances.date', '<=', $todayStr)
-            ->selectRaw(
-                'attendances.placement_id as placement_id,'
-                ." SUM(CASE WHEN attendances.check_in_status = '".AttendanceStatus::Hadir->value."' THEN 1 ELSE 0 END) as hadir,"
-                ." SUM(CASE WHEN attendances.check_in_status = '".AttendanceStatus::Terlambat->value."' THEN 1 ELSE 0 END) as terlambat,"
-                ." SUM(CASE WHEN attendances.check_in_status IN ('".AttendanceStatus::LuarRadius->value."', '".AttendanceStatus::PerluKoreksi->value."') THEN 1 ELSE 0 END) as anomalies"
-            )
-            ->groupBy('attendances.placement_id')
-            ->get()
-            ->keyBy('placement_id');
+        $holidaySet = array_flip($holidays);
+        $effectiveDates = [];
+        $minStart = $placements->min('start_date');
+        if ($minStart !== null) {
+            for ($cursor = Carbon::parse($minStart->toDateString()); $cursor->lte($today); $cursor->addDay()) {
+                if (in_array($cursor->dayOfWeek, $workDays, true) && ! isset($holidaySet[$cursor->toDateString()])) {
+                    $effectiveDates[] = $cursor->toDateString();
+                }
+            }
+        }
+
+        $attendanceAgg = collect();
+        if ($effectiveDates !== []) {
+            $leaveCovered = "EXISTS (SELECT 1 FROM leaves WHERE leaves.placement_id = attendances.placement_id AND leaves.status = '".ApprovalStatus::Disetujui->value."' AND leaves.start_date <= attendances.date AND leaves.end_date >= attendances.date)";
+            $presentStatuses = "'".AttendanceStatus::Hadir->value."', '".AttendanceStatus::Terlambat->value."'";
+
+            $attendanceAgg = Attendance::query()
+                ->join('placements', 'placements.id', '=', 'attendances.placement_id')
+                ->whereIn('attendances.placement_id', $ids)
+                ->whereIn('attendances.date', $effectiveDates)
+                ->whereRaw('attendances.date >= DATE(placements.start_date)')
+                ->whereRaw('attendances.date <= DATE(placements.end_date)')
+                ->selectRaw(
+                    'attendances.placement_id,'
+                    ." SUM(CASE WHEN attendances.check_in_status IN ({$presentStatuses}) AND NOT {$leaveCovered} THEN 1 ELSE 0 END) as present_nonleave,"
+                    ." SUM(CASE WHEN attendances.check_in_status NOT IN ({$presentStatuses}) AND NOT {$leaveCovered} THEN 1 ELSE 0 END) as anomaly_nonleave"
+                )
+                ->groupBy('attendances.placement_id')
+                ->get()
+                ->keyBy('placement_id');
+        }
 
         // Approved leave workdays inside the elapsed window (per placement).
         $approvedLeaves = Leave::query()
@@ -144,7 +181,7 @@ final class ParticipantProgress
             ->all();
 
         $rows = $placements->map(function (Placement $placement) use (
-            $attendanceStats, $approvedLeaves, $journalStats, $targets,
+            $attendanceAgg, $approvedLeaves, $journalStats, $targets,
             $assessedIds, $completedIds, $todayAttendanceIds, $today, $todayStr, $workDays, $holidays
         ): array {
             $start = Carbon::parse($placement->start_date->toDateString());
@@ -154,27 +191,33 @@ final class ParticipantProgress
             $expectedDays = self::countWorkDays($start, $elapsedEnd, $workDays, $holidays);
             $totalDays = self::countWorkDays($start, $end, $workDays, $holidays);
 
-            $att = $attendanceStats->get($placement->id);
-            $attAttrs = $att?->getAttributes() ?? [];
-            $presentAtt = (int) ($attAttrs['hadir'] ?? 0) + (int) ($attAttrs['terlambat'] ?? 0);
-            $anomalies = (int) ($attAttrs['anomalies'] ?? 0);
+            // One count per effective workday, AttendanceDay precedence:
+            // approved leave settles a date before any attendance row on
+            // it; non-workdays and holidays never settle a date.
+            $isEffectiveWorkday = fn (Carbon $date): bool => in_array($date->dayOfWeek, $workDays, true)
+                && ! in_array($date->toDateString(), $holidays, true);
 
-            $leaveDays = 0;
+            $presentDates = [];
             foreach ($approvedLeaves->get($placement->id, collect()) as $leave) {
                 $from = Carbon::parse($leave->start_date->toDateString());
-                $to = Carbon::parse($leave->end_date->toDateString());
                 if ($from->lt($start)) {
                     $from = $start->copy();
                 }
+                $to = Carbon::parse($leave->end_date->toDateString());
                 if ($to->gt($elapsedEnd)) {
                     $to = $elapsedEnd->copy();
                 }
-                if ($from->lte($to)) {
-                    $leaveDays += self::countWorkDays($from, $to, $workDays, $holidays);
+                for ($cursor = $from->copy(); $cursor->lte($to); $cursor->addDay()) {
+                    if ($isEffectiveWorkday($cursor)) {
+                        $presentDates[$cursor->toDateString()] = true;
+                    }
                 }
             }
 
-            $presentDays = $presentAtt + $leaveDays;
+            $aggAttrs = $attendanceAgg->get($placement->id)?->getAttributes() ?? [];
+
+            $presentDays = count($presentDates) + (int) ($aggAttrs['present_nonleave'] ?? 0);
+            $anomalies = (int) ($aggAttrs['anomaly_nonleave'] ?? 0);
             // Today with no record yet is BelumCheckIn (AttendanceDay), not
             // alpha — only past workdays without a record count as alpha.
             $hasTodayRecord = in_array($placement->id, $todayAttendanceIds, true);
@@ -199,6 +242,9 @@ final class ParticipantProgress
             $pending = (int) ($jAttrs['pending'] ?? 0);
             $rejected = (int) ($jAttrs['rejected'] ?? 0);
             $target = (int) ($targets[$placement->id] ?? 0);
+        if ($target <= 0) {
+            $target = max(0, (int) config('pkl.journal_target_default', 0));
+        }
 
             $assessmentStatus = in_array($placement->id, $completedIds, true)
                 ? 'completed'
@@ -301,6 +347,83 @@ final class ParticipantProgress
             ->values();
 
         return array_values($sorted->all());
+    }
+
+    /**
+     * Count of bermasalah placements in a scope, without any dashboard
+     * filters. Used by the Action Center when the visible monitoring list
+     * is filtered, so the indicator always reflects the whole scope.
+     *
+     * @param  Builder<Placement>  $placementScope
+     */
+    public static function problemCount(Builder $placementScope, Carbon $today): int
+    {
+        $count = 0;
+        foreach (self::rows($placementScope, $today) as $row) {
+            if (($row['condition'] ?? null) === self::CONDITION_PROBLEM) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Aggregate rows() output for the monitoring summary. Totals cover
+     * every row passed in (callers pass the filtered set before pagination),
+     * so per-condition counts always add up to the total.
+     *
+     * @param  iterable<array<string, mixed>>  $rows
+     * @return array{total: int, alpha_days_total: int, journals_validated_total: int, journals_target_total: int, by_condition: array<string, array{condition: string, label: string, count: int, alpha_days: int, journals_validated: int, journals_target: int}>}
+     */
+    public static function summary(iterable $rows): array
+    {
+        $byCondition = [];
+        foreach ([self::CONDITION_PROBLEM, self::CONDITION_ATTENTION, self::CONDITION_NORMAL] as $condition) {
+            $byCondition[$condition] = [
+                'condition' => $condition,
+                'label' => match ($condition) {
+                    self::CONDITION_PROBLEM => 'Bermasalah',
+                    self::CONDITION_ATTENTION => 'Perlu perhatian',
+                    default => 'Normal',
+                },
+                'count' => 0,
+                'alpha_days' => 0,
+                'journals_validated' => 0,
+                'journals_target' => 0,
+            ];
+        }
+
+        $total = 0;
+        $alphaTotal = 0;
+        $validatedTotal = 0;
+        $targetTotal = 0;
+
+        foreach ($rows as $row) {
+            $total++;
+            $alpha = (int) ($row['attendance']['alpha_days'] ?? 0);
+            $validated = (int) ($row['journals']['validated'] ?? 0);
+            $target = (int) ($row['journals']['target'] ?? 0);
+            $alphaTotal += $alpha;
+            $validatedTotal += $validated;
+            $targetTotal += $target;
+
+            $condition = $row['condition'] ?? null;
+            if (isset($byCondition[$condition])) {
+                $byCondition[$condition]['count']++;
+                $byCondition[$condition]['alpha_days'] += $alpha;
+                $byCondition[$condition]['journals_validated'] += $validated;
+                $byCondition[$condition]['journals_target'] += $target;
+            }
+        }
+
+        return [
+            'total' => $total,
+            'alpha_days_total' => $alphaTotal,
+            'journals_validated_total' => $validatedTotal,
+            'journals_target_total' => $targetTotal,
+            'by_condition' => $byCondition,
+        ];
     }
 
     /**

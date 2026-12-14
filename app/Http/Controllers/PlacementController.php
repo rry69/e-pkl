@@ -50,8 +50,8 @@ class PlacementController extends Controller
                         ->when($activeYear, fn ($query) => $query->where('academic_year_id', $activeYear->id))
                         ->whereIn('status', ['aktif', 'selesai'])->count()),
                 ])->values(),
-            'teachers' => User::role('guru')->orderBy('name')->get(['id', 'name']),
-            'supervisors' => User::role('pembimbing_lapangan')->orderBy('name')->get(['id', 'name', 'place_id']),
+            'teachers' => User::role('guru')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'supervisors' => User::role('pembimbing_lapangan')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'place_id']),
             'canApprove' => (bool) $user->can('placements.approve'),
             'canManage' => (bool) $user->can('placements.manage'),
             'canManageTarget' => (bool) $user->can('journal_targets.manage'),

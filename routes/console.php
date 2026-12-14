@@ -8,6 +8,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('pkl:retry-failed-notifications')->everyFifteenMinutes();
+
 if (config('pkl.daily_reminder_enabled')) {
     Schedule::command('pkl:daily-reminders')->dailyAt('08:00');
 }

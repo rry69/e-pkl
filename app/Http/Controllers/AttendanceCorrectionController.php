@@ -6,17 +6,15 @@ use App\Enums\ApprovalStatus;
 use App\Enums\AttendanceStatus;
 use App\Http\Requests\Attendance\DecideCorrectionRequest;
 use App\Http\Requests\Attendance\StoreCorrectionRequest;
-use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
-use App\Models\Leave;
 use App\Models\Placement;
 use App\Models\User;
 use App\Support\ArchiveGuard;
+use App\Support\AttendanceRequestService;
 use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -122,60 +120,29 @@ final class AttendanceCorrectionController extends Controller
         $this->authorizeDecide($user, $correction->placement);
         ArchiveGuard::ensureOpen($correction->placement);
 
-        DB::transaction(function () use ($correction, $user, $request) {
-            $locked = AttendanceCorrection::where('id', $correction->id)->lockForUpdate()->firstOrFail();
+        // Validasi, keputusan, dan perubahan absensi berjalan atomik di service.
+        $decided = AttendanceRequestService::approveCorrection($user, $correction, $request->input('decision_note'));
 
-            if ($locked->status !== ApprovalStatus::Diajukan) {
-                abort(422, 'Pengajuan koreksi ini sudah diputuskan sebelumnya.');
-            }
-
-            $locked->update([
-                'status' => ApprovalStatus::Disetujui,
-                'decided_by' => $user->id,
-                'decided_at' => now(),
-                'decision_note' => $request->input('decision_note'),
-            ]);
-
-            // updateOrCreate attendance row to Hadir, source = correction, keeping existing check_in_at/check_out_at if any
-            $att = Attendance::where('placement_id', $locked->placement_id)
-                ->whereDate('date', $locked->date)
-                ->first();
-
-            if ($att) {
-                $att->update([
-                    'check_in_status' => AttendanceStatus::Hadir,
-                    'source' => 'correction',
-                ]);
-            } else {
-                Attendance::create([
-                    'placement_id' => $locked->placement_id,
-                    'date' => $locked->date,
-                    'check_in_status' => AttendanceStatus::Hadir,
-                    'source' => 'correction',
-                ]);
-            }
-        });
-
-        $student = $correction->placement->student;
+        $student = $decided->placement->student;
         $studentUser = $student->user;
-        $dateLabel = $correction->date->translatedFormat('d M Y');
+        $dateLabel = $decided->date->translatedFormat('d M Y');
         Notifier::send(
             $studentUser,
             'correction_approved',
             'Koreksi absensi disetujui',
             "Pengajuan koreksi absensi tanggal {$dateLabel} telah disetujui.",
             '/attendance',
-            "correction-decided:{$correction->id}:approved",
-            $correction->id,
+            "correction-decided:{$decided->id}:approved",
+            $decided->id,
         );
         Notifier::sendMany(
-            [$correction->placement->supervisor],
+            [$decided->placement->supervisor],
             'correction_approved',
             'Koreksi absensi disetujui',
             "{$student->name} — koreksi absensi tanggal {$dateLabel} telah disetujui.",
             '/attendance/review',
-            "correction-decided:{$correction->id}:approved",
-            $correction->id,
+            "correction-decided:{$decided->id}:approved",
+            $decided->id,
             $user,
         );
 
@@ -189,24 +156,11 @@ final class AttendanceCorrectionController extends Controller
         $this->authorizeDecide($user, $correction->placement);
         ArchiveGuard::ensureOpen($correction->placement);
 
-        DB::transaction(function () use ($correction, $user, $request) {
-            $locked = AttendanceCorrection::where('id', $correction->id)->lockForUpdate()->firstOrFail();
+        $decided = AttendanceRequestService::rejectCorrection($user, $correction, $request->input('decision_note'));
 
-            if ($locked->status !== ApprovalStatus::Diajukan) {
-                abort(422, 'Pengajuan koreksi ini sudah diputuskan sebelumnya.');
-            }
-
-            $locked->update([
-                'status' => ApprovalStatus::Ditolak,
-                'decided_by' => $user->id,
-                'decided_at' => now(),
-                'decision_note' => $request->input('decision_note'),
-            ]);
-        });
-
-        $student = $correction->placement->student;
+        $student = $decided->placement->student;
         $studentUser = $student->user;
-        $dateLabel = $correction->date->translatedFormat('d M Y');
+        $dateLabel = $decided->date->translatedFormat('d M Y');
         $note = $request->input('decision_note') ? " Catatan: {$request->input('decision_note')}" : '';
         Notifier::send(
             $studentUser,
@@ -214,17 +168,17 @@ final class AttendanceCorrectionController extends Controller
             'Koreksi absensi ditolak',
             "Pengajuan koreksi absensi tanggal {$dateLabel} ditolak.{$note}",
             '/attendance',
-            "correction-decided:{$correction->id}:rejected",
-            $correction->id,
+            "correction-decided:{$decided->id}:rejected",
+            $decided->id,
         );
         Notifier::sendMany(
-            [$correction->placement->supervisor],
+            [$decided->placement->supervisor],
             'correction_rejected',
             'Koreksi absensi ditolak',
             "{$student->name} — koreksi absensi tanggal {$dateLabel} ditolak.{$note}",
             '/attendance/review',
-            "correction-decided:{$correction->id}:rejected",
-            $correction->id,
+            "correction-decided:{$decided->id}:rejected",
+            $decided->id,
             $user,
         );
 
@@ -245,33 +199,26 @@ final class AttendanceCorrectionController extends Controller
         return Storage::disk('local')->response($correction->attachment_path);
     }
 
+    private function canDecideSubmission(User $user, Placement $placement): bool
+    {
+        return $placement->canBeDecidedBy($user);
+    }
+
+    private function canViewSubmission(User $user, Placement $placement): bool
+    {
+        return $user->can('placements.manage')
+            || $placement->student->user_id === $user->id
+            || $placement->teacher_id === $user->id
+            || $placement->supervisor_id === $user->id;
+    }
+
     private function authorizeDecide(User $user, Placement $placement): void
     {
-        if ($user->can('placements.manage')) {
-            return;
-        }
-
-        if ($user->hasRole('guru') && $placement->teacher_id === $user->id) {
-            return;
-        }
-
-        abort(403, 'Anda tidak berwenang memutuskan pengajuan untuk penempatan ini.');
+        abort_unless($this->canDecideSubmission($user, $placement), 403, 'Anda tidak berwenang memutuskan pengajuan untuk penempatan ini.');
     }
 
     private function authorizeViewAttachment(User $user, Placement $placement): void
     {
-        if ($user->can('placements.manage')) {
-            return;
-        }
-
-        if ($placement->student->user_id === $user->id) {
-            return;
-        }
-
-        if ($placement->teacher_id === $user->id || $placement->supervisor_id === $user->id) {
-            return;
-        }
-
-        abort(403, 'Tidak memiliki akses ke lampiran ini.');
+        abort_unless($this->canViewSubmission($user, $placement), 403, 'Tidak memiliki akses ke lampiran ini.');
     }
 }

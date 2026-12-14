@@ -23,7 +23,7 @@ final class JournalProgress
             ->where('status', JournalStatus::Divalidasi)
             ->count();
 
-        return self::make((int) ($placement->journalTarget?->target ?? 0), $validated);
+        return self::make(self::effectiveTarget($placement->journalTarget?->target), $validated);
     }
 
     /**
@@ -50,7 +50,7 @@ final class JournalProgress
         return $placements
             ->mapWithKeys(fn (Placement $placement) => [
                 $placement->id => self::make(
-                    (int) ($targets[$placement->id] ?? 0),
+                    self::effectiveTarget($targets[$placement->id] ?? null),
                     (int) ($counts[$placement->id] ?? 0),
                 ),
             ])
@@ -60,6 +60,13 @@ final class JournalProgress
     /**
      * @return array{target: int, validated_count: int, percentage: int, remaining: int}
      */
+    private static function effectiveTarget(?int $target): int
+    {
+        $target = (int) $target;
+
+        return $target > 0 ? $target : max(0, (int) config('pkl.journal_target_default', 0));
+    }
+
     private static function make(int $target, int $validated): array
     {
         return [

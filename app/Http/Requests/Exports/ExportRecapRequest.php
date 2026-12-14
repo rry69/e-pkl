@@ -4,6 +4,7 @@ namespace App\Http\Requests\Exports;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\JournalStatus;
+use App\Enums\PlacementStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +28,9 @@ class ExportRecapRequest extends FormRequest
             'major_id' => ['nullable', 'integer', 'exists:majors,id'],
             'place_id' => ['nullable', 'integer', 'exists:places,id'],
             'student_id' => ['nullable', 'integer', 'exists:students,id'],
+            'teacher_id' => ['nullable', 'integer', 'exists:users,id'],
+            'supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'status' => ['nullable', Rule::enum(PlacementStatus::class)],
             'attendance_status' => ['nullable', Rule::enum(AttendanceStatus::class)],
             'journal_status' => ['nullable', Rule::enum(JournalStatus::class)],
             'types' => ['nullable', 'array', 'min:1'],

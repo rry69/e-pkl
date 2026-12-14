@@ -16,6 +16,7 @@ export type User = {
     must_change_password: boolean;
     role: Role | null;
     permissions: string[];
+    is_student: boolean;
     [key: string]: unknown;
 };
 

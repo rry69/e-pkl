@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, FileText, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
@@ -55,6 +55,7 @@ type Props = {
     progress: JournalProgress;
     canWrite: boolean;
     isReadOnly: boolean;
+    highlightJournalId?: number | null;
 };
 
 const badgeStatus = (status: Journal['status']): 'active' | 'inactive' | 'warning' =>
@@ -67,8 +68,13 @@ const statusLabel: Record<Journal['status'], string> = {
 const isEditable = (status: Journal['status']): boolean => status === 'menunggu' || status === 'ditolak';
 const formatDate = (value: string): string => `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
 
-export default function JournalsIndex({ placement, journals, progress, canWrite, isReadOnly }: Props) {
+export default function JournalsIndex({ placement, journals, progress, canWrite, isReadOnly, highlightJournalId = null }: Props) {
     const [open, setOpen] = useState<'create' | 'edit' | null>(null);
+    useEffect(() => {
+        if (highlightJournalId) {
+            document.getElementById(`journal-${highlightJournalId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [highlightJournalId]);
     const [selected, setSelected] = useState<Journal | null>(null);
     const create = useForm<{ date: string; title: string; description: string; photos: File[] }>({
         date: '', title: '', description: '', photos: [],
@@ -128,7 +134,7 @@ export default function JournalsIndex({ placement, journals, progress, canWrite,
                     <p className="mt-1 text-muted-foreground">
                         {progress.validated_count} dari {progress.target} jurnal tervalidasi ({progress.percentage}%)
                         {progress.remaining > 0 ? ` · ${progress.remaining} jurnal lagi` : ' · Target tercapai'}.
-                    </p>
+                    <span className="mt-1 block text-xs">Dihitung dari jumlah jurnal tervalidasi, bukan hari kegiatan. Jurnal tambahan tetap dapat dikirim setelah target tercapai.</span></p>
                 ) : (
                     <p className="mt-1 text-muted-foreground">Target belum ditetapkan. Progres tetap dihitung dari jurnal yang divalidasi.</p>
                 )}
@@ -147,7 +153,7 @@ export default function JournalsIndex({ placement, journals, progress, canWrite,
                 </div>
             ) : (
                 <div className="grid gap-4">
-                    {journals.data.map((journal) => <article key={journal.id} className="rounded-xl border bg-card p-4 shadow-xs">
+                    {journals.data.map((journal) => <article key={journal.id} id={`journal-${journal.id}`} className={`rounded-xl border bg-card p-4 shadow-xs${highlightJournalId === journal.id ? ' ring-2 ring-primary' : ''}`}> 
                         <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                                 <h2 className="font-semibold">{journal.title}</h2>

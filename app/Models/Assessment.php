@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int $weight
  * @property string|null $score
+ * @property array<string, string>|null $aspects
+ * @property string|null $note
  * @property AssessmentStatus $status
  * @property Carbon|null $finalized_at
  * @property Carbon|null $created_at
@@ -25,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property-read Placement $placement
  * @property-read Collection<int, AssessmentAudit> $audits
  */
-#[Fillable(['placement_id', 'component', 'name', 'weight', 'score', 'status', 'finalized_at'])]
+#[Fillable(['placement_id', 'component', 'name', 'weight', 'score', 'aspects', 'note', 'status', 'finalized_at'])]
 class Assessment extends Model
 {
     protected function casts(): array
@@ -35,6 +37,7 @@ class Assessment extends Model
             'status' => AssessmentStatus::class,
             'weight' => 'integer',
             'score' => 'decimal:2',
+            'aspects' => 'array',
             'finalized_at' => 'datetime',
         ];
     }

@@ -41,6 +41,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Journal> $journals
  * @property-read JournalTarget|null $journalTarget
  * @property-read Collection<int, Assessment> $assessments
+ * @property-read Collection<int, AssessmentWeightAudit> $weightAudits
+ * @property-read \App\Models\AcademicYear|null $academicYear
  * @property-read Collection<int, Document> $documents
  */
 #[Fillable([
@@ -98,6 +100,12 @@ class Placement extends Model
         return $this->belongsTo(User::class, 'decided_by');
     }
 
+    public function canBeDecidedBy(User $user): bool
+    {
+        return $user->can('placements.manage')
+            || ($user->hasRole('guru') && $this->teacher_id === $user->id);
+    }
+
     /** @return HasMany<Attendance, $this> */
     public function attendances(): HasMany
     {
@@ -134,6 +142,12 @@ class Placement extends Model
         return $this->hasMany(Assessment::class);
     }
 
+    /** @return HasMany<AssessmentWeightAudit, $this> */
+    public function weightAudits(): HasMany
+    {
+        return $this->hasMany(AssessmentWeightAudit::class);
+    }
+
     /** @return HasMany<Document, $this> */
     public function documents(): HasMany
     {
@@ -147,18 +161,11 @@ class Placement extends Model
             return;
         }
 
-        if ($user->hasRole('guru')) {
-            $query->where('teacher_id', $user->id);
-
-            return;
-        }
-
-        if ($user->hasRole('pembimbing_lapangan')) {
-            $query->where('supervisor_id', $user->id);
-
-            return;
-        }
-
-        $query->whereRaw('1 = 0');
+        // Visibility follows assignment (teacher_id/supervisor_id), whatever role the user has.
+        // Edit rights are checked separately at each endpoint.
+        $query->where(function (Builder $query) use ($user): void {
+            $query->where('teacher_id', $user->id)
+                ->orWhere('supervisor_id', $user->id);
+        });
     }
 }

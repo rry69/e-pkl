@@ -590,7 +590,7 @@ class DashboardTest extends TestCase
                 ->where('assigned.cumulative.terlambat', 1));
     }
 
-    public function test_dashboard_cache_assigned_tidak_stale_saat_permission_manage_dicabut(): void
+    public function test_dashboard_assigned_guru_tetap_terbatas_meski_memiliki_permission_manage(): void
     {
         $user = User::factory()->create();
         $user->assignRole('guru');
@@ -602,13 +602,14 @@ class DashboardTest extends TestCase
         $other = $this->placement();
         Attendance::factory()->create(['placement_id' => $other->id, 'date' => today()->toDateString(), 'check_in_status' => AttendanceStatus::Terlambat]);
 
-        // placements.manage makes visibleTo() return every placement, but the
-        // user has no dashboard.view_all, so the scope stays "assigned".
+        // placements.manage must not widen the assigned scope: without
+        // dashboard.view_all a guru only ever sees their own placements,
+        // with or without the permission (so revoking it changes nothing).
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('assigned.cumulative.total_placements', 2));
+                ->where('assigned.cumulative.total_placements', 1));
 
         $user->syncPermissions([]);
 

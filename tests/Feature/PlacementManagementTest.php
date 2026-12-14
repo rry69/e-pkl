@@ -381,6 +381,103 @@ class PlacementManagementTest extends TestCase
             );
     }
 
+    public function test_inactive_teacher_and_supervisor_cannot_be_assigned_and_are_not_offered(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $place = Place::factory()->create(['quota' => 3]);
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $inactiveTeacher = User::factory()->inactive()->create();
+        $inactiveTeacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $inactiveSupervisor = User::factory()->inactive()->create(['place_id' => $place->id]);
+        $inactiveSupervisor->assignRole('pembimbing_lapangan');
+
+        $placement = Placement::create([
+            'student_id' => $student->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan, 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)->get(route('placements.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('teachers', 1)->has('supervisors', 1));
+
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $inactiveTeacher->id, 'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasErrors('teacher_id');
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $teacher->id, 'supervisor_id' => $inactiveSupervisor->id,
+        ])->assertSessionHasErrors('supervisor_id');
+        $this->assertSame(PlacementStatus::Diajukan, $placement->fresh()->status);
+
+        $this->actingAs($admin)->patch("/placements/{$placement->id}/approve", [
+            'teacher_id' => $teacher->id, 'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(PlacementStatus::Aktif, $placement->fresh()->status);
+
+        $payload = ['start_date' => $year->start_date, 'end_date' => $year->end_date];
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", [
+            ...$payload, 'teacher_id' => $inactiveTeacher->id, 'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasErrors('teacher_id');
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", [
+            ...$payload, 'teacher_id' => $teacher->id, 'supervisor_id' => $inactiveSupervisor->id,
+        ])->assertSessionHasErrors('supervisor_id');
+        $this->assertSame($teacher->id, $placement->fresh()->teacher_id);
+        $this->assertSame($supervisor->id, $placement->fresh()->supervisor_id);
+    }
+
+    public function test_reassignment_is_blocked_after_a_final_component(): void
+    {
+        $year = AcademicYear::factory()->active()->create();
+        $place = Place::factory()->create(['quota' => 3]);
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        $otherTeacher = User::factory()->create();
+        $otherTeacher->assignRole('guru');
+        $supervisor = User::factory()->create(['place_id' => $place->id]);
+        $supervisor->assignRole('pembimbing_lapangan');
+        $otherSupervisor = User::factory()->create(['place_id' => $place->id]);
+        $otherSupervisor->assignRole('pembimbing_lapangan');
+
+        $placement = Placement::create([
+            'student_id' => $student->id, 'place_id' => $place->id, 'academic_year_id' => $year->id,
+            'teacher_id' => $teacher->id, 'supervisor_id' => $supervisor->id,
+            'status' => PlacementStatus::Aktif, 'start_date' => $year->start_date, 'end_date' => $year->end_date,
+        ]);
+        $payload = fn (int $teacherId, int $supervisorId): array => [
+            'start_date' => $year->start_date, 'end_date' => $year->end_date,
+            'teacher_id' => $teacherId, 'supervisor_id' => $supervisorId,
+        ];
+
+        // Sebelum ada komponen final, pergantian guru masih boleh.
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", $payload($otherTeacher->id, $supervisor->id))
+            ->assertSessionHasNoErrors();
+        $this->assertSame($otherTeacher->id, $placement->fresh()->teacher_id);
+
+        $this->actingAs($admin)
+            ->patch("/placements/{$placement->id}/assessments/sekolah", ['score' => 90, 'status' => 'final'])
+            ->assertRedirect();
+
+        // Setelah final, guru maupun pembimbing tidak bisa diganti.
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", $payload($teacher->id, $supervisor->id))
+            ->assertSessionHasErrors('teacher_id');
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", $payload($otherTeacher->id, $otherSupervisor->id))
+            ->assertSessionHasErrors('supervisor_id');
+        $this->assertSame($otherTeacher->id, $placement->fresh()->teacher_id);
+        $this->assertSame($supervisor->id, $placement->fresh()->supervisor_id);
+
+        // Update tanpa mengganti penugasan tetap boleh.
+        $this->actingAs($admin)->patch("/placements/{$placement->id}", $payload($otherTeacher->id, $supervisor->id))
+            ->assertSessionHasNoErrors();
+    }
+
     private function role(string $name): Role
     {
         return Role::findByName($name);

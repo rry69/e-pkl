@@ -16,12 +16,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $new_score
  * @property string|null $old_status
  * @property string|null $new_status
+ * @property string|null $note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Assessment $assessment
  * @property-read User|null $user
  */
-#[Fillable(['assessment_id', 'user_id', 'action', 'old_score', 'new_score', 'old_status', 'new_status'])]
+#[Fillable(['assessment_id', 'user_id', 'action', 'old_score', 'new_score', 'old_status', 'new_status', 'note'])]
 class AssessmentAudit extends Model
 {
     /** @return BelongsTo<Assessment, $this> */

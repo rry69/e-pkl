@@ -7,6 +7,7 @@ use App\Http\Requests\Journals\RejectJournalRequest;
 use App\Http\Requests\Journals\StoreJournalRequest;
 use App\Http\Requests\Journals\UpdateJournalRequest;
 use App\Models\Journal;
+use App\Models\JournalAudit;
 use App\Models\Placement;
 use App\Models\User;
 use App\Support\ArchiveGuard;
@@ -28,15 +29,7 @@ final class JournalController extends Controller
     public function index(Request $request): Response
     {
         $student = $request->user()?->student;
-        if (! $student) {
-            return Inertia::render('journals/index', [
-                'placement' => null,
-                'journals' => new LengthAwarePaginator([], 0, 15),
-                'progress' => ['target' => 0, 'validated_count' => 0, 'percentage' => 0, 'remaining' => 0],
-                'canWrite' => false,
-                'isReadOnly' => true,
-            ]);
-        }
+        abort_unless($student !== null, 403, 'Akses hanya untuk siswa.');
 
         $placement = $student->placements()
             ->with(['place'])
@@ -51,6 +44,7 @@ final class JournalController extends Controller
                 'progress' => ['target' => 0, 'validated_count' => 0, 'percentage' => 0, 'remaining' => 0],
                 'canWrite' => false,
                 'isReadOnly' => true,
+                'highlightJournalId' => $request->integer('highlight') ?: null,
             ]);
         }
 
@@ -77,6 +71,7 @@ final class JournalController extends Controller
             'progress' => JournalProgress::forPlacement($placement),
             'canWrite' => ! $isReadOnly,
             'isReadOnly' => $isReadOnly,
+            'highlightJournalId' => $request->integer('highlight') ?: null,
         ]);
     }
 
@@ -84,17 +79,36 @@ final class JournalController extends Controller
     {
         $user = $request->user();
         abort_unless($user && ($user->can('journals.review') || $user->can('journals.comment')), 403);
+        abort_unless($user->hasRole(['guru', 'pembimbing_lapangan']), 403, 'Hanya guru pembimbing atau pembimbing lapangan yang dapat mengakses review jurnal.');
 
-        $visiblePlacements = Placement::visibleTo($user)->get(['id']);
+        // Journal review only ever lists the user's own assignments; the
+        // placements.manage shortcut in Placement::visibleTo() must not widen it.
+        $visiblePlacements = Placement::query()
+            ->where(function ($query) use ($user): void {
+                if ($user->hasRole('guru')) {
+                    $query->where('teacher_id', $user->id);
+                }
+                if ($user->hasRole('pembimbing_lapangan')) {
+                    $query->orWhere('supervisor_id', $user->id);
+                }
+            })
+            ->get(['id']);
         $visiblePlacementIds = $visiblePlacements->pluck('id');
 
         $query = Journal::whereIn('placement_id', $visiblePlacementIds)
-            ->with(['placement.student', 'placement.place', 'reviewer', 'comments.commenter']);
+            ->with(['placement.student', 'placement.place', 'placement.academicYear', 'placement.teacher:id,name', 'placement.supervisor:id,name', 'reviewer', 'rejecter', 'comments.commenter', 'audits.user:id,name']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
-        if ($request->filled('date')) {
+        if ($request->filled('date_from') || $request->filled('date_to')) {
+            if ($request->filled('date_from')) {
+                $query->whereDate('date', '>=', $request->input('date_from'));
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('date', '<=', $request->input('date_to'));
+            }
+        } elseif ($request->filled('date')) {
             $query->whereDate('date', $request->input('date'));
         }
         if ($request->filled('student_id')) {
@@ -103,7 +117,34 @@ final class JournalController extends Controller
             });
         }
 
-        $journals = $query->latest('date')->latest('id')->paginate(20)->withQueryString();
+        $rows = $query->latest('date')->latest('id')->get();
+
+        // shortcut: all filtered rows ship once; the client slices per_page
+        // so next/prev swap instantly with no request (same pattern as
+        // DashboardController::participantPage). If a reviewer's journals
+        // reach the thousands, paginate server-side again instead.
+        $journals = new LengthAwarePaginator(
+            $rows,
+            $rows->count(),
+            20,
+            1,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        $journals->through(function (Journal $journal) use ($user): Journal {
+            $placement = $journal->placement;
+            $journal->setAttribute('can_review', $placement !== null
+                && $user->hasRole('guru')
+                && $placement->teacher_id === $user->id
+                && $placement->academicYear?->isArchived() !== true);
+
+            $journal->setAttribute('can_comment', $placement !== null
+                && $user->hasRole('pembimbing_lapangan')
+                && $placement->supervisor_id === $user->id
+                && $placement->academicYear?->isArchived() !== true);
+
+            return $journal;
+        });
 
         $students = Placement::whereIn('id', $visiblePlacementIds)
             ->with('student:id,name')
@@ -120,11 +161,16 @@ final class JournalController extends Controller
             'filters' => [
                 'status' => (string) ($request->input('status') ?? ''),
                 'date' => (string) ($request->input('date') ?? ''),
+                'date_from' => (string) ($request->input('date_from') ?? ''),
+                'date_to' => (string) ($request->input('date_to') ?? ''),
                 'student_id' => (string) ($request->input('student_id') ?? ''),
             ],
             'progress' => JournalProgress::forPlacements($visiblePlacements),
+            'pendingCount' => Journal::whereIn('placement_id', $visiblePlacementIds)
+                ->where('status', JournalStatus::Menunggu)->count(),
             'canReview' => (bool) $user->can('journals.review'),
             'canComment' => (bool) $user->can('journals.comment'),
+            'currentUserId' => $user->id,
         ]);
     }
 
@@ -164,6 +210,12 @@ final class JournalController extends Controller
             'description' => $request->input('description'),
             'photos' => ! empty($photoPaths) ? $photoPaths : null,
             'status' => JournalStatus::Menunggu,
+        ]);
+
+        JournalAudit::create([
+            'journal_id' => $journal->id,
+            'user_id' => $student->user_id,
+            'action' => 'submitted',
         ]);
 
         $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
@@ -212,6 +264,12 @@ final class JournalController extends Controller
             'review_note' => null,
             'reviewed_by' => null,
             'reviewed_at' => null,
+        ]);
+
+        JournalAudit::create([
+            'journal_id' => $journal->id,
+            'user_id' => $user?->id,
+            'action' => $wasRejected ? 'resubmitted' : 'edited',
         ]);
 
         if ($wasRejected) {
@@ -273,11 +331,19 @@ final class JournalController extends Controller
                 abort(422, 'Jurnal ini sudah diproses sebelumnya.');
             }
 
+            ArchiveGuard::ensureOpen($locked->placement);
+
             $locked->update([
                 'status' => JournalStatus::Divalidasi,
                 'reviewed_by' => $user->id,
                 'reviewed_at' => now(),
                 'review_note' => null,
+            ]);
+
+            JournalAudit::create([
+                'journal_id' => $locked->id,
+                'user_id' => $user->id,
+                'action' => 'validated',
             ]);
 
             return $locked;
@@ -290,7 +356,7 @@ final class JournalController extends Controller
             'journal_validated',
             'Jurnal divalidasi',
             "Jurnal tanggal {$dateLabel} telah divalidasi.",
-            '/journals',
+            "/journals?highlight={$journal->id}",
             "journal-validated:{$journal->id}",
             $journal->id,
         );
@@ -312,11 +378,23 @@ final class JournalController extends Controller
                 abort(422, 'Jurnal ini sudah diproses sebelumnya.');
             }
 
+            ArchiveGuard::ensureOpen($locked->placement);
+
             $locked->update([
                 'status' => JournalStatus::Ditolak,
                 'reviewed_by' => $user->id,
                 'reviewed_at' => now(),
                 'review_note' => $request->input('review_note'),
+                'rejection_note' => $request->input('review_note'),
+                'rejection_by' => $user->id,
+                'rejection_at' => now(),
+            ]);
+
+            JournalAudit::create([
+                'journal_id' => $locked->id,
+                'user_id' => $user->id,
+                'action' => 'rejected',
+                'note' => $request->input('review_note'),
             ]);
 
             return $locked;
@@ -330,7 +408,7 @@ final class JournalController extends Controller
             'journal_rejected',
             'Jurnal ditolak',
             "Jurnal tanggal {$dateLabel} ditolak.{$note}",
-            '/journals',
+            "/journals?highlight={$journal->id}",
             "journal-rejected:{$journal->id}",
             $journal->id,
         );
@@ -362,10 +440,6 @@ final class JournalController extends Controller
 
     private function authorizeReview(User $user, Placement $placement): void
     {
-        if ($user->can('placements.manage')) {
-            return;
-        }
-
         if ($user->hasRole('guru') && $placement->teacher_id === $user->id) {
             return;
         }
@@ -375,10 +449,6 @@ final class JournalController extends Controller
 
     private function authorizeViewPhoto(User $user, Placement $placement): void
     {
-        if ($user->can('placements.manage')) {
-            return;
-        }
-
         if ($placement->student->user_id === $user->id) {
             return;
         }

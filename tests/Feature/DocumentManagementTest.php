@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -107,6 +108,7 @@ class DocumentManagementTest extends TestCase
 
         $certificate = Document::where('type', 'sertifikat')->first();
         $this->assertNotNull($certificate);
+        $this->assertStringStartsWith('001/PKL-SERT/', $certificate->number);
         $this->assertSame('84', $certificate->snapshot['assessment']['final_score']);
         $this->assertSame('Final', $certificate->snapshot['assessment']['final_status']);
         $this->assertSame(60, $certificate->snapshot['assessment']['field_weight']);
@@ -132,6 +134,22 @@ class DocumentManagementTest extends TestCase
             $documents[0]->snapshot['student']['name'],
         );
         $this->assertSame('Nama Baru', $documents[1]->snapshot['student']['name']);
+        $this->assertNull($documents[0]->reissued_from_id);
+        $this->assertSame($documents[0]->id, $documents[1]->reissued_from_id);
+        $this->assertDatabaseHas('document_audits', [
+            'document_id' => $documents[1]->id,
+            'user_id' => $admin->id,
+            'action' => 'reissued',
+        ]);
+        // Old file must survive reissue untouched.
+        Storage::disk('local')->assertExists($documents[0]->file_path);
+        $this->assertSame($documents[0]->file_hash, hash('sha256', (string) Storage::disk('local')->get($documents[0]->file_path)));
+        // Participant is notified on first issue and again on reissue.
+        $bodies = $placement->student->user->notifications()->get()
+            ->pluck('data')->where('type', 'document_issued')->pluck('body');
+        $this->assertCount(2, $bodies);
+        $this->assertTrue($bodies->contains(fn (string $body): bool => str_contains($body, $documents[1]->number) && str_contains($body, 'diterbitkan ulang')));
+        $this->assertTrue($bodies->contains(fn (string $body): bool => str_contains($body, $documents[0]->number) && str_contains($body, $documents[0]->snapshot['document']['issued_date'])));
     }
 
     public function test_visibility_and_permissions(): void
@@ -177,11 +195,49 @@ class DocumentManagementTest extends TestCase
             ->get("/documents/{$document->id}/download")
             ->assertOk();
 
+        $this->actingAs($supervisor)
+            ->get('/documents')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('documents/index')
+                ->has('rows', 1)
+                ->where('rows.0.placement_id', $placement->id)
+            );
+
         $studentUser = $placement->student->user;
         $studentUser->assignRole('peserta');
         $this->actingAs($studentUser)->get('/documents')->assertForbidden();
+        $this->actingAs($studentUser)
+            ->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
+            ->assertForbidden();
+        $this->actingAs($studentUser)
+            ->get("/documents/{$document->id}/download")
+            ->assertForbidden();
 
-        $this->actingAs($admin)->get('/documents')->assertOk();
+        $this->actingAs($admin)
+            ->get('/documents')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('documents/index')
+                ->has('rows', 2)
+            );
+
+        $dualRole = User::factory()->create();
+        $dualRole->assignRole('guru');
+        $dualRole->assignRole('pembimbing_lapangan');
+        $supervisedOnly = $this->makePlacement([
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $dualRole->id,
+        ]);
+
+        $this->actingAs($dualRole)
+            ->get('/documents')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('documents/index')
+                ->has('rows', 1)
+                ->where('rows.0.placement_id', $supervisedOnly->id)
+            );
     }
 
     public function test_download_records_audit(): void
@@ -196,6 +252,8 @@ class DocumentManagementTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
+        $expectedFilename = Str::slug($document->type->label().'-'.$placement->student->name.'-'.str_replace('/', '-', $document->number)).'.pdf';
+        $this->assertStringContainsString('attachment; filename='.$expectedFilename, (string) $response->headers->get('Content-Disposition'));
         $this->assertDatabaseHas('document_audits', [
             'document_id' => $document->id,
             'user_id' => $admin->id,
@@ -217,6 +275,102 @@ class DocumentManagementTest extends TestCase
         $this->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
             ->assertStatus(422);
         $this->get("/documents/{$document->id}/download")->assertOk();
+    }
+
+    public function test_download_rejects_corrupt_or_missing_file(): void
+    {
+        $admin = $this->makeAdmin();
+        $placement = $this->makePlacement();
+        $this->actingAs($admin)
+            ->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
+            ->assertRedirect();
+        $document = Document::first();
+
+        Storage::disk('local')->put($document->file_path, 'corrupt');
+        $this->get("/documents/{$document->id}/download")->assertStatus(409);
+        $this->assertDatabaseMissing('document_audits', [
+            'document_id' => $document->id,
+            'action' => 'downloaded',
+        ]);
+
+        Storage::disk('local')->delete($document->file_path);
+        $this->get("/documents/{$document->id}/download")->assertNotFound();
+        $this->assertDatabaseMissing('document_audits', [
+            'document_id' => $document->id,
+            'action' => 'downloaded',
+        ]);
+    }
+
+    public function test_pdf_page_sizes_match_document_type(): void
+    {
+        $admin = $this->makeAdmin();
+        $placement = $this->makePlacement();
+        $this->actingAs($admin)
+            ->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
+            ->assertRedirect();
+        $letter = Document::where('type', 'surat_pengantar')->first();
+        [$letterWidth, $letterHeight] = $this->mediaBox((string) Storage::disk('local')->get($letter->file_path));
+        $this->assertEqualsWithDelta(595.28, $letterWidth, 1.0);
+        $this->assertEqualsWithDelta(841.89, $letterHeight, 1.0);
+
+        $completed = $this->makePlacement(['status' => 'selesai']);
+        $this->finalizeAssessments($completed);
+        $this->actingAs($admin)
+            ->post("/placements/{$completed->id}/documents", ['type' => 'surat_selesai'])
+            ->assertRedirect();
+        $this->actingAs($admin)
+            ->post("/placements/{$completed->id}/documents", ['type' => 'sertifikat'])
+            ->assertRedirect();
+
+        $completion = Document::where('type', 'surat_selesai')->first();
+        [$completionWidth, $completionHeight] = $this->mediaBox((string) Storage::disk('local')->get($completion->file_path));
+        $this->assertEqualsWithDelta(595.28, $completionWidth, 1.0);
+        $this->assertEqualsWithDelta(841.89, $completionHeight, 1.0);
+
+        $certificate = Document::where('type', 'sertifikat')->first();
+        [$certWidth, $certHeight] = $this->mediaBox((string) Storage::disk('local')->get($certificate->file_path));
+        $this->assertEqualsWithDelta(841.89, $certWidth, 1.0);
+        $this->assertEqualsWithDelta(595.28, $certHeight, 1.0);
+    }
+
+    public function test_document_file_is_not_accessible_via_direct_storage_url(): void
+    {
+        $admin = $this->makeAdmin();
+        $placement = $this->makePlacement();
+        $this->actingAs($admin)
+            ->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
+            ->assertRedirect();
+        $document = Document::first();
+
+        $this->get('/storage/'.$document->file_path)->assertForbidden();
+    }
+
+    public function test_download_is_throttled_to_ten_per_minute(): void
+    {
+        $admin = $this->makeAdmin();
+        $placement = $this->makePlacement();
+        $this->actingAs($admin)
+            ->post("/placements/{$placement->id}/documents", ['type' => 'surat_pengantar'])
+            ->assertRedirect();
+        $document = Document::first();
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->get("/documents/{$document->id}/download")->assertOk();
+        }
+
+        $this->get("/documents/{$document->id}/download")->assertStatus(429);
+    }
+
+    /** @return array{0: float, 1: float} */
+    private function mediaBox(string $pdf): array
+    {
+        $this->assertSame(
+            1,
+            preg_match('/MediaBox\s*\[\s*0(?:\.0+)?\s+0(?:\.0+)?\s+([\d.]+)\s+([\d.]+)\s*\]/', $pdf, $matches),
+            'MediaBox tidak ditemukan di PDF.',
+        );
+
+        return [(float) $matches[1], (float) $matches[2]];
     }
 
     public function test_invalid_type_is_rejected(): void

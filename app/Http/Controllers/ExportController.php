@@ -15,11 +15,13 @@ use App\Models\Major;
 use App\Models\Place;
 use App\Models\Student;
 use App\Support\RecapExportData;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
-use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -37,24 +39,15 @@ final class ExportController extends Controller
         'Judul', 'Status Validasi', 'Catatan Review', 'Validator', 'Waktu Validasi',
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user?->can(PermissionEnum::ExportsView->value), 403);
+        abort_unless(
+            $user?->can(PermissionEnum::ExportsView->value) || $user?->can(PermissionEnum::ReportsView->value),
+            403,
+        );
 
-        $visible = RecapExportData::placements($user, []);
-
-        return Inertia::render('exports/index', [
-            'options' => [
-                'academicYears' => AcademicYear::orderByDesc('start_date')->get(['id', 'name']),
-                'classrooms' => Classroom::orderBy('name')->get(['id', 'name']),
-                'majors' => Major::orderBy('name')->get(['id', 'name']),
-                'places' => Place::whereIn('id', (clone $visible)->select('place_id'))->orderBy('name')->get(['id', 'name']),
-                'students' => Student::whereIn('id', (clone $visible)->select('student_id'))->orderBy('name')->get(['id', 'name']),
-                'attendanceStatuses' => collect(AttendanceStatus::cases())->map(fn (AttendanceStatus $status) => ['value' => $status->value, 'label' => $status->label()])->values(),
-                'journalStatuses' => collect(JournalStatus::cases())->map(fn (JournalStatus $status) => ['value' => $status->value, 'label' => $status->label()])->values(),
-            ],
-        ]);
+        return redirect()->route('reports.index', $request->query());
     }
 
     public function download(ExportRecapRequest $request): BinaryFileResponse|RedirectResponse
@@ -70,12 +63,7 @@ final class ExportController extends Controller
         $journals = in_array('journal', $types, true) ? RecapExportData::journals($placements, $filters) : null;
 
         if (($attendance['rows'] ?? []) === [] && ($journals['rows'] ?? []) === []) {
-            Inertia::flash('toast', [
-                'type' => 'warning',
-                'message' => 'Tidak ada data pada filter tersebut. File tidak dibuat.',
-            ]);
-
-            return to_route('exports.index');
+            return $this->emptyResultRedirect($filters);
         }
 
         $meta = [
@@ -132,6 +120,73 @@ final class ExportController extends Controller
         $fileName = 'rekap-pkl-'.Carbon::now('Asia/Jakarta')->format('Ymd-His').'.xlsx';
 
         return Excel::download(new RecapWorkbookExport($sheets), $fileName);
+    }
+
+    public function downloadPdf(ExportRecapRequest $request): Response|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null, 403);
+
+        $filters = $request->validated();
+        $types = $filters['types'] ?? ['attendance', 'journal'];
+        $placements = RecapExportData::placements($user, $filters)->get();
+
+        $attendance = in_array('attendance', $types, true) ? RecapExportData::attendance($placements, $filters) : null;
+        $journals = in_array('journal', $types, true) ? RecapExportData::journals($placements, $filters) : null;
+
+        if (($attendance['rows'] ?? []) === [] && ($journals['rows'] ?? []) === []) {
+            return $this->emptyResultRedirect($filters);
+        }
+
+        $html = view('exports.recap-pdf', [
+            'period' => $this->periodLabel($filters),
+            'filter' => $this->filterLabel($filters),
+            'printed_at' => Carbon::now('Asia/Jakarta')->format('d/m/Y H:i'),
+            'attendance' => $attendance,
+            'journals' => $journals,
+            'attendance_headings' => self::ATTENDANCE_HEADINGS,
+            'journal_headings' => self::JOURNAL_HEADINGS,
+            'attendance_summary' => $attendance === null ? null : [
+                'Total baris: '.$attendance['totals']['total'],
+                'Hadir: '.$attendance['totals'][AttendanceStatus::Hadir->value]
+                    .' · Terlambat: '.$attendance['totals'][AttendanceStatus::Terlambat->value]
+                    .' · Luar Radius: '.$attendance['totals'][AttendanceStatus::LuarRadius->value]
+                    .' · Perlu Koreksi: '.$attendance['totals'][AttendanceStatus::PerluKoreksi->value],
+            ],
+            'journal_summary' => $journals === null ? null : [
+                'Total baris: '.$journals['totals']['total'],
+                'Divalidasi: '.$journals['totals'][JournalStatus::Divalidasi->value]
+                    .' · Menunggu: '.$journals['totals'][JournalStatus::Menunggu->value]
+                    .' · Ditolak: '.$journals['totals'][JournalStatus::Ditolak->value],
+            ],
+        ])->render();
+
+        $options = new Options;
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('isHtml5ParserEnabled', true);
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        $fileName = 'rekap-pkl-'.Carbon::now('Asia/Jakarta')->format('Ymd-His').'.pdf';
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$fileName.'"',
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function emptyResultRedirect(array $filters): RedirectResponse
+    {
+        Inertia::flash('toast', [
+            'type' => 'warning',
+            'message' => 'Tidak ada data pada filter tersebut. File tidak dibuat.',
+        ]);
+
+        return to_route('reports.index', collect($filters)->except('types')->all());
     }
 
     /**

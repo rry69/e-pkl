@@ -10,6 +10,7 @@ use App\Models\Leave;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Support\AttendanceDay;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -148,6 +149,17 @@ final class MonitoringController extends Controller
 
     public function show(Request $request, Placement $placement): Response
     {
+        return Inertia::render('monitoring/show', $this->detailPayload($request, $placement));
+    }
+
+    public function detail(Request $request, Placement $placement): JsonResponse
+    {
+        return response()->json($this->detailPayload($request, $placement));
+    }
+
+    /** @return array<string, mixed> */
+    private function detailPayload(Request $request, Placement $placement): array
+    {
         $user = $request->user();
         abort_unless($user && $user->can('monitoring.view'), 403);
 
@@ -221,12 +233,12 @@ final class MonitoringController extends Controller
             'alpha' => collect($days)->filter(fn ($d) => in_array($d['status'], [DailyStatus::Alpha->value, DailyStatus::LuarRadius->value, DailyStatus::PerluKoreksi->value], true))->count(),
         ];
 
-        return Inertia::render('monitoring/show', [
+        return [
             'date' => $date->toDateString(),
             'placement' => $placement->load(['student.classroom', 'student.major', 'place', 'teacher', 'supervisor']),
             'days' => $days,
             'summary' => $summary,
             'canDecide' => (bool) $user->can('attendance.decide'),
-        ]);
+        ];
     }
 }

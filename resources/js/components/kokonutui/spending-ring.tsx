@@ -52,6 +52,8 @@ export interface SpendingRingProps {
   currency?: string;
   format?: "currency" | "number";
   unit?: string;
+  /** Hide the per-category change line in the ring center. */
+  hideChange?: boolean;
   className?: string;
 }
 
@@ -146,6 +148,7 @@ export default function SpendingRing({
   currency = "USD",
   format = "currency",
   unit = "",
+  hideChange = false,
   className,
 }: SpendingRingProps) {
   const [selected, setSelected] = useState(0);
@@ -502,18 +505,20 @@ export default function SpendingRing({
             <p className="mt-0.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
               {share.toFixed(0)}% of total
             </p>
-            <p
-              className={cn(
-                "mt-0.5 text-xs tabular-nums",
-                change > 0 && "text-rose-600 dark:text-rose-400",
-                change < 0 && "text-emerald-600 dark:text-emerald-400",
-                change === 0 && "text-zinc-400 dark:text-zinc-500"
-              )}
-            >
-              {change === 0
-                ? "Same as last month"
-                : `${change > 0 ? "▲" : "▼"} ${Math.abs(change).toFixed(1)}% vs last month`}
-            </p>
+            {!hideChange && (
+              <p
+                className={cn(
+                  "mt-0.5 text-xs tabular-nums",
+                  change > 0 && "text-rose-600 dark:text-rose-400",
+                  change < 0 && "text-emerald-600 dark:text-emerald-400",
+                  change === 0 && "text-zinc-400 dark:text-zinc-500"
+                )}
+              >
+                {change === 0
+                  ? "Same as last month"
+                  : `${change > 0 ? "▲" : "▼"} ${Math.abs(change).toFixed(1)}% vs last month`}
+              </p>
+            )}
           </div>
         </div>
       </div>

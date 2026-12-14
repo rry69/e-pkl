@@ -17,6 +17,7 @@ use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\AttendanceDay;
+use App\Support\AttendanceRequestService;
 use App\Support\Geo;
 use Carbon\CarbonInterface;
 use Database\Seeders\RolePermissionSeeder;
@@ -24,9 +25,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 use Tests\TestCase;
 
 class AttendanceManagementTest extends TestCase
@@ -496,7 +499,10 @@ class AttendanceManagementTest extends TestCase
             'status' => ApprovalStatus::Diajukan,
         ]);
 
-        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertRedirect();
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve", [
+            'decision_note' => 'Sudah diverifikasi.',
+            'placement_id' => 999999,
+        ])->assertRedirect();
 
         $fresh = $row->fresh();
         $this->assertSame(AttendanceStatus::Hadir, $fresh->check_in_status);
@@ -506,15 +512,20 @@ class AttendanceManagementTest extends TestCase
         $this->assertSame(150, $fresh->check_in_distance);
         $this->assertSame(ApprovalStatus::Disetujui, $correction->fresh()->status);
         $this->assertSame($ctx['teacher']->id, $correction->fresh()->decided_by);
+        $this->assertNotNull($correction->fresh()->decided_at);
+        $this->assertSame('Sudah diverifikasi.', $correction->fresh()->decision_note);
+        $this->assertSame($ctx['placement']->id, $correction->fresh()->placement_id);
     }
 
     public function test_correction_rejection_requires_a_note(): void
     {
         $this->freeze();
         $ctx = $this->participant();
+        $row = $this->attendanceRow($ctx['placement'], '2026-12-02', AttendanceStatus::LuarRadius, '2026-12-02 07:10:00');
         $correction = AttendanceCorrection::factory()->create([
             'placement_id' => $ctx['placement']->id,
             'date' => '2026-12-02',
+            'attendance_id' => $row->id,
         ]);
 
         $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/reject")->assertSessionHasErrors('decision_note');
@@ -522,6 +533,35 @@ class AttendanceManagementTest extends TestCase
 
         $this->assertSame(ApprovalStatus::Ditolak, $correction->fresh()->status);
         $this->assertSame('Bukti tidak cukup.', $correction->fresh()->decision_note);
+        $this->assertSame($ctx['teacher']->id, $correction->fresh()->decided_by);
+        $this->assertNotNull($correction->fresh()->decided_at);
+
+        $freshRow = $row->fresh();
+        $this->assertSame(AttendanceStatus::LuarRadius, $freshRow->check_in_status);
+        $this->assertSame('gps', $freshRow->source);
+        $this->assertSame('2026-12-02 07:10:00', $freshRow->check_in_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_leave_rejection_requires_a_note_and_persists_decision_fields(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $leave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-02',
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/reject")->assertSessionHasErrors('decision_note');
+        $this->assertSame(ApprovalStatus::Diajukan, $leave->fresh()->status);
+
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/reject", ['decision_note' => 'Dokumen kurang.'])->assertRedirect();
+
+        $fresh = $leave->fresh();
+        $this->assertSame(ApprovalStatus::Ditolak, $fresh->status);
+        $this->assertSame($ctx['teacher']->id, $fresh->decided_by);
+        $this->assertNotNull($fresh->decided_at);
+        $this->assertSame('Dokumen kurang.', $fresh->decision_note);
     }
 
     public function test_two_correction_approvals_cannot_both_win(): void
@@ -670,12 +710,13 @@ class AttendanceManagementTest extends TestCase
         $leave = Leave::factory()->create([
             'placement_id' => $ctx['placement']->id,
             'type' => LeaveType::Izin,
-            'start_date' => '2026-12-03',
+            'start_date' => '2026-12-02',
             'end_date' => '2026-12-03',
         ]);
 
         $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/approve")->assertRedirect();
 
+        $this->assertSame(DailyStatus::Izin, AttendanceDay::resolve($ctx['placement'], Carbon::parse('2026-12-02'), null, $leave->fresh()));
         $this->assertSame(DailyStatus::Izin, AttendanceDay::resolve($ctx['placement'], Carbon::parse('2026-12-03'), null, $leave->fresh()));
         $this->actingAs($ctx['user'])->post('/attendance/check-in', $this->gps())->assertSessionHasErrors('attendance');
         $this->actingAs($ctx['user'])->get('/attendance')->assertInertia(fn (Assert $page) => $page
@@ -727,6 +768,7 @@ class AttendanceManagementTest extends TestCase
         $this->actingAs($this->outsider())->get("/leaves/{$leave->id}/attachment")->assertForbidden();
         $this->actingAs($ctx['user'])->get("/leaves/{$leave->id}/attachment")->assertOk();
         $this->actingAs($ctx['teacher'])->get("/leaves/{$leave->id}/attachment")->assertOk();
+        $this->actingAs($ctx['supervisor'])->get("/leaves/{$leave->id}/attachment")->assertOk();
 
         $this->actingAs($ctx['user'])->post('/leaves', [
             'type' => LeaveType::Sakit->value,
@@ -734,6 +776,13 @@ class AttendanceManagementTest extends TestCase
             'end_date' => '2026-11-29',
             'reason' => 'Sakit.',
             'attachment' => UploadedFile::fake()->create('surat.txt', 10, 'text/plain'),
+        ])->assertSessionHasErrors('attachment');
+        $this->actingAs($ctx['user'])->post('/leaves', [
+            'type' => LeaveType::Sakit->value,
+            'start_date' => '2026-11-30',
+            'end_date' => '2026-11-30',
+            'reason' => 'Sakit.',
+            'attachment' => UploadedFile::fake()->create('surat.pdf', 5121, 'application/pdf'),
         ])->assertSessionHasErrors('attachment');
     }
 
@@ -762,6 +811,14 @@ class AttendanceManagementTest extends TestCase
             $this->actingAs($ctx['supervisor'])->patch($url)->assertForbidden();
             $this->actingAs($ctx['user'])->patch($url)->assertForbidden();
         }
+
+        foreach (["/attendance/corrections/{$correction->id}/reject", "/leaves/{$leave->id}/reject"] as $url) {
+            $this->actingAs($otherTeacher)->patch($url, ['decision_note' => 'Bukti tidak cukup.'])->assertForbidden();
+            $this->actingAs($ctx['supervisor'])->patch($url, ['decision_note' => 'Bukti tidak cukup.'])->assertForbidden();
+            $this->actingAs($ctx['user'])->patch($url, ['decision_note' => 'Bukti tidak cukup.'])->assertForbidden();
+        }
+
+        $this->actingAs($ctx['user'])->get('/attendance/review')->assertForbidden();
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -794,6 +851,277 @@ class AttendanceManagementTest extends TestCase
             ->component('attendance/review')
             ->where('canDecide', false)
             ->where('isReadOnly', true));
+    }
+
+    public function test_review_pending_counts_follow_visible_scope_and_archived_year_disables_decide(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $other = $this->participant();
+
+        $pendingCorrection = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+        AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-01',
+            'status' => ApprovalStatus::Disetujui,
+            'decided_by' => $ctx['teacher']->id,
+            'decided_at' => '2026-12-01 09:00:00',
+            'decision_note' => 'Sudah dicek.',
+        ]);
+        $pendingLeave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-02',
+        ]);
+        Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-01',
+        ]);
+        $rejectedLeave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-11-30',
+            'end_date' => '2026-11-30',
+            'status' => ApprovalStatus::Ditolak,
+            'decided_by' => $ctx['teacher']->id,
+            'decided_at' => '2026-11-30 08:00:00',
+            'decision_note' => 'Bukti belum cukup.',
+        ]);
+        // Pending submissions of another teacher must not leak into the counts.
+        AttendanceCorrection::factory()->create(['placement_id' => $other['placement']->id]);
+        Leave::factory()->create(['placement_id' => $other['placement']->id]);
+
+        $this->actingAs($ctx['teacher'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/review')
+            ->where('pendingCounts.corrections', 1)
+            ->where('pendingCounts.leaves', 2)
+            ->where('corrections.total', 2)
+            ->where('leaves.total', 3)
+            ->where('corrections.data', fn ($data) => collect($data)->contains(fn ($c) => $c['status'] === 'disetujui'
+                && $c['decider']['name'] === $ctx['teacher']->name
+                && str_starts_with((string) $c['decided_at'], '2026-12-01')
+                && $c['decision_note'] === 'Sudah dicek.'))
+            ->where('leaves.data', fn ($data) => collect($data)->contains(fn ($l) => $l['id'] === $rejectedLeave->id
+                && $l['status'] === 'ditolak'
+                && $l['decider']['name'] === $ctx['teacher']->name
+                && str_starts_with((string) $l['decided_at'], '2026-11-30')
+                && $l['decision_note'] === 'Bukti belum cukup.')));
+        $this->actingAs($ctx['supervisor'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->where('pendingCounts.corrections', 1)
+            ->where('pendingCounts.leaves', 2));
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin)->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/review')
+            ->where('canDecide', true)
+            ->where('isReadOnly', false)
+            ->where('pendingCounts.corrections', 2)
+            ->where('pendingCounts.leaves', 3)
+            ->where('corrections.total', 3)
+            ->where('leaves.total', 4));
+
+        $ctx['placement']->academicYear->update(['archived_at' => now()]);
+
+        $this->actingAs($ctx['teacher'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->where('corrections.data', fn ($data) => collect($data)->contains(fn ($c) => $c['id'] === $pendingCorrection->id && $c['can_decide'] === false))
+            ->where('leaves.data', fn ($data) => collect($data)->contains(fn ($l) => $l['id'] === $pendingLeave->id && $l['can_decide'] === false)));
+
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$pendingCorrection->id}/approve")->assertStatus(422);
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$pendingCorrection->id}/reject", ['decision_note' => 'Tidak bisa.'])->assertStatus(422);
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$pendingLeave->id}/approve")->assertStatus(422);
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$pendingLeave->id}/reject", ['decision_note' => 'Tidak bisa.'])->assertStatus(422);
+        $this->assertSame(ApprovalStatus::Diajukan, $pendingCorrection->fresh()->status);
+        $this->assertSame(ApprovalStatus::Diajukan, $pendingLeave->fresh()->status);
+    }
+
+    public function test_review_paginates_twenty_newest_first_while_badge_counts_all_pending(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $ids = [];
+        for ($i = 0; $i < 21; $i++) {
+            $ids[] = AttendanceCorrection::factory()->create([
+                'placement_id' => $ctx['placement']->id,
+                'date' => '2026-12-02',
+                'created_at' => now()->addMinutes($i),
+            ])->id;
+        }
+
+        $leaveIds = [];
+        for ($i = 0; $i < 21; $i++) {
+            $leaveIds[] = Leave::factory()->create([
+                'placement_id' => $ctx['placement']->id,
+                'start_date' => '2026-12-02',
+                'end_date' => '2026-12-02',
+                'created_at' => now()->addMinutes($i),
+            ])->id;
+        }
+
+        $this->actingAs($ctx['teacher'])->get('/attendance/review')->assertInertia(fn (Assert $page) => $page
+            ->component('attendance/review')
+            ->where('pendingCounts.corrections', 21)
+            ->where('pendingCounts.leaves', 21)
+            ->where('corrections.total', 21)
+            ->where('corrections.last_page', 2)
+            ->has('corrections.data', 20)
+            ->where('corrections.data.0.id', $ids[20])
+            ->where('leaves.total', 21)
+            ->where('leaves.last_page', 2)
+            ->has('leaves.data', 20)
+            ->where('leaves.data.0.id', $leaveIds[20]));
+
+        $this->actingAs($ctx['teacher'])->get('/attendance/review?corrections_page=2&leaves_page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('corrections.data', 1)
+            ->where('corrections.data.0.id', $ids[0])
+            ->has('leaves.data', 1)
+            ->where('leaves.data.0.id', $leaveIds[0]));
+    }
+
+    public function test_decision_survives_notification_failure(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+        ]);
+
+        // Any notification insert now throws; the committed decision must stand.
+        DB::statement("CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'boom'); END");
+
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertRedirect();
+
+        $this->assertSame(ApprovalStatus::Disetujui, $correction->fresh()->status);
+        $this->assertSame($ctx['teacher']->id, $correction->fresh()->decided_by);
+    }
+
+    public function test_dual_role_user_can_decide_only_own_teacher_placements(): void
+    {
+        $this->freeze();
+        $own = $this->participant();
+        $supervised = $this->participant();
+
+        $dual = User::factory()->create();
+        $dual->assignRole('guru');
+        $dual->assignRole('pembimbing_lapangan');
+
+        $own['placement']->update(['teacher_id' => $dual->id]);
+        $supervised['placement']->update(['supervisor_id' => $dual->id]);
+
+        $ownLeave = Leave::factory()->create([
+            'placement_id' => $own['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-01',
+        ]);
+        $supervisedLeave = Leave::factory()->create([
+            'placement_id' => $supervised['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-01',
+        ]);
+
+        $this->actingAs($dual)->get('/attendance/review')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('attendance/review')
+                ->where('canDecide', true)
+                ->has('leaves.data', 2)
+                ->where('leaves.data', fn ($data) => collect($data)->contains(fn ($leave) => $leave['id'] === $ownLeave->id && $leave['can_decide'] === true)
+                    && collect($data)->contains(fn ($leave) => $leave['id'] === $supervisedLeave->id && $leave['can_decide'] === false)));
+
+        $this->actingAs($dual)->patch("/leaves/{$supervisedLeave->id}/approve")->assertForbidden();
+        $this->assertSame(ApprovalStatus::Diajukan, $supervisedLeave->fresh()->status);
+
+        $this->actingAs($dual)->patch("/leaves/{$ownLeave->id}/approve")->assertRedirect();
+        $this->assertSame(ApprovalStatus::Disetujui, $ownLeave->fresh()->status);
+    }
+
+    public function test_decided_submission_cannot_be_decided_again_and_rejected_requests_do_not_block(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+
+        $leave = Leave::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-02',
+        ]);
+        AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+            'status' => ApprovalStatus::Ditolak,
+        ]);
+
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/approve")->assertRedirect();
+        $this->assertSame(ApprovalStatus::Disetujui, $leave->fresh()->status);
+
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/approve")->assertStatus(422);
+        $this->actingAs($ctx['teacher'])->patch("/leaves/{$leave->id}/reject", ['decision_note' => 'Sudah diputuskan.'])
+            ->assertSessionHasErrors('status');
+        $this->assertSame($ctx['teacher']->id, $leave->fresh()->decided_by);
+        $this->assertSame(ApprovalStatus::Disetujui, $leave->fresh()->status);
+
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-03',
+        ]);
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertRedirect();
+        $this->actingAs($ctx['teacher'])->patch("/attendance/corrections/{$correction->id}/approve")->assertStatus(422);
+        $this->assertSame(ApprovalStatus::Disetujui, $correction->fresh()->status);
+
+        $other = $this->participant();
+        Leave::factory()->create([
+            'placement_id' => $other['placement']->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-02',
+            'status' => ApprovalStatus::Ditolak,
+        ]);
+        $newLeave = Leave::factory()->create([
+            'placement_id' => $other['placement']->id,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-03',
+        ]);
+        $this->actingAs($other['teacher'])->patch("/leaves/{$newLeave->id}/approve")->assertRedirect();
+        $this->assertSame(ApprovalStatus::Disetujui, $newLeave->fresh()->status);
+    }
+
+    public function test_approved_correction_rolls_back_decision_when_attendance_update_fails(): void
+    {
+        $this->freeze();
+        $ctx = $this->participant();
+        $row = $this->attendanceRow($ctx['placement'], '2026-12-02', AttendanceStatus::LuarRadius, '2026-12-02 07:10:00');
+        $correction = AttendanceCorrection::factory()->create([
+            'placement_id' => $ctx['placement']->id,
+            'date' => '2026-12-02',
+            'attendance_id' => $row->id,
+        ]);
+
+        // Force the attendance write to fail inside the decision transaction.
+        Attendance::saving(function (): void {
+            throw new RuntimeException('Forced attendance failure.');
+        });
+
+        $thrown = null;
+        try {
+            AttendanceRequestService::approveCorrection($ctx['teacher'], $correction, 'Sudah diverifikasi.');
+        } catch (RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        $this->assertNotNull($thrown);
+
+        // Whole transaction must roll back: decision not recorded, attendance untouched.
+        $freshCorrection = $correction->fresh();
+        $this->assertSame(ApprovalStatus::Diajukan, $freshCorrection->status);
+        $this->assertNull($freshCorrection->decided_by);
+        $this->assertNull($freshCorrection->decided_at);
+
+        $freshRow = $row->fresh();
+        $this->assertSame(AttendanceStatus::LuarRadius, $freshRow->check_in_status);
+        $this->assertSame('gps', $freshRow->source);
     }
 
     private function freeze(string $at = '2026-12-03 10:00:00'): void

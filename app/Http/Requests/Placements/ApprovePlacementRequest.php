@@ -29,12 +29,18 @@ class ApprovePlacementRequest extends FormRequest
             if ($teacher && ! $teacher->hasRole('guru')) {
                 $validator->errors()->add('teacher_id', 'Guru pembimbing tidak valid.');
             }
+            if ($teacher && ! $teacher->is_active) {
+                $validator->errors()->add('teacher_id', 'Guru pembimbing tidak aktif.');
+            }
 
             $supervisor = User::find($this->input('supervisor_id'));
             if (! $supervisor) {
                 return;
             }
             $placement = $this->route('placement');
+            if (! $supervisor->is_active) {
+                $validator->errors()->add('supervisor_id', 'Pembimbing lapangan tidak aktif.');
+            }
             if (! $supervisor->hasRole('pembimbing_lapangan') || $supervisor->place_id !== $placement->place_id) {
                 $validator->errors()->add('supervisor_id', 'Pembimbing lapangan harus berasal dari tempat penempatan.');
             }

@@ -59,7 +59,7 @@ class DashboardController extends Controller
         // narrow the permission-scoped placement query — they can never
         // widen it. Live-computed (not cached): action items must never
         // point at work that was just finished.
-        $participantFilters = $this->participantFilters($request);
+        $participantFilters = $this->participantFilters($request, $scope);
         $developmentFilters = $this->developmentFilters($request, $today);
 
         $data = [
@@ -74,7 +74,7 @@ class DashboardController extends Controller
         ];
 
         if ($scope === 'assigned') {
-            $placementsQuery = Placement::visibleTo($user);
+            $placementsQuery = $this->assignedPlacementsQuery($user);
 
             $todaySummary = $this->todaySummary($placementsQuery, $today);
 
@@ -90,32 +90,31 @@ class DashboardController extends Controller
                 ])->values();
 
             // The cache key must carry the visibility basis, not just the user
-            // id: role/permission changes do not bump the cache version, so
-            // without the basis a guru->pembimbing downgrade (or revoking
-            // placements.manage) would keep serving the previous basis's
-            // snapshot. Keep this precedence in sync with
-            // Placement::scopeVisibleTo().
-            $visibilityBasis = $user->can('placements.manage')
-                ? 'manage'
-                : ($user->hasRole('guru')
-                    ? 'guru'
-                    : ($user->hasRole('pembimbing_lapangan') ? 'pembimbing' : 'none'));
+            // id: role changes do not bump the cache version, so without the
+            // basis a guru->pembimbing downgrade would keep serving the
+            // previous basis's snapshot. Keep this precedence in sync with
+            // assignedPlacementsQuery(). Note placements.manage deliberately
+            // plays no part here: holding it without dashboard.view_all
+            // must not widen the assigned scope to all placements.
+            $visibilityBasis = $user->hasRole('guru')
+                ? 'guru'
+                : ($user->hasRole('pembimbing_lapangan') ? 'pembimbing' : 'none');
 
             $analytics = $this->cachedAnalytics(
                 "assigned:user:{$user->id}:{$visibilityBasis}:{$todayStr}",
                 fn (): array => $this->buildAnalytics(clone $placementsQuery, $today),
             );
 
-            $participantRows = collect(ParticipantProgress::rows(clone $placementsQuery, $today));
+            $participantRows = collect(ParticipantProgress::rows(clone $placementsQuery, $today, $participantFilters));
             $development = ParticipantDevelopment::analyze(clone $placementsQuery, $today, Carbon::parse($developmentFilters['start']), Carbon::parse($developmentFilters['end']));
 
             $data['assigned'] = [
                 'summary' => $todaySummary,
                 'students' => $assignedStudents,
-                'action_center' => $this->actionCenter($user, $participantRows),
+                'action_center' => $this->actionCenter($user, $this->participantProblemCount(clone $placementsQuery, $today, $participantFilters, $participantRows), 'assigned'),
                 'participants' => $this->participantPage($participantRows, $participantFilters, $user, 'assigned', $request),
                 'participant_filters' => $participantFilters,
-                'participant_options' => $this->participantOptions(clone $placementsQuery),
+                'participant_options' => $this->participantOptions(clone $placementsQuery, false),
                 'development' => $this->developmentPayload($development, $developmentFilters, $user, 'assigned', $request),
                 'cumulative' => $analytics['cumulative'],
                 'activities' => $analytics['activities'],
@@ -125,11 +124,15 @@ class DashboardController extends Controller
             ];
         } elseif ($scope === 'own') {
             $student = $user->student;
-            $placement = $student?->placements()
+            $ownPlacements = $student?->placements()
                 ->whereIn('status', ['aktif', 'selesai'])
-                ->with('journalTarget')
+                ->with(['journalTarget', 'place:id,name', 'academicYear:id,name'])
                 ->latest()
-                ->first();
+                ->get() ?? collect();
+            // Pilihan hanya dari penempatan milik peserta ini: id asing
+            // jatuh ke penempatan terbaru (perilaku lama).
+            $requestedPlacementId = (int) $request->input('placement_id', 0);
+            $placement = $ownPlacements->firstWhere('id', $requestedPlacementId) ?? $ownPlacements->first();
 
             if ($placement) {
                 $isReadOnly = $placement->status->value !== 'aktif';
@@ -166,6 +169,15 @@ class DashboardController extends Controller
                         'id' => $placement->id,
                         'status' => $placement->status->value,
                     ],
+                    'placements' => $ownPlacements->map(fn (Placement $p) => [
+                        'id' => $p->id,
+                        'place_name' => $p->place?->name,
+                        'academic_year_name' => $p->academicYear?->name,
+                        'status' => $p->status->value,
+                        'start_date' => $p->start_date?->toDateString(),
+                        'end_date' => $p->end_date?->toDateString(),
+                    ])->values()->all(),
+                    'selected_placement_id' => $placement->id,
                     'status' => $status->value,
                     'status_label' => $status->label(),
                     'badge_variant' => $status->badgeVariant(),
@@ -189,15 +201,15 @@ class DashboardController extends Controller
                 fn (): array => $this->buildAnalytics(Placement::query(), $today),
             );
 
-            $participantRows = collect(ParticipantProgress::rows(Placement::query(), $today));
+            $participantRows = collect(ParticipantProgress::rows(Placement::query(), $today, $participantFilters));
             $development = ParticipantDevelopment::analyze(Placement::query(), $today, Carbon::parse($developmentFilters['start']), Carbon::parse($developmentFilters['end']));
 
             $data['all'] = [
                 'summary' => $todaySummary,
-                'action_center' => $this->actionCenter($user, $participantRows),
+                'action_center' => $this->actionCenter($user, $this->participantProblemCount(Placement::query(), $today, $participantFilters, $participantRows), 'all'),
                 'participants' => $this->participantPage($participantRows, $participantFilters, $user, 'all', $request),
                 'participant_filters' => $participantFilters,
-                'participant_options' => $this->participantOptions(Placement::query()),
+                'participant_options' => $this->participantOptions(Placement::query(), true),
                 'development' => $this->developmentPayload($development, $developmentFilters, $user, 'all', $request),
                 'cumulative' => $analytics['cumulative'],
                 'activities' => $analytics['activities'],
@@ -211,9 +223,33 @@ class DashboardController extends Controller
     }
 
     /**
+     * Placements for the "assigned" dashboard scope, bound to the caller's
+     * own role: guru -> teacher_id, pembimbing lapangan -> supervisor_id,
+     * anything else -> nothing. Unlike Placement::visibleTo(), holding
+     * placements.manage does NOT widen this scope — only the "all" scope
+     * (dashboard.view_all) may see every placement, so a non-admin can
+     * never act like an admin through dashboard statistics/filters, even
+     * with a crafted participant_* filter.
+     *
+     * @return Builder<Placement>
+     */
+    private function assignedPlacementsQuery(User $user): Builder
+    {
+        if ($user->hasRole('guru')) {
+            return Placement::query()->where('teacher_id', $user->id);
+        }
+
+        if ($user->hasRole('pembimbing_lapangan')) {
+            return Placement::query()->where('supervisor_id', $user->id);
+        }
+
+        return Placement::query()->whereRaw('1 = 0');
+    }
+
+    /**
      * @return array{search: string, teacher_id: int|null, place_id: int|null, academic_year_id: int|null, status: string|null, condition: string|null, page: int}
      */
-    private function participantFilters(Request $request): array
+    private function participantFilters(Request $request, ?string $scope): array
     {
         $intOrNull = function (string $key) use ($request): ?int {
             $value = $request->input($key);
@@ -227,7 +263,10 @@ class DashboardController extends Controller
 
         return [
             'search' => mb_substr(trim((string) $request->input('participant_search', '')), 0, 100),
-            'teacher_id' => $intOrNull('participant_teacher_id'),
+            // The Guru filter is admin-only ("all" scope). Assigned/own users
+            // never filter by teacher — their rows are already role-bound,
+            // and a crafted participant_teacher_id is discarded here.
+            'teacher_id' => $scope === 'all' ? $intOrNull('participant_teacher_id') : null,
             'place_id' => $intOrNull('participant_place_id'),
             'academic_year_id' => $intOrNull('participant_period_id'),
             'status' => in_array($status, [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value], true) ? $status : null,
@@ -237,8 +276,36 @@ class DashboardController extends Controller
     }
 
     /**
-     * Filter + paginate participant rows. Rows arrive sorted worst-first, so
-     * filtering preserves the attention-first order without re-sorting.
+     * Scope-wide bermasalah count for the Action Center. Reuses the
+     * filtered rows when no cheap SQL filter narrowed them; otherwise
+     * counts over the unfiltered scope so filtering the monitoring list
+     * never changes the indicator.
+     *
+     * @param  Builder<Placement>  $placementScope
+     * @param  Collection<int, array<string, mixed>>  $filteredRows
+     * @param  array{search: string, teacher_id: int|null, place_id: int|null, academic_year_id: int|null, status: string|null}  $filters
+     */
+    private function participantProblemCount(Builder $placementScope, Carbon $today, array $filters, Collection $filteredRows): int
+    {
+        $hasCheapFilter = $filters['search'] !== ''
+            || $filters['teacher_id'] !== null
+            || $filters['place_id'] !== null
+            || $filters['academic_year_id'] !== null
+            || $filters['status'] !== null;
+
+        if (! $hasCheapFilter) {
+            return $filteredRows->where('condition', ParticipantProgress::CONDITION_PROBLEM)->count();
+        }
+
+        return ParticipantProgress::problemCount($placementScope, $today);
+    }
+
+    /**
+     * Return every filtered participant row with paginator metadata.
+     * Search/teacher/place/year/status were already applied in SQL by
+     * ParticipantProgress::rows(); only the derived condition filter
+     * remains (in PHP, over the computed rows). Rows arrive sorted
+     * worst-first; the client slices them per_page so paging is instant.
      *
      * @param  Collection<int, array<string, mixed>>  $rows
      * @param  array{search: string, teacher_id: int|null, place_id: int|null, academic_year_id: int|null, status: string|null, condition: string|null, page: int}  $filters
@@ -248,28 +315,8 @@ class DashboardController extends Controller
     {
         $filtered = $rows;
 
-        if ($scope !== 'own') {
-            if ($filters['search'] !== '') {
-                $filtered = $filtered->filter(function (array $row) use ($filters): bool {
-                    return mb_stripos($row['student']['name'], $filters['search']) !== false
-                        || mb_stripos((string) ($row['student']['nis'] ?? ''), $filters['search']) !== false;
-                });
-            }
-            if ($filters['teacher_id'] !== null) {
-                $filtered = $filtered->where('teacher_id', $filters['teacher_id']);
-            }
-            if ($filters['place_id'] !== null) {
-                $filtered = $filtered->filter(fn (array $row): bool => $row['place']['id'] === $filters['place_id']);
-            }
-            if ($filters['academic_year_id'] !== null) {
-                $filtered = $filtered->where('academic_year_id', $filters['academic_year_id']);
-            }
-            if ($filters['status'] !== null) {
-                $filtered = $filtered->where('placement_status', $filters['status']);
-            }
-            if ($filters['condition'] !== null) {
-                $filtered = $filtered->where('condition', $filters['condition']);
-            }
+        if ($scope !== 'own' && $filters['condition'] !== null) {
+            $filtered = $filtered->where('condition', $filters['condition']);
         }
 
         $filtered = $filtered->values()->map(function (array $row) use ($user, $scope): array {
@@ -281,32 +328,48 @@ class DashboardController extends Controller
             return $row;
         });
 
-        $perPage = 10;
-        $page = $scope === 'own' ? 1 : $filters['page'];
+        $perPage = 5;
 
-        return (new LengthAwarePaginator(
-            $filtered->forPage($page, $perPage)->values(),
+        // shortcut: all filtered rows ship once; the client slices per_page
+        // so Berikutnya/Sebelumnya swap instantly with no request, since
+        // rows() already aggregates every filtered placement for summary().
+        // If placements reach the thousands, use a paged JSON endpoint.
+        $result = (new LengthAwarePaginator(
+            $filtered->values(),
             $filtered->count(),
             $perPage,
-            $page,
+            1,
             ['path' => $request->url(), 'query' => $request->query()],
         ))->toArray();
+
+        if ($scope !== 'own') {
+            $result['summary'] = ParticipantProgress::summary($filtered);
+        }
+
+        return $result;
     }
 
     /**
      * Filter options derived from placements inside the caller's scope only.
+     * Non-admin ("assigned") callers get no Guru options at all — the
+     * frontend hides that filter when the list is empty — and their
+     * DUDI/period options cover only their own placements.
      *
      * @param  Builder<Placement>  $placementScope
      * @return array{teachers: mixed, places: mixed, years: mixed}
      */
-    private function participantOptions(Builder $placementScope): array
+    private function participantOptions(Builder $placementScope, bool $isAllScope): array
     {
         $teacherIds = (clone $placementScope)->whereNotNull('teacher_id')->distinct()->pluck('teacher_id');
 
         return [
-            'teachers' => User::whereIn('id', $teacherIds)->orderBy('name')->get(['id', 'name']),
+            'teachers' => $isAllScope
+                ? User::whereIn('id', $teacherIds)->orderBy('name')->get(['id', 'name'])
+                : [],
             'places' => Place::whereIn('id', (clone $placementScope)->distinct()->pluck('place_id'))->orderBy('name')->get(['id', 'name']),
-            'years' => AcademicYear::orderByDesc('start_date')->get(['id', 'name']),
+            'years' => $isAllScope
+                ? AcademicYear::orderByDesc('start_date')->get(['id', 'name'])
+                : AcademicYear::whereIn('id', (clone $placementScope)->whereNotNull('academic_year_id')->distinct()->pluck('academic_year_id'))->orderByDesc('start_date')->get(['id', 'name']),
         ];
     }
 
@@ -368,8 +431,11 @@ class DashboardController extends Controller
 
         if ($scope !== 'own') {
             if ($filters['search'] !== '') {
-                $rows = $rows->filter(fn (array $row): bool => mb_stripos($row['student']['name'], $filters['search']) !== false
-                    || mb_stripos((string) ($row['student']['nis'] ?? ''), $filters['search']) !== false);
+                $term = $filters['search'];
+                $rows = $rows->filter(fn (array $row): bool => mb_stripos($row['student']['name'], $term) !== false
+                    || mb_stripos((string) ($row['student']['nis'] ?? ''), $term) !== false
+                    || mb_stripos((string) ($row['student']['nisn'] ?? ''), $term) !== false
+                    || mb_stripos($row['place']['name'], $term) !== false);
             }
             if ($filters['trend'] !== null) {
                 $rows = $rows->where('trend', $filters['trend']);
@@ -384,8 +450,10 @@ class DashboardController extends Controller
             return $row;
         });
 
-        $perPage = 10;
-        $page = $scope === 'own' ? 1 : $filters['page'];
+        $perPage = 5;
+        $lastPage = max(1, (int) ceil($rows->count() / $perPage));
+        $page = $scope === 'own' ? 1 : min(max(1, $filters['page']), $lastPage);
+        $filters['page'] = $page;
 
         return [
             'range_start' => $filters['start'],
@@ -408,10 +476,9 @@ class DashboardController extends Controller
      * user can actually act on it (mirrors the review/decide authorization in
      * the operational controllers) and its count is above zero.
      *
-     * @param  Collection<int, array<string, mixed>>  $participantRows
      * @return list<array{key: string, label: string, count: int, url: string, priority: string}>
      */
-    private function actionCenter(User $user, Collection $participantRows): array
+    private function actionCenter(User $user, int $problemCount, string $scope): array
     {
         $items = [];
 
@@ -421,15 +488,16 @@ class DashboardController extends Controller
             }
         };
 
-        // Same authority the operational controllers enforce for validate/decide:
-        // placements.manage, or the guru who teaches the placement. Pembimbing
-        // lapangan may only comment, so their journal item links to review
-        // without promising a validation action. See JournalController.
-        $authorityScope = $user->can('placements.manage')
+        // Dashboard authority follows the dashboard scope, not
+        // placements.manage: only the "all" scope (dashboard.view_all) covers
+        // every placement; an assigned guru covers only placements they
+        // teach. Pembimbing lapangan may only comment, so their journal item
+        // links to review without promising a validation action.
+        $authorityScope = $scope === 'all'
             ? Placement::query()
             : ($user->hasRole('guru') ? Placement::where('teacher_id', $user->id) : null);
 
-        if ($authorityScope !== null && $user->can(PermissionEnum::JournalsReview->value)) {
+        if ($authorityScope !== null && ! $user->hasRole('admin') && $user->can(PermissionEnum::JournalsReview->value)) {
             $add(
                 'jurnal_menunggu',
                 'Jurnal menunggu validasi',
@@ -438,12 +506,12 @@ class DashboardController extends Controller
                 '/journals/review',
                 'sedang',
             );
-        } elseif ($user->can(PermissionEnum::JournalsComment->value)) {
+        } elseif (! $user->hasRole('admin') && $user->can(PermissionEnum::JournalsComment->value)) {
             $add(
                 'jurnal_menunggu',
                 'Jurnal menunggu tindak lanjut',
                 Journal::where('status', JournalStatus::Menunggu)
-                    ->whereIn('placement_id', Placement::visibleTo($user)->select('id'))->count(),
+                    ->whereIn('placement_id', ($scope === 'all' ? Placement::query() : $this->assignedPlacementsQuery($user))->select('id'))->count(),
                 '/journals/review',
                 'sedang',
             );
@@ -472,7 +540,7 @@ class DashboardController extends Controller
             $add(
                 'penempatan_menunggu',
                 'Pengajuan penempatan menunggu keputusan',
-                Placement::visibleTo($user)->where('status', PlacementStatus::Diajukan->value)->count(),
+                ($scope === 'all' ? Placement::query() : $this->assignedPlacementsQuery($user))->where('status', PlacementStatus::Diajukan->value)->count(),
                 '/placements',
                 'sedang',
             );
@@ -481,9 +549,11 @@ class DashboardController extends Controller
         $canField = $user->can(PermissionEnum::AssessmentsField->value);
         $canSchool = $user->can(PermissionEnum::AssessmentsSchool->value);
         if ($user->can(PermissionEnum::AssessmentsManage->value) || $canField || $canSchool) {
-            $assessableScope = $user->can(PermissionEnum::AssessmentsManage->value)
+            // "assessments.manage" must not widen the assigned scope either:
+            // assigned users stay inside their role-bound placements.
+            $assessableScope = $scope === 'all'
                 ? Placement::query()
-                : Placement::query()->where(function (Builder $q) use ($user, $canField, $canSchool): void {
+                : ($this->assignedPlacementsQuery($user))->where(function (Builder $q) use ($user, $canField, $canSchool): void {
                     if ($canField) {
                         $q->orWhere('supervisor_id', $user->id);
                     }
@@ -520,7 +590,7 @@ class DashboardController extends Controller
         $add(
             'peserta_bermasalah',
             'Peserta bermasalah perlu tindak lanjut',
-            $participantRows->where('condition', ParticipantProgress::CONDITION_PROBLEM)->count(),
+            $problemCount,
             '/dashboard#monitoring-peserta',
             'tinggi',
         );

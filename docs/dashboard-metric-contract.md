@@ -17,10 +17,12 @@ Catatan lintas-metrik:
   `AttendanceDay::isDue()` — tidak ada jam yang di-hardcode. Hari ini yang
   belum lewat `work_end` dan belum ada presensi/cuti bukan alpha dan tidak
   masuk penyebut mingguan.
-- Cuti disetujui dihitung per hari kerja efektif. Di Development, cuti yang
-  overlap dan presensi pada tanggal yang sama hanya dihitung sekali
-  (cuti diprioritaskan); di kumulatif/monitoring, tumpang-tindih lama masih
-  dapat menggandakan hari (jalur persetujuan aplikasi mencegah overlap baru).
+- Cuti disetujui dihitung per hari kerja efektif. Di Development dan
+  Monitoring, cuti yang overlap dan presensi pada tanggal yang sama hanya
+  dihitung sekali (cuti diprioritaskan) dan presensi di hari non-kerja/libur
+  tidak pernah menyelesaikan hari kerja; di kumulatif, tumpang-tindih lama
+  masih dapat menggandakan hari (jalur persetujuan aplikasi mencegah
+  overlap baru).
 - Karena penyebut berbeda, persentase monitoring dan development untuk
   peserta yang sama memang dapat berbeda. UI melabelinya masing-masing
   "dari presensi tercatat" dan "hari kerja efektif".

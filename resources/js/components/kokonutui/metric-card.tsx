@@ -66,7 +66,9 @@ export interface MetricCardProps {
   events?: MetricEvent[];
   periods?: number[];
   defaultPeriod?: number;
-  format?: "currency" | "number";
+  /** Word for one period unit in captions, e.g. "days" or "weeks". */
+  periodUnit?: string;
+  format?: "currency" | "number" | "percent";
   currency?: string;
   className?: string;
 }
@@ -223,10 +225,6 @@ function buildPeriod(data: MetricPoint[], days: number, focus: number | null) {
   };
 }
 
-/** Sum of `values` over a span of days, or all of them. */
-const total = (values: number[], span: Span | null) =>
-  sum(span ? values.slice(span.lo, span.hi + 1) : values);
-
 /** Each segment's share of the span. */
 function breakdown(points: MetricPoint[], span: Span | null, count: number) {
   const parts = new Array<number>(count).fill(0);
@@ -302,25 +300,45 @@ function readOf(
   span: Span | null,
   ranged: boolean,
   period: number,
-  events: MetricEvent[]
+  events: MetricEvent[],
+  periodUnit: string,
+  percent: boolean
 ) {
   const day = span && !ranged ? info.current[span.lo] : undefined;
   const twin = span && !ranged ? info.previous[span.lo] : undefined;
-  const value = total(info.now, span);
-  const compare = total(info.before, span);
+  const sliceOf = (values: number[]) =>
+    span ? values.slice(span.lo, span.hi + 1) : values;
+  // Percentages are rates, not amounts: average them instead of summing.
+  const aggregate = (values: number[]) => {
+    const slice = sliceOf(values);
+    if (!percent) {
+      return sum(slice);
+    }
+    return slice.length ? sum(slice) / slice.length : 0;
+  };
+  const value = aggregate(info.now);
+  const compare = aggregate(info.before);
+  const hasCompare = info.before.length > 0;
   const event = day ? events.find((e) => e.date === day.date) : undefined;
-  let caption = `vs previous ${period} days`;
+  let caption = hasCompare
+    ? `vs previous ${period} ${periodUnit}`
+    : `${period} ${periodUnit} in range`;
   if (ranged && span) {
     const days = span.hi - span.lo + 1;
-    caption = `${formatShort(info.current[span.lo].date)} – ${formatShort(info.current[span.hi].date)} vs prior ${days} days`;
+    caption = hasCompare
+      ? `${formatShort(info.current[span.lo].date)} – ${formatShort(info.current[span.hi].date)} vs prior ${days} ${periodUnit}`
+      : `${formatShort(info.current[span.lo].date)} – ${formatShort(info.current[span.hi].date)}`;
   } else if (day) {
-    caption = `${formatDay(day.date)} vs ${formatShort(twin?.date ?? day.date)}`;
+    caption =
+      twin && hasCompare
+        ? `${formatDay(day.date)} vs ${formatShort(twin.date)}`
+        : formatDay(day.date);
   }
   return {
     day,
     twin,
     value,
-    delta: compare ? (value - compare) / compare : 0,
+    delta: compare ? (value - compare) / compare : null,
     event,
     caption,
   };
@@ -418,6 +436,7 @@ export default function MetricCard({
   events = DEFAULT_EVENTS,
   periods = [7, 30, 90],
   defaultPeriod = 30,
+  periodUnit = "days",
   format = "currency",
   currency = "USD",
   className,
@@ -443,15 +462,20 @@ export default function MetricCard({
   const shown = useRef<Shape>(info.shape);
   const morph = useRef({ raf: 0 });
 
-  const money = useMemo(
-    () =>
-      new Intl.NumberFormat("en-US", {
-        style: format === "currency" ? "currency" : "decimal",
-        currency,
-        maximumFractionDigits: 0,
-      }),
-    [format, currency]
-  );
+  const money = useMemo<{ format: (value: number) => string }>(() => {
+    if (format === "percent") {
+      const pct = new Intl.NumberFormat("en-US", {
+        style: "percent",
+        maximumFractionDigits: 1,
+      });
+      return { format: (value) => pct.format(value / 100) };
+    }
+    return new Intl.NumberFormat("en-US", {
+      style: format === "currency" ? "currency" : "decimal",
+      currency,
+      maximumFractionDigits: 0,
+    });
+  }, [format, currency]);
 
   // A new period or segment morphs the lines from where they are now.
   useEffect(() => {
@@ -599,9 +623,11 @@ export default function MetricCard({
     span,
     ranged,
     period,
-    events
+    events,
+    periodUnit,
+    format === "percent"
   );
-  const up = delta >= 0;
+  const up = (delta ?? 0) >= 0;
   const parts = breakdown(info.current, span, segments.length);
   const formatted = money.format(value);
   let valueText = `${formatted} in total`;
@@ -638,6 +664,7 @@ export default function MetricCard({
             </span>
           )}
         </p>
+        {periods.length > 1 && (
         <div className="relative flex shrink-0 rounded-full bg-zinc-100 p-0.5 text-xs dark:bg-zinc-900">
           {/* One pill slides between the periods. */}
           <span
@@ -662,6 +689,7 @@ export default function MetricCard({
             </button>
           ))}
         </div>
+        )}
       </div>
 
       <p className="mt-3 font-semibold text-4xl tracking-tight">
@@ -669,16 +697,18 @@ export default function MetricCard({
         <RollingNumber value={formatted} />
       </p>
       <div className="mt-1.5 flex min-h-5 items-center gap-2 text-sm tabular-nums">
-        <span
-          className={cn(
-            "shrink-0 font-medium",
-            up
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-rose-600 dark:text-rose-400"
-          )}
-        >
-          {up ? "▲" : "▼"} {Math.abs(delta * 100).toFixed(1)}%
-        </span>
+        {delta !== null && (
+          <span
+            className={cn(
+              "shrink-0 font-medium",
+              up
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            )}
+          >
+            {up ? "▲" : "▼"} {Math.abs(delta * 100).toFixed(1)}%
+          </span>
+        )}
         <span
           aria-live="polite"
           className="truncate text-zinc-500 dark:text-zinc-400"
@@ -703,7 +733,7 @@ export default function MetricCard({
       </div>
 
       <div
-        aria-label={`${label} over the last ${period} days. Arrow keys read each day; hold Shift to select a range.`}
+        aria-label={`${label} over the last ${period} ${periodUnit}. Arrow keys read each day; hold Shift to select a range.`}
         aria-valuemax={info.current.length}
         aria-valuemin={1}
         aria-valuenow={span ? span.hi + 1 : info.current.length}
@@ -749,14 +779,16 @@ export default function MetricCard({
             y1={H - 0.5}
             y2={H - 0.5}
           />
-          <path
-            className="fill-none stroke-zinc-300 dark:stroke-zinc-700"
-            d={info.paths.previous}
-            ref={previousRef}
-            strokeDasharray="3 4"
-            strokeWidth={1.25}
-            vectorEffect="non-scaling-stroke"
-          />
+          {info.before.length > 0 && (
+            <path
+              className="fill-none stroke-zinc-300 dark:stroke-zinc-700"
+              d={info.paths.previous}
+              ref={previousRef}
+              strokeDasharray="3 4"
+              strokeWidth={1.25}
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
           {/* The area only fills the part being read. */}
           <path
             className="fill-zinc-900/[0.05] dark:fill-zinc-100/[0.06]"
@@ -847,21 +879,25 @@ export default function MetricCard({
 
       <div className="mt-2 flex justify-between text-xs text-zinc-400 tabular-nums dark:text-zinc-500">
         <span>{firstDay ? formatShort(firstDay.date) : ""}</span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-px w-3 border-zinc-300 border-t border-dashed dark:border-zinc-700" />
-          Previous period
-        </span>
+        {info.before.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-px w-3 border-zinc-300 border-t border-dashed dark:border-zinc-700" />
+            Previous period
+          </span>
+        )}
         <span>{lastDay ? formatShort(lastDay.date) : ""}</span>
       </div>
 
-      <Breakdown
-        focus={focus}
-        format={(v) => money.format(v)}
-        label={label}
-        onChoose={chooseSegment}
-        parts={parts}
-        segments={segments}
-      />
+      {segments.length > 1 && (
+        <Breakdown
+          focus={focus}
+          format={(v) => money.format(v)}
+          label={label}
+          onChoose={chooseSegment}
+          parts={parts}
+          segments={segments}
+        />
+      )}
     </div>
   );
 }

@@ -1,20 +1,20 @@
 import { Link } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    CheckCircle2,
-    ChevronRight,
-    ClipboardList,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { useReducedMotion } from 'motion/react';
+import { useState, type ReactNode } from 'react';
+import Counter from '@/components/animata/text/counter';
+import AppleActivityCard, {
+    type ActivityData,
+} from '@/components/kokonutui/apple-activity-card';
+import SmoothTab from '@/components/kokonutui/smooth-tab';
 import { Button } from '@/components/ui/button';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyTitle,
+} from '@/components/ui/empty';
+import SectionHeader from '@/components/dashboard/section-header';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 export type ActionItem = {
     key: string;
     label: string;
@@ -23,10 +23,74 @@ export type ActionItem = {
     priority: 'tinggi' | 'sedang' | 'rendah';
 };
 
-const priorityStyle: Record<ActionItem['priority'], string> = {
-    tinggi: 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400',
-    sedang: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-    rendah: 'bg-muted text-muted-foreground',
+// Only where it adds information the label does not carry: the count unit
+// here is participants, unlike the document counts on the other cells.
+const descriptionByKey: Record<string, string> = {
+    penilaian_belum_selesai: 'Jumlah peserta yang penilaiannya belum lengkap.',
+};
+
+const ctaByKey: Record<string, string> = {
+    cuti_menunggu: 'Tinjau pengajuan',
+    koreksi_menunggu: 'Periksa absensi',
+    penempatan_menunggu: 'Tinjau penempatan',
+    penilaian_belum_selesai: 'Lengkapi penilaian',
+    peserta_bermasalah: 'Lihat peserta',
+    belum_checkin: 'Check-in sekarang',
+    jurnal_hari_ini: 'Tulis jurnal',
+    jurnal_ditolak: 'Perbaiki jurnal',
+    hari_tanpa_presensi: 'Ajukan koreksi',
+};
+
+// The comment-only journal label must not promise validation.
+function ctaFor(item: ActionItem): string {
+    if (item.key === 'jurnal_menunggu') {
+        return item.label.includes('validasi')
+            ? 'Validasi jurnal'
+            : 'Tinjau jurnal';
+    }
+
+    return ctaByKey[item.key] ?? 'Tangani';
+}
+
+type Priority = ActionItem['priority'];
+
+const PRIORITIES: Priority[] = ['tinggi', 'sedang', 'rendah'];
+
+const priorityMeta: Record<
+    Priority,
+    {
+        name: string;
+        hint: string | null;
+        legendLabel: string;
+        nameClass: string;
+        color: string;
+        colorEnd: string;
+    }
+> = {
+    tinggi: {
+        name: 'Perlu keputusan sekarang',
+        hint: 'prioritas tinggi',
+        legendLabel: 'Tinggi',
+        nameClass: 'text-rose-600 dark:text-rose-400',
+        color: '#E11D48',
+        colorEnd: '#FB7185',
+    },
+    sedang: {
+        name: 'Menunggu giliran',
+        hint: 'prioritas sedang',
+        legendLabel: 'Sedang',
+        nameClass: 'text-amber-700 dark:text-amber-400',
+        color: '#D97706',
+        colorEnd: '#FBBF24',
+    },
+    rendah: {
+        name: 'Prioritas rendah',
+        hint: null,
+        legendLabel: 'Rendah',
+        nameClass: 'text-blue-600 dark:text-blue-400',
+        color: '#2563EB',
+        colorEnd: '#60A5FA',
+    },
 };
 
 export default function ActionCenter({
@@ -36,76 +100,270 @@ export default function ActionCenter({
     items: ActionItem[];
     own?: boolean;
 }) {
+    const reduceMotion = useReducedMotion() ?? false;
+    const [activeTab, setActiveTab] = useState<'ringkasan' | 'daftar'>(
+        'ringkasan',
+    );
+
+    const visibleItems = items.filter((item) => item.count > 0);
+    const subtotalByPriority: Record<Priority, number> = {
+        tinggi: 0,
+        sedang: 0,
+        rendah: 0,
+    };
+    for (const item of visibleItems) {
+        subtotalByPriority[item.priority] =
+            (subtotalByPriority[item.priority] ?? 0) + item.count;
+    }
+    const total = visibleItems.reduce((sum, item) => sum + item.count, 0);
+    const hasItems = visibleItems.length > 0;
+    const activePriorities = PRIORITIES.filter(
+        (priority) => subtotalByPriority[priority] > 0,
+    );
+    const groups = PRIORITIES.map((priority) => ({
+        priority,
+        items: visibleItems.filter((item) => item.priority === priority),
+    })).filter((group) => group.items.length > 0);
+    const showTabs = hasItems;
+
+    const tabPanelClass =
+        'animate-in fade-in-0 slide-in-from-bottom-1 duration-200 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none';
+
+    const { tinggi, sedang, rendah } = subtotalByPriority;
+    const summaryParts: ReactNode[] = [];
+    if (tinggi > 0) {
+        summaryParts.push(
+            <span key="tinggi">
+                <strong className="font-bold text-foreground">{tinggi}</strong>{' '}
+                {own
+                    ? 'perlu Anda selesaikan sekarang'
+                    : 'perlu ditangani sekarang'}
+            </span>,
+        );
+    }
+    if (sedang > 0) {
+        summaryParts.push(
+            <span key="sedang">
+                <strong className="font-bold text-foreground">{sedang}</strong>{' '}
+                {own ? 'masih menunggu giliran Anda' : 'menunggu giliran'}
+            </span>,
+        );
+    }
+    if (rendah > 0) {
+        summaryParts.push(
+            <span key="rendah">
+                <strong className="font-bold text-foreground">{rendah}</strong>{' '}
+                prioritas rendah
+            </span>,
+        );
+    }
+
+    const totalLabel = own
+        ? 'kewajiban menunggu penyelesaian'
+        : 'item menunggu tindak lanjut';
+
+    // Kokonut AppleActivityCard for the priority mix: one concentric ring
+    // per active priority, filled to that priority's share of the total.
+    // The header sentence above stays the accessible source of the counts.
+    const ringSizes = [200, 160, 120];
+    const rings: ActivityData[] = activePriorities.map((priority, index) => ({
+        label: priorityMeta[priority].legendLabel,
+        color: priorityMeta[priority].color,
+        colorEnd: priorityMeta[priority].colorEnd,
+        size: ringSizes[index] ?? 120,
+        current: subtotalByPriority[priority],
+        target: total,
+        unit: 'item',
+    }));
+
     return (
-        <Card id="action-center">
-            <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                    <ClipboardList className="size-4 text-primary" />
-                    {own ? 'Kewajiban Saya' : 'Pusat Tindakan'}
-                    {items.length > 0 && (
-                        <Badge variant="secondary" className="tabular-nums">
-                            {items.reduce((sum, item) => sum + item.count, 0)}
-                        </Badge>
-                    )}
-                </CardTitle>
-                <CardDescription>
-                    {own
-                        ? 'Hal yang masih perlu Anda selesaikan sendiri.'
-                        : 'Pekerjaan yang menunggu tindak lanjut Anda, diurutkan berdasarkan prioritas.'}
-                </CardDescription>
+        <Card id="action-center" className="gap-3 py-5">
+            <CardHeader className="px-4 sm:px-6">
+                <SectionHeader
+                    title={own ? 'Kewajiban Saya' : 'Pusat Tindakan'}
+                    description={
+                        hasItems ? (
+                            <>
+                                {summaryParts.map((part, index) => (
+                                    <span key={index}>
+                                        {index > 0 ? '. ' : null}
+                                        {part}
+                                    </span>
+                                ))}
+                                . Mulai dari yang paling atas.
+                            </>
+                        ) : own ? (
+                            'Hal yang masih perlu Anda selesaikan sendiri.'
+                        ) : (
+                            'Item yang membutuhkan perhatian dan tindak lanjut Anda.'
+                        )
+                    }
+                    meta={
+                        hasItems ? (
+                            <div className="shrink-0">
+                                <div
+                                    aria-hidden="true"
+                                    className="flex items-baseline gap-2.5 md:block md:text-right"
+                                >
+                                    <span className="block text-[42px] leading-[0.95] font-extrabold tracking-tight tabular-nums md:text-[52px]">
+                                        {reduceMotion ? (
+                                            total
+                                        ) : (
+                                            <Counter
+                                                targetValue={total}
+                                                className="text-[42px] leading-[0.95] font-extrabold tracking-tight md:text-[52px]"
+                                            />
+                                        )}
+                                    </span>
+                                    <span className="block text-[12.5px] font-semibold text-muted-foreground md:mt-1.5">
+                                        {totalLabel}
+                                    </span>
+                                </div>
+                                <span className="sr-only">
+                                    {total} {totalLabel}
+                                </span>
+                            </div>
+                        ) : undefined
+                    }
+                />
             </CardHeader>
-            <CardContent>
-                {items.length === 0 ? (
-                    <div className="flex items-center gap-3 rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground">
-                        <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        <div>
-                            <p className="font-medium text-foreground">
-                                Tidak ada pekerjaan tertunda
-                            </p>
-                            <p className="text-xs">
+            <CardContent className="px-4 sm:px-6">
+                {showTabs && (
+                    <SmoothTab
+                        label={`Bagian ${own ? 'Kewajiban Saya' : 'Pusat Tindakan'}`}
+                        className="max-w-none [&>div]:justify-start"
+                        activeColor="bg-primary"
+                        activeTextColor="text-primary-foreground"
+                        showPanel={false}
+                        value={activeTab}
+                        onChange={(id) =>
+                            setActiveTab(id as 'ringkasan' | 'daftar')
+                        }
+                        items={[
+                            { id: 'ringkasan', title: 'Ringkasan' },
+                            { id: 'daftar', title: 'Daftar tindakan' },
+                        ]}
+                    />
+                )}
+
+                {!hasItems ? (
+                    <Empty className="border px-5 py-6 md:p-6">
+                        <EmptyHeader className="max-w-none items-start gap-1 text-left">
+                            <EmptyTitle className="text-sm font-medium text-foreground">
+                                Tidak ada tindakan tertunda
+                            </EmptyTitle>
+                            <EmptyDescription className="text-left">
                                 {own
                                     ? 'Semua kewajiban tercatat Anda sudah terpenuhi saat ini.'
-                                    : 'Semua jurnal, pengajuan, dan penilaian dalam lingkup Anda sudah tertangani.'}
-                            </p>
-                        </div>
+                                    : 'Semua pekerjaan yang menjadi tanggung jawab Anda sudah ditindaklanjuti.'}
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                ) : activeTab === 'ringkasan' ? (
+                    <div
+                        key="ringkasan"
+                        role="tabpanel"
+                        id="action-center-panel-ringkasan"
+                        className={tabPanelClass}
+                    >
+                        {rings.length > 0 && (
+                            <div className="mt-2">
+                                <AppleActivityCard
+                                    title="Komposisi prioritas"
+                                    titleAs="h3"
+                                    activities={rings}
+                                    className="w-full max-w-none p-4 sm:p-6"
+                                />
+                            </div>
+                        )}
                     </div>
                 ) : (
-                    <ul className="divide-y">
-                        {items.map((item) => (
-                            <li
-                                key={item.key}
-                                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <span
-                                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${priorityStyle[item.priority]}`}
-                                    >
-                                        {item.count}
-                                    </span>
-                                    <span className="text-sm leading-snug font-medium">
-                                        {item.label}
-                                    </span>
-                                    {item.priority === 'tinggi' && (
-                                        <AlertTriangle
-                                            className="size-3.5 shrink-0 text-rose-600 dark:text-rose-400"
-                                            aria-label="Prioritas tinggi"
-                                        />
-                                    )}
-                                </div>
-                                <Button
-                                    asChild
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-7 shrink-0 gap-1 text-xs"
+                    <div
+                        key="daftar"
+                        role="tabpanel"
+                        id="action-center-panel-daftar"
+                        className={tabPanelClass}
+                    >
+                        {groups.map((group) => {
+                            const meta = priorityMeta[group.priority];
+                            const groupTotal = group.items.reduce(
+                                (sum, item) => sum + item.count,
+                                0,
+                            );
+
+                            return (
+                                <section
+                                    key={group.priority}
+                                    aria-label={meta.name}
+                                    className="mt-7"
                                 >
-                                    <Link href={item.url}>
-                                        Tangani{' '}
-                                        <ChevronRight className="size-3.5" />
-                                    </Link>
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
+                                    <div className="mb-0.5 flex items-baseline justify-between gap-4">
+                                        <p
+                                            className={`text-[13px] font-semibold ${meta.nameClass}`}
+                                        >
+                                            {meta.name}
+                                            {meta.hint && (
+                                                <span className="hidden font-normal text-muted-foreground md:inline">
+                                                    {' '}
+                                                    ({meta.hint})
+                                                </span>
+                                            )}
+                                        </p>
+                                        <p className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                                            <strong className="font-semibold text-foreground">
+                                                {groupTotal}
+                                            </strong>{' '}
+                                            item
+                                        </p>
+                                    </div>
+                                    <ul className="border-t border-border">
+                                        {group.items.map((item) => {
+                                            const description =
+                                                descriptionByKey[item.key];
+                                            const cta = ctaFor(item);
+
+                                            return (
+                                                <li
+                                                    key={item.key}
+                                                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-border py-3 first:border-t-0 md:grid-cols-[minmax(0,1fr)_2.5rem_11rem] md:gap-x-4 md:gap-y-0 md:py-[14px]"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm leading-[1.45] font-medium text-foreground">
+                                                            {item.label}
+                                                        </p>
+                                                        {description && (
+                                                            <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
+                                                                {description}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-right text-[15px] font-semibold text-foreground tabular-nums md:text-base">
+                                                        <span className="sr-only">
+                                                            Jumlah{' '}
+                                                        </span>
+                                                        {item.count}
+                                                    </p>
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="col-span-full h-8 w-full bg-transparent px-3 text-[13px] font-medium whitespace-nowrap shadow-none md:col-span-1"
+                                                    >
+                                                        <Link href={item.url}>
+                                                            {cta}
+                                                            <span className="sr-only">
+                                                                : {item.label}
+                                                            </span>
+                                                        </Link>
+                                                    </Button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            );
+                        })}
+                    </div>
                 )}
             </CardContent>
         </Card>

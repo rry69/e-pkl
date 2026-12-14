@@ -34,6 +34,7 @@ class JournalManagementTest extends TestCase
         $this->assertTrue(Schema::hasColumns('journals', [
             'placement_id', 'date', 'title', 'description', 'photos', 'status',
             'review_note', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at',
+            'rejection_note', 'rejection_by', 'rejection_at',
         ]));
         $this->assertTrue(Schema::hasTable('journal_comments'));
 
@@ -145,6 +146,15 @@ class JournalManagementTest extends TestCase
         $this->assertNull($fresh->review_note);
         $this->assertNull($fresh->reviewed_by);
         $this->assertNull($fresh->reviewed_at);
+        // The previous rejection stays on record after the student fixes the entry.
+        $this->assertSame('Lengkapi deskripsi kegiatan.', $fresh->rejection_note);
+        $this->assertSame($placement->teacher_id, $fresh->rejection_by);
+        $this->assertNotNull($fresh->rejection_at);
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/validate")->assertRedirect();
+        $fresh = $journal->fresh();
+        $this->assertSame(JournalStatus::Divalidasi, $fresh->status);
+        $this->assertSame('Lengkapi deskripsi kegiatan.', $fresh->rejection_note);
     }
 
     public function test_journal_validated_entry_cannot_be_updated_or_deleted(): void
@@ -229,7 +239,7 @@ class JournalManagementTest extends TestCase
         $this->actingAs($placement->supervisor)->get($url)->assertOk();
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        $this->actingAs($admin)->get($url)->assertOk();
+        $this->actingAs($admin)->get($url)->assertForbidden();
 
         $outsider = User::factory()->create();
         $outsider->assignRole('peserta');
@@ -290,17 +300,12 @@ class JournalManagementTest extends TestCase
         $this->actingAs($placement->supervisor)->get('/journals/review')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('canReview', false)->where('canComment', true));
 
-        $this->actingAs($admin)->get('/journals/review?status=menunggu&student_id='.$placement->student_id)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('journals.total', 1)
-                ->where('journals.data.0.id', $target->id)
-                ->where('journals.data.0.comments.0.body', 'Sudah sesuai format.'));
-        $this->actingAs($admin)->get('/journals/review?date='.today()->addDay()->toDateString())->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('journals.total', 0));
-        $this->actingAs($admin)->get('/journals/review?student_id='.$placement->student_id)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('journals.total', 2));
+        $this->actingAs($placement->student->user)->get('/journals/review')->assertForbidden();
+        $this->actingAs($admin)->get('/journals/review')->assertForbidden();
+        $this->actingAs($admin)->get('/journals')->assertForbidden();
     }
 
-    public function test_comment_supervisor_binaan_and_admin_can_write(): void
+    public function test_comment_supervisor_binaan_can_write_but_admin_cannot(): void
     {
         $placement = $this->makePlacement();
         $journal = $this->makeJournal($placement);
@@ -312,9 +317,9 @@ class JournalManagementTest extends TestCase
         ])->assertRedirect();
         $this->actingAs($admin)->post("/journals/{$journal->id}/comments", [
             'body' => 'Terima kasih atas laporannya.',
-        ])->assertRedirect();
+        ])->assertForbidden();
 
-        $this->assertSame(2, $journal->comments()->count());
+        $this->assertSame(1, $journal->comments()->count());
     }
 
     public function test_comment_other_supervisor_guru_and_peserta_cannot_write(): void
@@ -347,6 +352,124 @@ class JournalManagementTest extends TestCase
         $this->actingAs($placement->supervisor)->post($url, ['body' => 'abc'])->assertRedirect();
     }
 
+    public function test_comment_supervisor_can_edit_own_comment_but_others_cannot(): void
+    {
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement);
+        $otherSupervisor = User::factory()->create(['place_id' => $placement->place_id]);
+        $otherSupervisor->assignRole('pembimbing_lapangan');
+        $comment = $journal->comments()->create(['user_id' => $placement->supervisor_id, 'body' => 'Komentar awal.']);
+        $url = "/journals/{$journal->id}/comments/{$comment->id}";
+
+        $this->actingAs($otherSupervisor)->patch($url, ['body' => 'Ubah oleh lain.'])->assertForbidden();
+        $this->actingAs($placement->teacher)->patch($url, ['body' => 'Ubah oleh guru.'])->assertForbidden();
+        $this->actingAs($placement->student->user)->patch($url, ['body' => 'Ubah oleh peserta.'])->assertForbidden();
+        $this->actingAs($placement->supervisor)->patch($url, ['body' => 'Komentar revisi.'])->assertRedirect();
+
+        $this->assertSame('Komentar revisi.', $comment->fresh()->body);
+    }
+
+    public function test_journal_activity_is_audited_and_notification_links_to_journal(): void
+    {
+        $this->assertTrue(Schema::hasTable('journal_audits'));
+
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement);
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/validate")->assertRedirect();
+        $this->assertDatabaseHas('journal_audits', [
+            'journal_id' => $journal->id,
+            'user_id' => $placement->teacher_id,
+            'action' => 'validated',
+        ]);
+
+        $notification = $placement->student->user->notifications()->latest()->first();
+        $this->assertNotNull($notification);
+        $this->assertSame("/journals?highlight={$journal->id}", $notification->data['url'] ?? null);
+
+        $this->actingAs($placement->supervisor)->post("/journals/{$journal->id}/comments", ['body' => 'Sudah sesuai prosedur.'])->assertRedirect();
+        // An accidental double submit of the same comment must not duplicate it.
+        $this->actingAs($placement->supervisor)->post("/journals/{$journal->id}/comments", ['body' => 'Sudah sesuai prosedur.'])->assertRedirect();
+        $this->assertSame(1, $journal->comments()->count());
+
+        $comment = $journal->comments()->firstOrFail();
+        $this->actingAs($placement->supervisor)->patch("/journals/{$journal->id}/comments/{$comment->id}", ['body' => 'Sudah sesuai prosedur kegiatan.'])->assertRedirect();
+
+        $this->assertSame(
+            ['validated', 'commented', 'comment_edited'],
+            $journal->audits()->pluck('action')->all(),
+        );
+    }
+
+    public function test_journal_review_date_range_filter(): void
+    {
+        $placement = $this->makePlacement();
+        $this->makeJournal($placement, ['date' => '2026-01-05']);
+        $this->makeJournal($placement, ['date' => '2026-01-20']);
+
+        $this->actingAs($placement->teacher)->get('/journals/review?date_from=2026-01-01&date_to=2026-01-10')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.total', 1)->where('filters.date_from', '2026-01-01')->where('filters.date_to', '2026-01-10'));
+
+        $this->actingAs($placement->teacher)->get('/journals/review?date_from=2026-01-10')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('journals.total', 1));
+    }
+
+    public function test_journal_progress_uses_default_target_when_placement_target_unset(): void
+    {
+        config(['pkl.journal_target_default' => 7]);
+
+        $placement = $this->makePlacement();
+        $this->makeJournal($placement, ['status' => JournalStatus::Divalidasi]);
+
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where("progress.{$placement->id}.target", 7)
+                ->where("progress.{$placement->id}.validated_count", 1));
+    }
+
+    public function test_journal_review_pending_count_scoped_and_archived_disables_review(): void
+    {
+        $placement = $this->makePlacement();
+        $pending = $this->makeJournal($placement, ['title' => 'Menunggu']);
+        $this->makeJournal($placement, ['title' => 'Selesai', 'status' => JournalStatus::Divalidasi]);
+        $foreign = $this->makePlacement();
+        $this->makeJournal($foreign, ['title' => 'Di luar binaan']);
+
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('pendingCount', 1)
+                ->where('journals.data', fn ($data) => collect($data)->contains(fn ($j) => $j['id'] === $pending->id && $j['can_review'] === true)));
+        $this->actingAs($placement->supervisor)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('journals.data', fn ($data) => collect($data)->contains(fn ($j) => $j['id'] === $pending->id && $j['can_comment'] === true)));
+
+        $placement->academicYear->update(['archived_at' => now()]);
+
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.data', fn ($data) => collect($data)->contains(fn ($j) => $j['id'] === $pending->id && $j['can_review'] === false)));
+        $this->actingAs($placement->supervisor)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('journals.data', fn ($data) => collect($data)->contains(fn ($j) => $j['id'] === $pending->id && $j['can_comment'] === false)));
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$pending->id}/validate")->assertStatus(422);
+        $this->actingAs($placement->teacher)->patch("/journals/{$pending->id}/reject", ['review_note' => 'Tidak bisa.'])->assertStatus(422);
+        $this->assertSame(JournalStatus::Menunggu, $pending->fresh()->status);
+    }
+
+    public function test_journal_review_list_ignores_placements_manage_shortcut(): void
+    {
+        $placement = $this->makePlacement();
+        $this->makeJournal($placement);
+        $foreign = $this->makePlacement();
+        $this->makeJournal($foreign, ['title' => 'Di luar binaan']);
+
+        $placement->teacher->givePermissionTo('placements.manage');
+
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.total', 1)->where('currentUserId', $placement->teacher->id));
+    }
+
     public function test_comment_after_validation_is_visible_to_owner_and_in_review(): void
     {
         $placement = $this->makePlacement();
@@ -372,11 +495,268 @@ class JournalManagementTest extends TestCase
         $otherGuru = User::factory()->create();
         $otherGuru->assignRole('guru');
 
-        $this->actingAs($otherPeserta)->get('/journals')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('placement', null)->where('journals.total', 0));
+        $this->actingAs($otherPeserta)->get('/journals')->assertForbidden();
         $this->actingAs(User::factory()->create())->get('/journals/review')->assertForbidden();
         $this->actingAs($otherGuru)->get('/journals/review')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('journals.total', 0));
+    }
+
+    public function test_checklist_access_denied_for_peserta_other_guru_and_other_supervisor(): void
+    {
+        Storage::fake('local');
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement, ['photos' => ['journals/rahasia.jpg']]);
+        Storage::disk('local')->put('journals/rahasia.jpg', 'isi foto');
+        $photoUrl = "/journals/{$journal->id}/photos/0";
+
+        // Checklist 2: peserta cannot open the review page at all.
+        $this->actingAs($placement->student->user)->get('/journals/review')->assertForbidden();
+
+        $otherGuru = User::factory()->create();
+        $otherGuru->assignRole('guru');
+        $otherSupervisor = User::factory()->create(['place_id' => $placement->place_id]);
+        $otherSupervisor->assignRole('pembimbing_lapangan');
+
+        // Checklist 3, 4, 5: other guru/supervisor (and a guru without binaan)
+        // get an empty page (200, no error) and cannot open the photo.
+        foreach ([$otherGuru, $otherSupervisor] as $outsider) {
+            $this->actingAs($outsider)->get('/journals/review')->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                    ->where('journals.total', 0)
+                    ->where('journals.data', fn ($data) => collect($data)->isEmpty())
+                    ->where('students', fn ($students) => collect($students)->isEmpty()));
+            $this->actingAs($outsider)->get($photoUrl)->assertForbidden();
+        }
+    }
+
+    public function test_checklist_dual_role_sees_union_without_duplicates(): void
+    {
+        $dual = User::factory()->create();
+        $dual->assignRole('guru');
+        $dual->assignRole('pembimbing_lapangan');
+
+        $asTeacher = $this->makePlacement(['teacher_id' => $dual->id]);
+        $asSupervisor = $this->makePlacement(['supervisor_id' => $dual->id]);
+        $both = $this->makePlacement(['teacher_id' => $dual->id, 'supervisor_id' => $dual->id]);
+
+        $j1 = $this->makeJournal($asTeacher, ['title' => 'Sebagai guru']);
+        $j2 = $this->makeJournal($asSupervisor, ['title' => 'Sebagai pembimbing']);
+        $j3 = $this->makeJournal($both, ['title' => 'Keduanya']);
+
+        $this->actingAs($dual)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.total', 3)
+                ->where('journals.data', function ($data) use ($j1, $j2, $j3) {
+                    $ids = collect($data)->pluck('id');
+
+                    return $ids->count() === $ids->unique()->count()
+                        && $ids->contains($j1->id) && $ids->contains($j2->id) && $ids->contains($j3->id);
+                })
+                ->where('journals.data', fn ($data) => collect($data)->contains(
+                    fn ($j) => $j['id'] === $j3->id && $j['can_review'] === true && $j['can_comment'] === true,
+                )));
+    }
+
+    public function test_checklist_review_shows_details_old_comments_and_old_rejection(): void
+    {
+        Storage::fake('local');
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement, [
+            'title' => 'Aktivitas awal',
+            'description' => 'Deskripsi awal kegiatan.',
+            'photos' => ['journals/a.jpg'],
+        ]);
+        Storage::disk('local')->put('journals/a.jpg', 'isi foto');
+        $journal->comments()->create(['user_id' => $placement->supervisor_id, 'body' => 'Komentar lama pembimbing.']);
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/reject", [
+            'review_note' => 'Foto kurang jelas.',
+        ])->assertRedirect();
+
+        // Student fixes and resubmits; the old rejection stays on record.
+        $resubmitDate = today()->toDateString();
+        $this->actingAs($placement->student->user)->patch("/journals/{$journal->id}", [
+            'date' => $resubmitDate,
+            'title' => 'Perbaikan kegiatan',
+            'description' => 'Deskripsi diperjelas.',
+        ])->assertRedirect();
+
+        // Checklist 7 + 9: guru sees content, date, place, photo path, old rejection note.
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.data.0.title', 'Perbaikan kegiatan')
+                ->where('journals.data.0.description', 'Deskripsi diperjelas.')
+                ->where('journals.data.0.date', fn ($d) => \Illuminate\Support\Carbon::parse($d)->timezone('Asia/Jakarta')->toDateString() === $resubmitDate)
+                ->where('journals.data.0.placement.place.name', $placement->place->name)
+                ->where('journals.data.0.photos', ['journals/a.jpg'])
+                ->where('journals.data.0.rejection_note', 'Foto kurang jelas.')
+                ->where('journals.data.0.rejecter.name', $placement->teacher->name));
+        $this->actingAs($placement->teacher)->get("/journals/{$journal->id}/photos/0")->assertOk();
+
+        // Checklist 8: pembimbing still sees the old comment in the review list.
+        $this->actingAs($placement->supervisor)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('journals.data.0.comments.0.body', 'Komentar lama pembimbing.'));
+    }
+
+    public function test_checklist_second_validation_rejected_and_comment_after_rejection_allowed(): void
+    {
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement);
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/validate")->assertRedirect();
+        $this->assertSame(JournalStatus::Divalidasi, $journal->fresh()->status);
+
+        // Checklist 12: validating the same journal a second time is refused.
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/validate")->assertStatus(422);
+        $this->assertSame(JournalStatus::Divalidasi, $journal->fresh()->status);
+
+        // Checklist 16: pembimbing may comment on a rejected journal.
+        $rejected = $this->makeJournal($placement, ['status' => JournalStatus::Ditolak]);
+        $this->actingAs($placement->supervisor)->post("/journals/{$rejected->id}/comments", [
+            'body' => 'Perbaiki sesuai catatan guru.',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('journal_comments', [
+            'journal_id' => $rejected->id,
+            'user_id' => $placement->supervisor_id,
+            'body' => 'Perbaiki sesuai catatan guru.',
+        ]);
+    }
+
+    public function test_checklist_notifications_carry_date_rejection_note_and_commenter(): void
+    {
+        $placement = $this->makePlacement();
+        $validated = $this->makeJournal($placement);
+        $rejected = $this->makeJournal($placement, ['title' => 'Aktivitas kedua']);
+        $commented = $this->makeJournal($placement, ['title' => 'Aktivitas ketiga']);
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$validated->id}/validate")->assertRedirect();
+        $this->actingAs($placement->teacher)->patch("/journals/{$rejected->id}/reject", [
+            'review_note' => 'Uraikan lebih jelas.',
+        ])->assertRedirect();
+        $this->actingAs($placement->supervisor)->post("/journals/{$commented->id}/comments", [
+            'body' => 'Bagus sekali.',
+        ])->assertRedirect();
+
+        $studentUser = $placement->student->user;
+        $byType = $studentUser->notifications()->get()
+            ->mapWithKeys(fn ($n) => [$n->data['type'] => $n->data]);
+
+        // Checklist 19: validation notification reaches the student, dated.
+        $this->assertArrayHasKey('journal_validated', $byType);
+        $this->assertStringContainsString('telah divalidasi', $byType['journal_validated']['body']);
+        $this->assertSame("/journals?highlight={$validated->id}", $byType['journal_validated']['url']);
+
+        // Checklist 20: rejection notification carries the teacher's note.
+        $this->assertArrayHasKey('journal_rejected', $byType);
+        $this->assertStringContainsString('Uraikan lebih jelas.', $byType['journal_rejected']['body']);
+
+        // Checklist 21: comment notification names the supervisor.
+        $this->assertArrayHasKey('journal_commented', $byType);
+        $this->assertStringContainsString($placement->supervisor->name, $byType['journal_commented']['body']);
+    }
+
+    public function test_checklist_progress_counts_only_validated_journals(): void
+    {
+        $placement = $this->makePlacement();
+        $pending = $this->makeJournal($placement, ['title' => 'Menunggu']);
+        $this->makeJournal($placement, ['title' => 'Ditolak', 'status' => JournalStatus::Ditolak]);
+        $this->makeJournal($placement, ['title' => 'Tervalidasi', 'status' => JournalStatus::Divalidasi]);
+
+        // Checklist 22: menunggu + ditolak do not add progress; 23: validated does.
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where("progress.{$placement->id}.validated_count", 1));
+
+        $this->actingAs($placement->teacher)->patch("/journals/{$pending->id}/validate")->assertRedirect();
+
+        $this->actingAs($placement->teacher)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("progress.{$placement->id}.validated_count", 2));
+    }
+
+    public function test_checklist_combined_filters_student_date_and_status(): void
+    {
+        $placement = $this->makePlacement();
+        $otherPlacement = $this->makePlacement(['teacher_id' => $placement->teacher_id]);
+
+        $this->makeJournal($placement, ['title' => 'Cocok', 'date' => '2026-01-05']);
+        $this->makeJournal($placement, ['title' => 'Status beda', 'date' => '2026-01-05', 'status' => JournalStatus::Divalidasi]);
+        $this->makeJournal($otherPlacement, ['title' => 'Peserta beda', 'date' => '2026-01-05']);
+        $this->makeJournal($placement, ['title' => 'Tanggal beda', 'date' => '2026-01-20']);
+
+        // Checklist 24: peserta + tanggal + status applied together.
+        $this->actingAs($placement->teacher)
+            ->get("/journals/review?student_id={$placement->student_id}&date_from=2026-01-01&date_to=2026-01-10&status=menunggu")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.total', 1)
+                ->where('journals.data.0.title', 'Cocok')
+                ->where('filters.student_id', (string) $placement->student_id)
+                ->where('filters.status', 'menunggu')
+                ->where('filters.date_from', '2026-01-01')
+                ->where('filters.date_to', '2026-01-10'));
+    }
+
+    public function test_checklist_pagination_ships_all_filtered_rows_for_client_slicing(): void
+    {
+        $placement = $this->makePlacement();
+
+        for ($i = 0; $i < 21; $i++) {
+            $this->makeJournal($placement, ['title' => "Menunggu {$i}"]);
+        }
+        for ($i = 0; $i < 5; $i++) {
+            $this->makeJournal($placement, ['title' => "Tervalidasi {$i}", 'status' => JournalStatus::Divalidasi]);
+        }
+
+        // Checklist 25: every filtered row ships once (per_page=20 metadata
+        // describes the client slices), so next/prev never re-request.
+        $this->actingAs($placement->teacher)->get('/journals/review?status=menunggu&page=2')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('journals/review')
+                ->where('journals.total', 21)
+                ->where('journals.per_page', 20)
+                ->where('journals.last_page', 2)
+                ->where('journals.current_page', 1)
+                ->where('filters.status', 'menunggu')
+                ->where('journals.data', fn ($data) => collect($data)->count() === 21
+                    && collect($data)->every(fn ($j) => $j['status'] === 'menunggu')));
+    }
+
+    public function test_checklist_archived_actions_rejected_but_viewing_still_allowed(): void
+    {
+        Storage::fake('local');
+        $placement = $this->makePlacement();
+        $journal = $this->makeJournal($placement, ['photos' => ['journals/arsip.jpg']]);
+        Storage::disk('local')->put('journals/arsip.jpg', 'isi foto');
+        $comment = $journal->comments()->create([
+            'user_id' => $placement->supervisor_id,
+            'body' => 'Komentar sebelum arsip.',
+        ]);
+
+        $placement->academicYear->update(['archived_at' => now()]);
+
+        // Checklist 26: guru validate (and reject) on archived journal is refused.
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/validate")->assertStatus(422);
+        $this->actingAs($placement->teacher)->patch("/journals/{$journal->id}/reject", [
+            'review_note' => 'Coba lagi.',
+        ])->assertStatus(422);
+        $this->assertSame(JournalStatus::Menunggu, $journal->fresh()->status);
+
+        // Checklist 27: pembimbing comment (and comment edit) on archived journal is refused.
+        $this->actingAs($placement->supervisor)->post("/journals/{$journal->id}/comments", [
+            'body' => 'Komentar setelah arsip.',
+        ])->assertStatus(422);
+        $this->actingAs($placement->supervisor)->patch("/journals/{$journal->id}/comments/{$comment->id}", [
+            'body' => 'Ubah setelah arsip.',
+        ])->assertStatus(422);
+        $this->assertSame(1, $journal->comments()->count());
+
+        // Checklist 28: photo and old comments stay viewable for entitled roles.
+        $this->actingAs($placement->teacher)->get("/journals/{$journal->id}/photos/0")->assertOk();
+        $this->actingAs($placement->supervisor)->get("/journals/{$journal->id}/photos/0")->assertOk();
+        $this->actingAs($placement->supervisor)->get('/journals/review')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('journals.data.0.comments.0.body', 'Komentar sebelum arsip.'));
     }
 
     /** @param array<string, mixed> $overrides */

@@ -19,6 +19,7 @@ use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PlacementController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SavedReportFilterController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\UserController;
@@ -173,25 +174,37 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:journals.review')->name('journals.reject');
     Route::post('journals/{journal}/comments', [JournalCommentController::class, 'store'])
         ->middleware('permission:journals.comment')->name('journals.comments.store');
+    Route::patch('journals/{journal}/comments/{comment}', [JournalCommentController::class, 'update'])
+    ->middleware('permission:journals.comment')->name('journals.comments.update');
     Route::get('journals/{journal}/photos/{index}', [JournalController::class, 'photo'])
         ->whereNumber('index')->name('journals.photo');
 
-    Route::middleware('permission:exports.view')->group(function () {
-        Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
-        Route::get('exports/download', [ExportController::class, 'download'])
-            ->middleware('throttle:10,1')->name('exports.download');
-    });
+    Route::get('exports', [ExportController::class, 'index'])
+        ->middleware('permission:reports.view|exports.view')->name('exports.index');
+    Route::get('exports/download', [ExportController::class, 'download'])
+        ->middleware('permission:exports.view', 'throttle:10,1')->name('exports.download');
+    Route::get('exports/download/pdf', [ExportController::class, 'downloadPdf'])
+        ->middleware('permission:exports.view', 'throttle:10,1')->name('exports.download.pdf');
 
     Route::get('reports', [ReportController::class, 'index'])
-        ->middleware('permission:reports.view')->name('reports.index');
+        ->middleware('permission:reports.view|exports.view')->name('reports.index');
+
+    Route::middleware('permission:reports.view|exports.view')->group(function () {
+        Route::post('reports/saved-filters', [SavedReportFilterController::class, 'store'])->name('reports.saved-filters.store');
+        Route::delete('reports/saved-filters/{savedReportFilter}', [SavedReportFilterController::class, 'destroy'])->name('reports.saved-filters.destroy');
+    });
 
     Route::middleware('permission:assessments.manage|assessments.field|assessments.school')->group(function () {
         Route::get('assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+        Route::get('placements/{placement}/assessment-audits', [AssessmentController::class, 'audits'])
+            ->middleware('throttle:120,1')->name('assessments.audits');
         Route::patch('placements/{placement}/assessments/{component}', [AssessmentController::class, 'update'])
-            ->name('assessments.update');
+            ->middleware('throttle:60,1')->name('assessments.update');
+        Route::patch('placements/{placement}/assessments/{component}/correct', [AssessmentController::class, 'correct'])
+            ->middleware('permission:assessments.manage', 'throttle:60,1')->name('assessments.correct');
     });
     Route::patch('placements/{placement}/assessment-weights', [AssessmentController::class, 'updateWeights'])
-        ->middleware('permission:assessments.manage')->name('assessments.weights');
+        ->middleware('permission:assessments.manage', 'throttle:60,1')->name('assessments.weights');
 
     Route::middleware('permission:documents.view')->group(function () {
         Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
@@ -205,6 +218,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:monitoring.view')->name('monitoring.index');
     Route::get('monitoring/{placement}', [MonitoringController::class, 'show'])
         ->middleware('permission:monitoring.view')->name('monitoring.show');
+    Route::get('monitoring/{placement}/detail', [MonitoringController::class, 'detail'])
+        ->middleware('permission:monitoring.view')->name('monitoring.detail');
 });
 
 require __DIR__.'/settings.php';

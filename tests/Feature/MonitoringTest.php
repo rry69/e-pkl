@@ -234,6 +234,36 @@ class MonitoringTest extends TestCase
                 ->where('summary.hadir', 1));
     }
 
+    public function test_monitoring_detail_json_30_day_recap(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $placement = $this->createPlacement([
+            'start_date' => today()->subDays(40)->toDateString(),
+            'end_date' => today()->addDays(10)->toDateString(),
+        ]);
+
+        Attendance::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => today()->toDateString(),
+            'check_in_status' => AttendanceStatus::Hadir,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('monitoring.detail', $placement))
+            ->assertOk()
+            ->assertJsonPath('placement.id', $placement->id)
+            ->assertJsonCount(30, 'days')
+            ->assertJsonPath('summary.hadir', 1);
+
+        $outsider = User::factory()->create();
+
+        $this->actingAs($outsider)
+            ->getJson(route('monitoring.detail', $placement))
+            ->assertForbidden();
+    }
+
     public function test_no_n_plus_one_on_monitoring_index(): void
     {
         $admin = User::factory()->create();

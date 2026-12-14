@@ -23,7 +23,7 @@ enum DocumentType: string
         return match ($this) {
             self::SuratPengantar => 'SP',
             self::SuratSelesai => 'SK',
-            self::Sertifikat => 'SER',
+            self::Sertifikat => 'SERT',
         };
     }
 }

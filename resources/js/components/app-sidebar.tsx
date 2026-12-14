@@ -5,11 +5,7 @@ import {
     School,
     BriefcaseBusiness,
     CalendarCheck,
-    BookOpen,
-    Activity,
     BarChart3,
-    ClipboardCheck,
-    Download,
     FileText,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -29,7 +25,7 @@ import { dashboard } from '@/routes';
 import type { SidebarNavItem, NavSubItem } from '@/types';
 
 export function AppSidebar() {
-    const { can } = usePermissions();
+    const { can, isStudent, roleName } = usePermissions();
 
     const academicItems: NavSubItem[] = [
         ...(can('academic_years.view')
@@ -86,7 +82,7 @@ export function AppSidebar() {
     ];
 
     const activityItems: NavSubItem[] = [
-        ...(can('attendance.check')
+        ...(can('attendance.check') && isStudent
             ? [
                   {
                       title: 'Absensi Saya',
@@ -102,7 +98,7 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can('journals.create')
+        ...(can('journals.write') && isStudent
             ? [
                   {
                       title: 'Jurnal Kegiatan',
@@ -110,7 +106,8 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can('journals.review') || can('journals.comment')
+        ...((can('journals.review') || can('journals.comment')) &&
+            (roleName === 'guru' || roleName === 'pembimbing_lapangan')
             ? [
                   {
                       title: 'Review Jurnal',
@@ -168,19 +165,10 @@ export function AppSidebar() {
             href: dashboard(),
             icon: LayoutGrid,
         },
-        ...(can('exports.view')
+        ...(can('reports.view') || can('exports.view')
             ? [
                   {
-                      title: 'Ekspor Rekap',
-                      href: '/exports',
-                      icon: Download,
-                  },
-              ]
-            : []),
-        ...(can('reports.view')
-            ? [
-                  {
-                      title: 'Laporan & Arsip',
+                      title: 'Laporan & Ekspor',
                       href: '/reports',
                       icon: BarChart3,
                   },

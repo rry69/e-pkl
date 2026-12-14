@@ -244,10 +244,19 @@ class DashboardDevelopmentTest extends TestCase
 
         $page1 = $this->development($this->actingAs($admin)->get(route('dashboard')));
         $this->assertSame(12, $page1['participants']['total']);
-        $this->assertCount(10, $page1['participants']['data']);
+        $this->assertSame(5, $page1['participants']['per_page']);
+        $this->assertCount(5, $page1['participants']['data']);
 
         $page2 = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_page' => 2])));
-        $this->assertCount(2, $page2['participants']['data']);
+        $this->assertCount(5, $page2['participants']['data']);
+
+        $page3 = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_page' => 3])));
+        $this->assertCount(2, $page3['participants']['data']);
+
+        // Halaman di luar jangkauan di-clamp ke halaman terakhir, bukan kosong.
+        $page99 = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_page' => 99])));
+        $this->assertSame(3, $page99['participants']['current_page']);
+        $this->assertCount(2, $page99['participants']['data']);
 
         $search = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_search' => 'Khusus'])));
         $this->assertSame(1, $search['participants']['total']);
@@ -260,6 +269,25 @@ class DashboardDevelopmentTest extends TestCase
 
         $guruAll = $this->development($this->actingAs($guru)->get(route('dashboard')));
         $this->assertSame('Khusus Guru', $guruAll['participants']['data'][0]['student']['name']);
+    }
+
+    public function test_search_mencakup_nama_dudi_dan_nisn(): void
+    {
+        $admin = $this->userWithRole('admin');
+
+        $target = $this->placement([], 'Peserta Target');
+        $target->place->update(['name' => 'PT Zaitun Nusantara']);
+        $target->student->update(['nisn' => '9998887776655443']);
+        $this->placement([], 'Peserta Lain');
+
+        $byPlace = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_search' => 'Zaitun'])));
+        $this->assertSame(1, $byPlace['participants']['total']);
+        $this->assertSame('Peserta Target', $byPlace['participants']['data'][0]['student']['name']);
+        $this->assertSame('9998887776655443', $byPlace['participants']['data'][0]['student']['nisn']);
+
+        $byNisn = $this->development($this->actingAs($admin)->get(route('dashboard', ['analysis_search' => '9998887776'])));
+        $this->assertSame(1, $byNisn['participants']['total']);
+        $this->assertSame('Peserta Target', $byNisn['participants']['data'][0]['student']['name']);
     }
 
     public function test_status_penilaian_ditampilkan_tanpa_tren_buatan(): void

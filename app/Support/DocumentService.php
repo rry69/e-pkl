@@ -11,6 +11,7 @@ use App\Models\DocumentAudit;
 use App\Models\Placement;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -75,59 +76,72 @@ final class DocumentService
             'place', 'teacher', 'supervisor', 'assessments',
         ]);
 
-        return DB::transaction(function () use ($placement, $type, $user): Document {
-            $now = now();
-            // Sequence scope matches the year segment in the number, so numbers stay unique.
-            $sequence = ((int) Document::where('type', $type->value)
-                ->whereYear('issued_at', $now->year)
-                ->max('sequence')) + 1;
-            $number = sprintf(
-                '%03d/PKL-%s/%s/%04d',
-                $sequence,
-                $type->code(),
-                self::ROMAN[(int) $now->format('n')],
-                (int) $now->format('Y'),
-            );
-            $version = $placement->documents()->where('type', $type->value)->count() + 1;
-            $snapshot = self::snapshot($placement, $type, $number, $version, $now);
-            $path = "documents/{$placement->id}/{$type->value}-v{$version}.pdf";
+        // Serialize number allocation per type+year so parallel issuers cannot
+        // claim the same sequence; the placement row lock serializes versions.
+        $lockKey = "document-number:{$type->value}:".now()->year;
 
-            $builder = app(PdfBuilder::class)
-                ->view('documents.'.$type->value, ['snapshot' => $snapshot])
-                ->format('a4')
-                ->disk('local');
+        return Cache::lock($lockKey, 30)->block(15, function () use ($placement, $type, $user): Document {
+            return DB::transaction(function () use ($placement, $type, $user): Document {
+                Placement::whereKey($placement->id)->lockForUpdate()->first();
+                $previousId = $placement->documents()
+                    ->where('type', $type->value)
+                    ->orderByDesc('version')
+                    ->value('id');
 
-            if ($type === DocumentType::Sertifikat) {
-                $builder->landscape()->margins(25, 25, 25, 25);
-            } else {
-                $builder->margins(30, 25, 25, 30);
-            }
+                $now = now();
+                // Sequence scope matches the year segment in the number, so numbers stay unique.
+                $sequence = ((int) Document::where('type', $type->value)
+                    ->whereYear('issued_at', $now->year)
+                    ->max('sequence')) + 1;
+                $number = sprintf(
+                    '%03d/PKL-%s/%s/%04d',
+                    $sequence,
+                    $type->code(),
+                    self::ROMAN[(int) $now->format('n')],
+                    (int) $now->format('Y'),
+                );
+                $version = $placement->documents()->where('type', $type->value)->count() + 1;
+                $snapshot = self::snapshot($placement, $type, $number, $version, $now);
+                $path = "documents/{$placement->id}/{$type->value}-v{$version}.pdf";
 
-            $builder->save($path);
+                $builder = app(PdfBuilder::class)
+                    ->view('documents.'.$type->value, ['snapshot' => $snapshot])
+                    ->format('a4')
+                    ->disk('local');
 
-            $identity = self::schoolIdentity();
-            $document = $placement->documents()->create([
-                'academic_year_id' => $placement->academic_year_id,
-                'type' => $type,
-                'number' => $number,
-                'sequence' => $sequence,
-                'version' => $version,
-                'issued_at' => $now,
-                'issued_by' => $user->id,
-                'signer_name' => $identity['signer_name'],
-                'signer_nip' => $identity['signer_nip'],
-                'snapshot' => $snapshot,
-                'file_path' => $path,
-                'file_hash' => hash('sha256', (string) Storage::disk('local')->get($path)),
-            ]);
+                if ($type === DocumentType::Sertifikat) {
+                    $builder->landscape()->margins(25, 25, 25, 25);
+                } else {
+                    $builder->margins(30, 25, 25, 30);
+                }
 
-            DocumentAudit::create([
-                'document_id' => $document->id,
-                'user_id' => $user->id,
-                'action' => 'issued',
-            ]);
+                $builder->save($path);
 
-            return $document;
+                $identity = self::schoolIdentity();
+                $document = $placement->documents()->create([
+                    'academic_year_id' => $placement->academic_year_id,
+                    'type' => $type,
+                    'number' => $number,
+                    'sequence' => $sequence,
+                    'version' => $version,
+                    'reissued_from_id' => $previousId,
+                    'issued_at' => $now,
+                    'issued_by' => $user->id,
+                    'signer_name' => $identity['signer_name'],
+                    'signer_nip' => $identity['signer_nip'],
+                    'snapshot' => $snapshot,
+                    'file_path' => $path,
+                    'file_hash' => hash('sha256', (string) Storage::disk('local')->get($path)),
+                ]);
+
+                DocumentAudit::create([
+                    'document_id' => $document->id,
+                    'user_id' => $user->id,
+                    'action' => $previousId === null ? 'issued' : 'reissued',
+                ]);
+
+                return $document;
+            });
         });
     }
 

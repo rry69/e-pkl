@@ -175,13 +175,21 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('users.reset-password', $target))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('generated_password');
+
+        $flash = session('generated_password');
+        $this->assertEquals($target->username, $flash['username']);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{10}$/', $flash['password']);
 
         $this->actingAs($admin)
             ->get(route('users.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->hasFlash('generated_password')
+                ->hasFlash('toast', ['type' => 'success', 'message' => 'Password berhasil direset.'])
             );
+
+        $this->assertTrue(Hash::check($flash['password'], $target->fresh()->password));
 
         $target->refresh();
 

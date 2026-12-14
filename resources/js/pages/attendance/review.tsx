@@ -1,11 +1,21 @@
-import { FormEvent, useState } from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
-import { Check, CheckCircle2, FileText, X, XCircle } from 'lucide-react';
+import { FormEvent, MouseEvent, useState } from 'react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { CalendarCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FileText, Inbox, X, XCircle } from 'lucide-react';
+import { ShineSweep } from '@/components/animata/button/shine-sweep';
+import { MaskReveal } from '@/components/animata/text/mask-reveal';
+import SmoothTab from '@/components/kokonutui/smooth-tab';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Label } from '@/components/ui/label';
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from '@/components/ui/pagination';
+import { Spinner } from '@/components/ui/spinner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import InputError from '@/components/input-error';
 
 type Placement = {
@@ -25,7 +35,9 @@ type Correction = {
     reason: string;
     status: 'diajukan' | 'disetujui' | 'ditolak';
     decision_note: string | null;
+    decided_at: string | null;
     attachment_path: string | null;
+    can_decide: boolean;
     placement: Placement;
     decider: Decider | null;
 };
@@ -39,7 +51,9 @@ type Leave = {
     reason: string;
     status: 'diajukan' | 'disetujui' | 'ditolak';
     decision_note: string | null;
+    decided_at: string | null;
     attachment_path: string | null;
+    can_decide: boolean;
     placement: Placement;
     decider: Decider | null;
 };
@@ -55,6 +69,7 @@ type Paginated<T> = {
 type Props = {
     corrections: Paginated<Correction>;
     leaves: Paginated<Leave>;
+    pendingCounts: { corrections: number; leaves: number };
     canDecide: boolean;
     isReadOnly: boolean;
 };
@@ -70,21 +85,136 @@ const formatDate = (val: string): string => {
     return `${val.slice(8, 10)}/${val.slice(5, 7)}/${val.slice(0, 4)}`;
 };
 
-export default function AttendanceReview({ corrections, leaves, canDecide, isReadOnly }: Props) {
-    const [activeTab, setActiveTab] = useState<'corrections' | 'leaves'>('corrections');
+function PageLinks<T>({ page, noun }: { page: Paginated<T>; noun: string }) {
+    if (page.last_page <= 1) return null;
+
+    return (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+            <span className="text-sm text-muted-foreground">
+                Menampilkan {page.data.length} dari {page.total} {noun}
+            </span>
+            <Pagination aria-label={`Navigasi halaman ${noun}`} className="mx-0 w-auto justify-end">
+                <PaginationContent>
+                    {page.links.map((link, index) => {
+                        const label = link.label
+                            .replace(/<[^>]*>/g, '')
+                            .replace(/&laquo;|&raquo;|«|»/g, '')
+                            .trim();
+                        const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+                            event.preventDefault();
+                            if (link.url) {
+                                router.get(link.url, {}, { preserveState: true });
+                            }
+                        };
+
+                        if (label === '...' || label === '…') {
+                            return (
+                                <PaginationItem key={index}>
+                                    <PaginationEllipsis />
+                                </PaginationItem>
+                            );
+                        }
+
+                        if (label.includes('Previous')) {
+                            return (
+                                <PaginationItem key={index}>
+                                    <PaginationLink
+                                        href={link.url ?? '#'}
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={!link.url}
+                                        className={!link.url ? 'pointer-events-none size-8 opacity-50' : 'size-8'}
+                                        onClick={onClick}
+                                    >
+                                        <ChevronLeft aria-hidden="true" className="size-4" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            );
+                        }
+
+                        if (label.includes('Next')) {
+                            return (
+                                <PaginationItem key={index}>
+                                    <PaginationLink
+                                        href={link.url ?? '#'}
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={!link.url}
+                                        className={!link.url ? 'pointer-events-none size-8 opacity-50' : 'size-8'}
+                                        onClick={onClick}
+                                    >
+                                        <ChevronRight aria-hidden="true" className="size-4" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            );
+                        }
+
+                        return (
+                            <PaginationItem key={index}>
+                                <PaginationLink
+                                    href={link.url ?? '#'}
+                                    isActive={link.active}
+                                    aria-label={`Halaman ${label}`}
+                                    className="size-8 tabular-nums"
+                                    onClick={onClick}
+                                >
+                                    {label}
+                                </PaginationLink>
+                            </PaginationItem>
+                        );
+                    })}
+                </PaginationContent>
+            </Pagination>
+        </div>
+    );
+}
+
+function TruncatedText({ text, className }: { text: string; className?: string }) {
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <p className={className} tabIndex={0}>
+                    {text}
+                </p>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-xs">
+                {text}
+            </TooltipContent>
+        </Tooltip>
+    );
+}
+
+export default function AttendanceReview({ corrections, leaves, pendingCounts = { corrections: 0, leaves: 0 }, canDecide, isReadOnly }: Props) {
+    // Restore the tab whose page was requested so paging one list does not
+    // bounce the reviewer back to the other tab.
+    const pageParams = new URLSearchParams(usePage().url.split('?')[1] ?? '');
+    const leavesPage = Number(pageParams.get('leaves_page') ?? 1);
+    const correctionsPage = Number(pageParams.get('corrections_page') ?? 1);
+    const [activeTab, setActiveTab] = useState<'corrections' | 'leaves'>(leavesPage > correctionsPage ? 'leaves' : 'corrections');
     const [actionModal, setActionModal] = useState<{
         type: 'correction' | 'leave';
         action: 'approve' | 'reject';
         id: number;
+        studentName: string;
+        dateLabel: string;
     } | null>(null);
 
     const form = useForm<{ decision_note: string }>({
         decision_note: '',
     });
 
-    const openAction = (type: 'correction' | 'leave', action: 'approve' | 'reject', id: number) => {
+    const openAction = (type: 'correction' | 'leave', action: 'approve' | 'reject', item: Correction | Leave) => {
         form.reset();
-        setActionModal({ type, action, id });
+        form.clearErrors();
+        setActionModal({
+            type,
+            action,
+            id: item.id,
+            studentName: item.placement?.student?.name ?? '-',
+            dateLabel: type === 'correction'
+                ? formatDate((item as Correction).date)
+                : (item as Leave).start_date === (item as Leave).end_date
+                    ? formatDate((item as Leave).start_date)
+                    : `${formatDate((item as Leave).start_date)} - ${formatDate((item as Leave).end_date)}`,
+        });
     };
 
     const submitDecision = (e: FormEvent) => {
@@ -106,223 +236,312 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
     return (
         <>
             <Head title="Review Absensi & Izin" />
-            <div className="mx-auto max-w-6xl space-y-6 p-6">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Review Absensi & Izin PKL</h1>
-                    <p className="text-sm text-muted-foreground">
-                        {canDecide
-                            ? 'Verifikasi dan putuskan pengajuan koreksi kehadiran serta permohonan izin/sakit siswa binaan.'
-                            : 'Daftar pengajuan koreksi kehadiran dan izin siswa tempat PKL Anda (Mode Tinjauan).'}
-                    </p>
-                </div>
-
-                <div className="flex border-b">
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('corrections')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                            activeTab === 'corrections'
-                                ? 'border-primary text-primary'
-                                : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        Koreksi Absensi ({corrections.total})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('leaves')}
-                        className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                            activeTab === 'leaves'
-                                ? 'border-primary text-primary'
-                                : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        Izin & Sakit ({leaves.total})
-                    </button>
+            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="min-w-0">
+                        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+                            <MaskReveal>Review Absensi &amp; Izin PKL</MaskReveal>
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {canDecide
+                                ? 'Verifikasi dan putuskan pengajuan koreksi kehadiran serta permohonan izin/sakit siswa binaan.'
+                                : 'Daftar pengajuan koreksi kehadiran dan izin siswa tempat PKL Anda (Mode Tinjauan).'}
+                        </p>
+                    </div>
+                    <SmoothTab
+                        label="Jenis pengajuan absensi"
+                        className="w-full max-w-none [&>div]:justify-center sm:w-auto sm:[&>div]:justify-end"
+                        activeColor="bg-background"
+                        activeTextColor="text-foreground"
+                        trackClassName="bg-muted dark:bg-muted rounded-xl"
+                        indicatorRadius={8}
+                        showPanel={false}
+                        value={activeTab}
+                        onChange={(id) => setActiveTab(id as 'corrections' | 'leaves')}
+                        items={[
+                            {
+                                id: 'corrections',
+                                title: `Koreksi Absensi (${pendingCounts.corrections})`,
+                                icon: ClipboardCheck,
+                            },
+                            {
+                                id: 'leaves',
+                                title: `Izin & Sakit (${pendingCounts.leaves})`,
+                                icon: CalendarCheck,
+                            },
+                        ]}
+                    />
                 </div>
 
                 {activeTab === 'corrections' ? (
-                    <Card>
-                        <CardHeader>
+                    <Card className="gap-0 overflow-hidden py-0">
+                        <CardHeader className="py-5">
                             <CardTitle>Daftar Pengajuan Koreksi Absensi</CardTitle>
                             <CardDescription>Pengajuan koreksi status kehadiran oleh siswa</CardDescription>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="px-0">
                             {corrections.data.length === 0 ? (
-                                <div className="py-8 text-center text-sm text-muted-foreground">
-                                    Tidak ada data pengajuan koreksi absensi.
+                                <div className="px-6 pb-6">
+                                    <Empty className="border">
+                                        <EmptyHeader>
+                                            <EmptyMedia variant="icon">
+                                                <Inbox />
+                                            </EmptyMedia>
+                                            <EmptyTitle>Belum ada pengajuan koreksi</EmptyTitle>
+                                            <EmptyDescription>Tidak ada data pengajuan koreksi absensi.</EmptyDescription>
+                                        </EmptyHeader>
+                                    </Empty>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[700px] text-sm">
-                                        <thead>
-                                            <tr className="border-b text-left text-xs text-muted-foreground">
-                                                <th className="py-2.5 px-3">Siswa</th>
-                                                <th className="py-2.5 px-3">Tempat PKL</th>
-                                                <th className="py-2.5 px-3">Tanggal</th>
-                                                <th className="py-2.5 px-3">Alasan</th>
-                                                <th className="py-2.5 px-3">Lampiran</th>
-                                                <th className="py-2.5 px-3">Status</th>
-                                                {canDecide && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {corrections.data.map((item) => (
-                                                <tr key={item.id} className="border-b last:border-0 hover:bg-muted/50">
-                                                    <td className="py-3 px-3 font-medium">{item.placement?.student?.name}</td>
-                                                    <td className="py-3 px-3">{item.placement?.place?.name}</td>
-                                                    <td className="py-3 px-3">{formatDate(item.date)}</td>
-                                                    <td className="py-3 px-3 max-w-[200px] truncate" title={item.reason}>
-                                                        {item.reason}
-                                                    </td>
-                                                    <td className="py-3 px-3">
-                                                        {item.attachment_path ? (
-                                                            <a
-                                                                href={`/attendance/corrections/${item.id}/attachment`}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="text-xs text-primary underline hover:text-primary/80"
-                                                            >
-                                                                Unduh
-                                                            </a>
-                                                        ) : '-'}
-                                                    </td>
-                                                    <td className="py-3 px-3">
-                                                        <StatusBadge
-                                                            status={badgeStatus(item.status)}
-                                                            label={item.status}
-                                                        />
-                                                        {item.decision_note && (
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                {item.decision_note}
-                                                            </p>
-                                                        )}
-                                                    </td>
-                                                    {canDecide && (
-                                                        <td className="py-3 px-3 text-right">
-                                                            {item.status === 'diajukan' ? (
-                                                                <div className="flex items-center justify-end gap-1.5">
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-8 gap-1 text-green-600 hover:text-green-700"
-                                                                        onClick={() => openAction('correction', 'approve', item.id)}
-                                                                    >
-                                                                        <Check className="h-3.5 w-3.5" /> Setujui
-                                                                    </Button>
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-8 gap-1 text-destructive hover:text-destructive/80"
-                                                                        onClick={() => openAction('correction', 'reject', item.id)}
-                                                                    >
-                                                                        <X className="h-3.5 w-3.5" /> Tolak
-                                                                    </Button>
-                                                                </div>
-                                                            ) : (
-                                                                <span className="text-xs text-muted-foreground">Diputuskan</span>
-                                                            )}
-                                                        </td>
+                                <Table className="min-w-[680px]">
+                                    <TableHeader className="bg-muted/50">
+                                        <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 pl-6 font-semibold">Siswa</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Tanggal</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Alasan</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Lampiran</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Status</TableHead>
+                                            {canDecide && <TableHead scope="col" className="h-auto px-4 py-2.5 pr-6 text-right font-semibold">Aksi</TableHead>}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {corrections.data.map((item) => (
+                                            <TableRow key={item.id}>
+                                                <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
+                                                    <p className="font-medium">{item.placement?.student?.name}</p>
+                                                    <p className="mt-0.5 text-xs text-muted-foreground">{item.placement?.place?.name}</p>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums">{formatDate(item.date)}</TableCell>
+                                                <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal">
+                                                    <TruncatedText text={item.reason} className="leading-snug line-clamp-2 cursor-help" />
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
+                                                    {item.attachment_path ? (
+                                                        <Tooltip delayDuration={0}>
+                                                            <TooltipTrigger asChild>
+                                                                <Button asChild variant="ghost" size="icon" className="-ml-1 size-8 text-primary hover:text-primary" aria-label="Unduh lampiran">
+                                                                    <a href={`/attendance/corrections/${item.id}/attachment`} target="_blank" rel="noreferrer">
+                                                                        <Download className="size-4" />
+                                                                    </a>
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent side="top">Unduh lampiran</TooltipContent>
+                                                        </Tooltip>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">—</span>
                                                     )}
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                                </TableCell>
+                                                <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
+                                                    <StatusBadge
+                                                        status={badgeStatus(item.status)}
+                                                        label={item.status}
+                                                    />
+                                                    {item.status !== 'diajukan' && item.decider && (
+                                                        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                                                            Diputuskan oleh {item.decider.name}
+                                                            {item.decided_at ? ` • ${formatDate(item.decided_at.slice(0, 10))}` : ''}
+                                                        </p>
+                                                    )}
+                                                    {item.decision_note && (
+                                                        <TruncatedText
+                                                            text={`“${item.decision_note}”`}
+                                                            className="mt-0.5 text-xs leading-snug text-muted-foreground italic line-clamp-2 cursor-help"
+                                                        />
+                                                    )}
+                                                </TableCell>
+                                                {canDecide && (
+                                                    <TableCell className="px-4 py-3 pr-6 align-top whitespace-nowrap text-right">
+                                                        {item.can_decide && item.status === 'diajukan' ? (
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                <Tooltip delayDuration={0}>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 text-green-600 hover:text-green-700"
+                                                                            onClick={() => openAction('correction', 'approve', item)}
+                                                                            aria-label="Setujui"
+                                                                        >
+                                                                            <Check className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top">Setujui</TooltipContent>
+                                                                </Tooltip>
+                                                                <Tooltip delayDuration={0}>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 text-destructive hover:text-destructive/80"
+                                                                            onClick={() => openAction('correction', 'reject', item)}
+                                                                            aria-label="Tolak"
+                                                                        >
+                                                                            <X className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top">Tolak</TooltipContent>
+                                                                </Tooltip>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">—</span>
+                                                        )}
+                                                    </TableCell>
+                                                )}
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
                             )}
+                            <div className="px-4 pb-4 sm:px-6">
+                                <PageLinks page={corrections} noun="pengajuan koreksi" />
+                            </div>
                         </CardContent>
                     </Card>
                 ) : (
-                    <Card>
-                        <CardHeader>
+                    <Card className="gap-0 overflow-hidden py-0">
+                        <CardHeader className="py-5">
                             <CardTitle>Daftar Permohonan Izin / Sakit</CardTitle>
                             <CardDescription>Permohonan izin atau sakit oleh siswa</CardDescription>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="px-0">
                             {leaves.data.length === 0 ? (
-                                <div className="py-8 text-center text-sm text-muted-foreground">
-                                    Tidak ada data permohonan izin/sakit.
+                                <div className="px-6 pb-6">
+                                    <Empty className="border">
+                                        <EmptyHeader>
+                                            <EmptyMedia variant="icon">
+                                                <Inbox />
+                                            </EmptyMedia>
+                                            <EmptyTitle>Belum ada permohonan izin/sakit</EmptyTitle>
+                                            <EmptyDescription>Tidak ada data permohonan izin/sakit.</EmptyDescription>
+                                        </EmptyHeader>
+                                    </Empty>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[700px] text-sm">
-                                        <thead>
-                                            <tr className="border-b text-left text-xs text-muted-foreground">
-                                                <th className="py-2.5 px-3">Siswa</th>
-                                                <th className="py-2.5 px-3">Tempat PKL</th>
-                                                <th className="py-2.5 px-3">Jenis</th>
-                                                <th className="py-2.5 px-3">Rentang Tanggal</th>
-                                                <th className="py-2.5 px-3">Alasan</th>
-                                                <th className="py-2.5 px-3">Lampiran</th>
-                                                <th className="py-2.5 px-3">Status</th>
-                                                {canDecide && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {leaves.data.map((item) => (
-                                                <tr key={item.id} className="border-b last:border-0 hover:bg-muted/50">
-                                                    <td className="py-3 px-3 font-medium">{item.placement?.student?.name}</td>
-                                                    <td className="py-3 px-3">{item.placement?.place?.name}</td>
-                                                    <td className="py-3 px-3 uppercase font-medium text-xs">{item.type}</td>
-                                                    <td className="py-3 px-3">{formatDate(item.start_date)} - {formatDate(item.end_date)}</td>
-                                                    <td className="py-3 px-3 max-w-[200px] truncate" title={item.reason}>
-                                                        {item.reason}
-                                                    </td>
-                                                    <td className="py-3 px-3">
-                                                        {item.attachment_path ? (
-                                                            <a
-                                                                href={`/leaves/${item.id}/attachment`}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="text-xs text-primary underline hover:text-primary/80"
-                                                            >
-                                                                Unduh
-                                                            </a>
-                                                        ) : '-'}
-                                                    </td>
-                                                    <td className="py-3 px-3">
-                                                        <StatusBadge
-                                                            status={badgeStatus(item.status)}
-                                                            label={item.status}
-                                                        />
-                                                        {item.decision_note && (
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                {item.decision_note}
-                                                            </p>
-                                                        )}
-                                                    </td>
-                                                    {canDecide && (
-                                                        <td className="py-3 px-3 text-right">
-                                                            {item.status === 'diajukan' ? (
-                                                                <div className="flex items-center justify-end gap-1.5">
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-8 gap-1 text-green-600 hover:text-green-700"
-                                                                        onClick={() => openAction('leave', 'approve', item.id)}
-                                                                    >
-                                                                        <Check className="h-3.5 w-3.5" /> Setujui
-                                                                    </Button>
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-8 gap-1 text-destructive hover:text-destructive/80"
-                                                                        onClick={() => openAction('leave', 'reject', item.id)}
-                                                                    >
-                                                                        <X className="h-3.5 w-3.5" /> Tolak
-                                                                    </Button>
-                                                                </div>
-                                                            ) : (
-                                                                <span className="text-xs text-muted-foreground">Diputuskan</span>
-                                                            )}
-                                                        </td>
+                                <Table className="min-w-[760px]">
+                                    <TableHeader className="bg-muted/50">
+                                        <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 pl-6 font-semibold">Siswa</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Jenis</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Rentang Tanggal</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Alasan</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Lampiran</TableHead>
+                                            <TableHead scope="col" className="h-auto px-4 py-2.5 font-semibold">Status</TableHead>
+                                            {canDecide && <TableHead scope="col" className="h-auto px-4 py-2.5 pr-6 text-right font-semibold">Aksi</TableHead>}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {leaves.data.map((item) => (
+                                            <TableRow key={item.id}>
+                                                <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
+                                                    <p className="font-medium">{item.placement?.student?.name}</p>
+                                                    <p className="mt-0.5 text-xs text-muted-foreground">{item.placement?.place?.name}</p>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`rounded-full text-[11px] font-semibold uppercase ${
+                                                            item.type === 'sakit'
+                                                                ? 'border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                                                : 'border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400'
+                                                        }`}
+                                                    >
+                                                        {item.type}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums">
+                                                    {item.start_date === item.end_date ? (
+                                                        formatDate(item.start_date)
+                                                    ) : (
+                                                        <>
+                                                            {formatDate(item.start_date)}
+                                                            <span className="text-muted-foreground"> – </span>
+                                                            {formatDate(item.end_date)}
+                                                        </>
                                                     )}
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                                </TableCell>
+                                                <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal">
+                                                    <TruncatedText text={item.reason} className="leading-snug line-clamp-2 cursor-help" />
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
+                                                    {item.attachment_path ? (
+                                                        <Tooltip delayDuration={0}>
+                                                            <TooltipTrigger asChild>
+                                                                <Button asChild variant="ghost" size="icon" className="-ml-1 size-8 text-primary hover:text-primary" aria-label="Unduh lampiran">
+                                                                    <a href={`/leaves/${item.id}/attachment`} target="_blank" rel="noreferrer">
+                                                                        <Download className="size-4" />
+                                                                    </a>
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent side="top">Unduh lampiran</TooltipContent>
+                                                        </Tooltip>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">—</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
+                                                    <StatusBadge
+                                                        status={badgeStatus(item.status)}
+                                                        label={item.status}
+                                                    />
+                                                    {item.status !== 'diajukan' && item.decider && (
+                                                        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                                                            Diputuskan oleh {item.decider.name}
+                                                            {item.decided_at ? ` • ${formatDate(item.decided_at.slice(0, 10))}` : ''}
+                                                        </p>
+                                                    )}
+                                                    {item.decision_note && (
+                                                        <TruncatedText
+                                                            text={`“${item.decision_note}”`}
+                                                            className="mt-0.5 text-xs leading-snug text-muted-foreground italic line-clamp-2 cursor-help"
+                                                        />
+                                                    )}
+                                                </TableCell>
+                                                {canDecide && (
+                                                    <TableCell className="px-4 py-3 pr-6 align-top whitespace-nowrap text-right">
+                                                        {item.can_decide && item.status === 'diajukan' ? (
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                <Tooltip delayDuration={0}>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 text-green-600 hover:text-green-700"
+                                                                            onClick={() => openAction('leave', 'approve', item)}
+                                                                            aria-label="Setujui"
+                                                                        >
+                                                                            <Check className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top">Setujui</TooltipContent>
+                                                                </Tooltip>
+                                                                <Tooltip delayDuration={0}>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 text-destructive hover:text-destructive/80"
+                                                                            onClick={() => openAction('leave', 'reject', item)}
+                                                                            aria-label="Tolak"
+                                                                        >
+                                                                            <X className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top">Tolak</TooltipContent>
+                                                                </Tooltip>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">—</span>
+                                                        )}
+                                                    </TableCell>
+                                                )}
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
                             )}
+                            <div className="px-4 pb-4 sm:px-6">
+                                <PageLinks page={leaves} noun="pengajuan izin/sakit" />
+                            </div>
                         </CardContent>
                     </Card>
                 )}
@@ -341,18 +560,29 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
                                 : 'Wajib mencantumkan alasan penolakan agar siswa memahami alasannya.'}
                         </DialogDescription>
                     </DialogHeader>
+                    <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+                        <p>Siswa: <span className="font-medium">{actionModal?.studentName}</span></p>
+                        <p>Tanggal pengajuan: <span className="font-medium">{actionModal?.dateLabel}</span></p>
+                        <p className="text-muted-foreground">
+                            {actionModal?.action === 'approve'
+                                ? actionModal.type === 'correction'
+                                    ? 'Absensi siswa pada tanggal tersebut akan ditandai hadir dan siswa menerima pemberitahuan. Keputusan ini tidak dapat diubah.'
+                                    : 'Izin/sakit siswa pada rentang tersebut akan disetujui dan siswa menerima pemberitahuan. Keputusan ini tidak dapat diubah.'
+                                : 'Pengajuan akan ditolak, status kehadiran siswa tidak berubah, dan siswa menerima pemberitahuan beserta catatan penolakan Anda.'}
+                        </p>
+                    </div>
                     <form onSubmit={submitDecision} className="space-y-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="decision_note">
                                 Catatan Keputusan {actionModal?.action === 'reject' && <span className="text-destructive">*</span>}
                             </Label>
-                            <textarea
+                            <Textarea
                                 id="decision_note"
                                 rows={3}
                                 placeholder={actionModal?.action === 'approve' ? 'Catatan tambahan...' : 'Alasan penolakan pengajuan...'}
                                 value={form.data.decision_note}
                                 onChange={(e) => form.setData('decision_note', e.target.value)}
-                                className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="min-h-20"
                             />
                             <InputError message={form.errors.decision_note} />
                             {Object.entries(form.errors)
@@ -366,9 +596,12 @@ export default function AttendanceReview({ corrections, leaves, canDecide, isRea
                             <Button
                                 type="submit"
                                 variant={actionModal?.action === 'reject' ? 'destructive' : 'default'}
-                                disabled={form.processing}
+                                className={actionModal?.action === 'reject' ? undefined : 'group relative overflow-hidden'}
+                                disabled={form.processing || (actionModal?.action === 'reject' && !form.data.decision_note.trim())}
                             >
+                                {form.processing && <Spinner />}
                                 {actionModal?.action === 'approve' ? 'Konfirmasi Setujui' : 'Konfirmasi Tolak'}
+                                {actionModal?.action === 'approve' && <ShineSweep />}
                             </Button>
                         </DialogFooter>
                     </form>

@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dokumen PKL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --background:oklch(1 0 0);--foreground:oklch(0.145 0 0);
+  --card:oklch(1 0 0);--primary:oklch(0.205 0 0);--primary-foreground:oklch(0.985 0 0);
+  --secondary:oklch(0.97 0 0);--secondary-foreground:oklch(0.205 0 0);
+  --muted:oklch(0.97 0 0);--muted-foreground:oklch(0.556 0 0);
+  --accent:oklch(0.97 0 0);--border:oklch(0.922 0 0);--ring:oklch(0.87 0 0);
+  --sidebar:oklch(0.985 0 0);--sidebar-foreground:oklch(0.145 0 0);
+  --sidebar-primary:oklch(0.205 0 0);--sidebar-primary-foreground:oklch(0.985 0 0);
+  --sidebar-accent:oklch(0.97 0 0);--sidebar-accent-foreground:oklch(0.205 0 0);
+  --sidebar-border:oklch(0.922 0 0);--radius:0.625rem;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--sidebar);color:var(--foreground);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif;font-size:16px;-webkit-font-smoothing:antialiased}
+button{font:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+svg{flex:none}
+
+/* --- chrome mockup (di luar replika aplikasi) --- */
+.mockbar{position:sticky;top:0;z-index:60;height:44px;background:#17191f;color:#e7e9ee;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;padding:0 14px;border-bottom:1px solid #262a33}
+.mockbar .lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa3b2;white-space:nowrap}
+.seg{display:flex;flex-wrap:nowrap;gap:2px;background:#23272f;border:1px solid #333947;border-radius:9px;padding:3px;overflow-x:auto;min-width:0}
+.seg button{border:0;background:transparent;color:#c6cbd4;font-size:12px;font-weight:600;padding:5px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:#fff}
+.seg button.active{background:#fff;color:#17191f}
+.mockbar .note{margin-left:auto;font-size:11px;color:#8b93a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.mockbar .note{display:none}}
+@media(max-width:640px){.mockbar .lbl{display:none}}
+
+/* --- shell aplikasi (sidebar inset) --- */
+.shell{display:flex;min-height:calc(100dvh - 44px);background:var(--sidebar)}
+aside.sidebar{width:16rem;flex:none;background:var(--sidebar);color:var(--sidebar-foreground);display:flex;flex-direction:column;position:sticky;top:44px;height:calc(100dvh - 44px);overflow:hidden}
+.sb-head{padding:8px}
+.logo-btn{display:flex;align-items:center;gap:8px;height:48px;padding:8px;border-radius:6px;text-decoration:none;color:inherit}
+.logo-btn:hover{background:var(--sidebar-accent)}
+.logo-mark{width:32px;height:32px;border-radius:6px;background:var(--sidebar-primary);color:var(--sidebar-primary-foreground);display:grid;place-items:center}
+.logo-mark svg{width:20px;height:20px;fill:currentColor}
+.logo-name{margin-left:4px;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap}
+.sb-content{flex:1;overflow-y:auto;padding:0 8px}
+.group-label{height:32px;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:500;color:color-mix(in oklch,var(--sidebar-foreground) 70%,transparent)}
+.nav-item{width:100%;height:32px;display:flex;align-items:center;gap:8px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:inherit;font-size:14px;text-align:left;text-decoration:none;cursor:pointer}
+.nav-item:hover{background:var(--sidebar-accent)}
+.nav-item.active{background:var(--sidebar-accent);font-weight:500}
+.nav-item svg{width:16px;height:16px}
+.nav-item .txt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nav-item .chev{margin-left:auto;width:16px;height:16px;color:var(--muted-foreground);transition:transform .2s}
+.collapsible.open .chev{transform:rotate(90deg)}
+.sub{margin:4px 14px 4px 14px;border-left:1px solid var(--sidebar-border);padding:6px 0 6px 10px;display:none;flex-direction:column;gap:4px}
+.collapsible.open .sub{display:flex}
+.sub-item{height:32px;display:flex;align-items:center;padding:0 8px;border-radius:6px;font-size:14px;text-decoration:none;color:inherit}
+.sub-item:hover{background:var(--sidebar-accent)}
+.sb-nav{display:flex;flex-direction:column;gap:4px}
+.sb-foot{padding:8px;display:flex;flex-direction:column;gap:8px}
+.user-btn{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.user-btn:hover{background:#f4f4f5}
+.avatar{width:32px;height:32px;border-radius:50%;background:#e4e4e7;color:#3f3f46;display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.user-meta{min-width:0}
+.user-meta b{display:block;font-size:14px;font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-meta span{display:block;font-size:12px;line-height:1.3;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-btn .updown{margin-left:auto;width:16px;height:16px;color:var(--muted-foreground)}
+
+main.inset{flex:1;min-width:0;background:var(--background);margin:8px 8px 8px 0;border-radius:12px;box-shadow:0 1px 3px rgb(0 0 0/.08),0 1px 2px rgb(0 0 0/.04);display:flex;flex-direction:column;overflow:hidden}
+.top{height:64px;flex:none;display:flex;align-items:center;gap:2px;padding:0 16px;border-bottom:1px solid color-mix(in oklch,var(--sidebar-border) 50%,transparent)}
+.top .trigger{width:28px;height:28px;margin-left:-4px}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;position:relative}
+.icon-btn:hover{background:var(--accent)}
+.icon-btn svg{width:18px;height:18px}
+.crumb{font-size:14px}
+.top .bell{margin-left:auto}
+.bell .count{position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font-size:10px;font-weight:600;display:grid;place-items:center}
+
+.page{flex:1;display:flex;flex-direction:column;gap:24px;padding:16px}
+@media(min-width:768px){.page{padding:24px}}
+.page h1{margin:0;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.025em;display:flex;align-items:center;gap:8px}
+.page h1 svg{width:24px;height:24px}
+.lead{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--muted-foreground)}
+.empty{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;font-size:14px;color:var(--muted-foreground);box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.rows{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.card-head{margin-bottom:16px;display:flex;flex-direction:column;gap:2px}
+.card h2{margin:0;font-size:16px;font-weight:600}
+.meta{margin:0;font-size:14px;line-height:20px;color:var(--muted-foreground)}
+.docs{display:flex;flex-direction:column;gap:16px}
+.doc{border:1px solid var(--border);border-radius:calc(var(--radius) - 2px);padding:12px}
+.doc-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.doc-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.doc h3{margin:0;font-size:14px;font-weight:600}
+.badge{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:2px 8px;border:1px solid transparent;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge.default{background:var(--primary);color:var(--primary-foreground)}
+.badge.secondary{background:var(--secondary);color:var(--secondary-foreground)}
+.badge.outline{background:transparent;border-color:var(--border);color:var(--foreground)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border:0;border-radius:6px;background:var(--primary);color:var(--primary-foreground);font-size:14px;font-weight:500;cursor:pointer;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.btn:hover{background:color-mix(in oklch,var(--primary) 90%,transparent)}
+.hint{margin:4px 0 0;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.versions{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.versions li{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px;font-size:14px}
+.versions .num{font-weight:500}
+.versions .when{color:var(--muted-foreground)}
+.dl{display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--primary);text-decoration:none;text-underline-offset:4px}
+.dl:hover{text-decoration:underline}
+.dl svg{width:14px;height:14px}
+
+.forbidden{max-width:480px;margin:72px auto;padding:24px;text-align:center}
+.forbidden .code{margin:0;font-size:56px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.forbidden h2{margin:12px 0 0;font-size:20px;font-weight:600}
+.forbidden p{margin:8px 0 0;font-size:14px;line-height:22px;color:var(--muted-foreground)}
+
+.toast{position:fixed;right:16px;bottom:16px;z-index:80;max-width:min(380px,calc(100vw - 32px));background:#18181b;color:#fafafa;border-radius:10px;padding:12px 16px;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgb(0 0 0/.25);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:none}
+.toast .fname{display:block;margin-top:2px;font-size:12px;color:#a1a1aa;word-break:break-all}
+
+/* sidebar collapsed (desktop) */
+.shell.collapsed aside.sidebar{width:64px}
+.shell.collapsed .hideable{display:none}
+.shell.collapsed .logo-btn,.shell.collapsed .nav-item,.shell.collapsed .user-btn{justify-content:center;padding-left:0;padding-right:0}
+.shell.collapsed .sub{display:none!important}
+
+/* sidebar mobile */
+@media(max-width:767px){
+  aside.sidebar{position:fixed;top:0;left:0;height:100dvh;z-index:70;transform:translateX(-105%);transition:transform .2s;box-shadow:0 10px 40px rgb(0 0 0/.25)}
+  .shell.nav-open aside.sidebar{transform:none}
+  main.inset{margin:0;border-radius:0}
+  .mockbar{top:0}
+}
+</style>
+</head>
+<body>
+
+<div class="mockbar" role="group" aria-label="Pilih role untuk mockup">
+  <span class="lbl">Mockup 1 file · /documents — lihat sebagai role</span>
+  <div class="seg" id="roleSeg"></div>
+  <span class="note">Statis, tidak terhubung ke aplikasi · klik menu grup untuk membuka submenu</span>
+</div>
+
+<div class="shell" id="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <a class="logo-btn" href="#" onclick="return false">
+        <span class="logo-mark"><svg viewBox="0 0 40 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M17.2 5.63325L8.6 0.855469L0 5.63325V32.1434L16.2 41.1434L32.4 32.1434V23.699L40 19.4767V9.85547L31.4 5.07769L22.8 9.85547V18.2999L17.2 21.411V5.63325ZM38 18.2999L32.4 21.411V15.2545L38 12.1434V18.2999ZM36.9409 10.4439L31.4 13.5221L25.8591 10.4439L31.4 7.36561L36.9409 10.4439ZM24.8 18.2999V12.1434L30.4 15.2545V21.411L24.8 18.2999ZM23.8 20.0323L29.3409 23.1105L16.2 30.411L10.6591 27.3328L23.8 20.0323ZM7.6 27.9212L15.2 32.1434V38.2999L2 30.9666V7.92116L7.6 11.0323V27.9212ZM8.6 9.29991L3.05913 6.22165L8.6 3.14339L14.1409 6.22165L8.6 9.29991ZM30.4 24.8101L17.2 32.1434V38.2999L30.4 30.9666V24.8101ZM9.6 11.0323L15.2 7.92117V22.5221L9.6 25.6333V11.0323Z"/></svg></span>
+        <span class="logo-name hideable">e-PKL</span>
+      </a>
+    </div>
+    <div class="sb-content">
+      <div class="group-label hideable">Platform</div>
+      <nav class="sb-nav" id="nav" aria-label="Navigasi utama"></nav>
+    </div>
+    <div class="sb-foot" id="userFoot"></div>
+  </aside>
+
+  <main class="inset">
+    <header class="top">
+      <button class="icon-btn trigger" id="trigger" aria-label="Toggle sidebar"></button>
+      <span class="crumb">Dokumen PKL</span>
+      <button class="icon-btn bell" id="bell" aria-label="Notifikasi"></button>
+    </header>
+    <div class="page" id="page"><!-- diisi JS per role --></div>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const ICONS = {
+  grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  calendar:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+  school:'<path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M18 5v-.655A2 2 0 0 0 16.347 2.4c-.532.003-1.06.2-1.347.602L12 6.923l-3-3.921a2 2 0 0 0-1.347-.602A2 2 0 0 0 6 4.345V5"/><path d="M12 6.923v3.577"/><path d="M6 14h12"/>',
+  briefcase:'<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  chevronRight:'<path d="m9 18 6-6-6-6"/>',
+  chevronsUpDown:'<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+  panelLeft:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>'
+};
+const icon = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+
+/* --- data contoh (meniru props Inertia halaman documents/index) --- */
+const DOC_TYPES = [
+  { value:'surat_pengantar', label:'Surat Pengantar PKL', code:'SP', hint:'Hanya untuk penempatan yang disetujui.' },
+  { value:'surat_selesai', label:'Surat Keterangan Selesai PKL', code:'SK', hint:'Hanya untuk penempatan yang sudah selesai.' },
+  { value:'sertifikat', label:'Sertifikat PKL', code:'SERT', hint:'Hanya untuk penempatan selesai dengan penilaian final.' }
+];
+let docIdSeq = 100;
+let SEQ = { surat_pengantar:6, surat_selesai:2, sertifikat:2 }; // nomor urut berikutnya per tipe (tahun 2026)
+
+const PLACEMENTS = [
+  { id:1, teacher:11, supervisor:21, archived:false, status:'Aktif',
+    student:{ name:'Budi Santoso', nisn:'0012345671', classroom:'XII RPL 1', major:'Rekayasa Perangkat Lunak' },
+    place:'PT Maju Bersama Teknologi',
+    eligible:{ surat_pengantar:true, surat_selesai:false, sertifikat:false },
+    documents:{ surat_pengantar:[
+        { id:11, number:'005/PKL-SP/XII/2026', version:2, issued_at:'2026-12-10 08:15:22' },
+        { id:10, number:'001/PKL-SP/VII/2026', version:1, issued_at:'2026-07-06 09:02:11' } ],
+      surat_selesai:[], sertifikat:[] } },
+  { id:2, teacher:11, supervisor:99, archived:false, status:'Selesai',
+    student:{ name:'Siti Nur Rahma', nisn:'0012345672', classroom:'XII RPL 1', major:'Rekayasa Perangkat Lunak' },
+    place:'CV Data Nusantara',
+    eligible:{ surat_pengantar:true, surat_selesai:true, sertifikat:true },
+    documents:{ surat_pengantar:[
+        { id:12, number:'002/PKL-SP/VII/2026', version:1, issued_at:'2026-07-06 09:31:40' } ],
+      surat_selesai:[],
+      sertifikat:[ { id:13, number:'001/PKL-SERT/XII/2026', version:1, issued_at:'2026-12-12 13:05:09' } ] } },
+  { id:3, teacher:12, supervisor:21, archived:false, status:'Selesai',
+    student:{ name:'Andi Pratama', nisn:'0012345673', classroom:'XII TKJ 2', major:'Teknik Komputer dan Jaringan' },
+    place:'PT Sukses Makmur Abadi',
+    eligible:{ surat_pengantar:true, surat_selesai:true, sertifikat:false },
+    documents:{ surat_pengantar:[], surat_selesai:[], sertifikat:[] } },
+  { id:4, teacher:12, supervisor:22, archived:true, status:'Selesai',
+    student:{ name:'Dewi Lestari', nisn:'0012345674', classroom:'XII RPL 2', major:'Rekayasa Perangkat Lunak' },
+    place:'Dinas Komunikasi dan Informatika',
+    eligible:{ surat_pengantar:false, surat_selesai:false, sertifikat:false },
+    documents:{ surat_pengantar:[
+        { id:14, number:'003/PKL-SP/VII/2026', version:1, issued_at:'2026-07-07 10:12:03' } ],
+      surat_selesai:[], sertifikat:[] } },
+  { id:5, teacher:31, supervisor:99, archived:false, status:'Aktif',
+    student:{ name:'Rina Amelia', nisn:'0012345675', classroom:'XII RPL 1', major:'Rekayasa Perangkat Lunak' },
+    place:'PT Kreatif Digital Media',
+    eligible:{ surat_pengantar:true, surat_selesai:false, sertifikat:false },
+    documents:{ surat_pengantar:[], surat_selesai:[], sertifikat:[] } },
+  { id:6, teacher:12, supervisor:31, archived:false, status:'Selesai',
+    student:{ name:'Fajar Ramadhan', nisn:'0012345676', classroom:'XII TKJ 1', major:'Teknik Komputer dan Jaringan' },
+    place:'PT Jaringan Prima Solusi',
+    eligible:{ surat_pengantar:true, surat_selesai:true, sertifikat:true },
+    documents:{ surat_pengantar:[
+        { id:15, number:'004/PKL-SP/VII/2026', version:1, issued_at:'2026-07-07 11:48:51' } ],
+      surat_selesai:[ { id:16, number:'001/PKL-SK/XII/2026', version:1, issued_at:'2026-12-11 09:20:37' } ],
+      sertifikat:[] } }
+];
+
+const ROLES = {
+  admin:  { label:'Admin', seg:'Admin', id:1, name:'Super Admin', subtitle:'Admin', canManage:true, canView:true, scope:'all', unread:3,
+            nav:[ ['link','Dashboard','grid'], ['link','Laporan & Ekspor','chart'], ['link','Dokumen PKL','file',true],
+                  ['group','Aktivitas PKL','calendar',['Absensi Saya','Review Absensi','Jurnal Kegiatan','Review Jurnal','Penilaian PKL','Monitoring Harian']],
+                  ['group','Data Akademik','school',['Tahun Ajaran','Master Jurusan','Master Kelas']],
+                  ['group','Program PKL','briefcase',['Tempat Magang','Peserta PKL','Penempatan PKL']],
+                  ['group','Akses & Pengguna','shield',['Pengguna','Peran & Hak Akses']] ] },
+  guru:   { label:'Guru', seg:'Guru', id:11, name:'Ratna Sari', subtitle:'Guru Pembimbing', canManage:true, canView:true, scope:'teacher', unread:2,
+            nav:[ ['link','Dashboard','grid'], ['link','Laporan & Ekspor','chart'], ['link','Dokumen PKL','file',true],
+                  ['group','Aktivitas PKL','calendar',['Review Absensi','Review Jurnal','Penilaian PKL','Monitoring Harian']],
+                  ['group','Program PKL','briefcase',['Tempat Magang','Peserta PKL','Penempatan PKL']] ] },
+  pl:     { label:'Pembimbing Lapangan', seg:'Pembimbing Lapangan', id:21, name:'Joko Prasetyo', subtitle:'Pembimbing Lapangan', canManage:false, canView:true, scope:'supervisor', unread:1,
+            nav:[ ['link','Dashboard','grid'], ['link','Laporan & Ekspor','chart'], ['link','Dokumen PKL','file',true],
+                  ['group','Aktivitas PKL','calendar',['Review Absensi','Review Jurnal','Penilaian PKL','Monitoring Harian']] ] },
+  dual:   { label:'Guru + Pembimbing', seg:'Guru + Pembimbing', id:31, name:'Budi Hartono', subtitle:'Guru Pembimbing · Pembimbing Lapangan', canManage:true, canView:true, scope:'dual', unread:2,
+            nav:[ ['link','Dashboard','grid'], ['link','Laporan & Ekspor','chart'], ['link','Dokumen PKL','file',true],
+                  ['group','Aktivitas PKL','calendar',['Review Absensi','Review Jurnal','Penilaian PKL','Monitoring Harian']],
+                  ['group','Program PKL','briefcase',['Tempat Magang','Peserta PKL','Penempatan PKL']] ] },
+  peserta:{ label:'Peserta', seg:'Peserta', id:41, name:'Andi Pratama', subtitle:'Peserta', canManage:false, canView:false, scope:'own', unread:1,
+            nav:[ ['link','Dashboard','grid'],
+                  ['group','Aktivitas PKL','calendar',['Absensi Saya','Jurnal Kegiatan']],
+                  ['link','Penempatan Saya','briefcase'] ] }
+};
+
+let currentRole = 'admin';
+
+function visibleRows(role){
+  if (role.scope === 'all') return PLACEMENTS;
+  if (role.canView === false) return [];
+  return PLACEMENTS.filter(p =>
+    (role.scope === 'teacher' && p.teacher === role.id) ||
+    (role.scope === 'supervisor' && p.supervisor === role.id) ||
+    (role.scope === 'dual' && (p.teacher === role.id || p.supervisor === role.id)));
+}
+const initials = (name) => name.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const downloadName = (docLabel, studentName, number) => slug(docLabel + '-' + studentName + '-' + number.replaceAll('/','-')) + '.pdf';
+
+let toastTimer;
+function toast(main, sub){
+  const t = document.getElementById('toast');
+  t.innerHTML = main + (sub ? '<span class="fname">' + sub + '</span>' : '');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
+}
+
+function renderNav(role){
+  const nav = document.getElementById('nav');
+  nav.innerHTML = role.nav.map(item => {
+    if (item[0] === 'link'){
+      const [, label, ic, active] = item;
+      return '<a class="nav-item' + (active ? ' active' : '') + '" href="#" onclick="return false">' + icon(ic) + '<span class="txt hideable">' + label + '</span></a>';
+    }
+    const [, label, ic, subs] = item;
+    return '<div class="collapsible"><button type="button" class="nav-item group-btn" aria-expanded="false">' + icon(ic) +
+      '<span class="txt hideable">' + label + '</span><span class="chev hideable">' + icon('chevronRight') + '</span></button>' +
+      '<div class="sub">' + subs.map(s => '<a class="sub-item" href="#" onclick="return false">' + s + '</a>').join('') + '</div></div>';
+  }).join('');
+  nav.querySelectorAll('.group-btn').forEach(btn => btn.addEventListener('click', () => {
+    const wrap = btn.parentElement;
+    const open = wrap.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open);
+  }));
+}
+
+function renderUser(role){
+  document.getElementById('userFoot').innerHTML =
+    '<button type="button" class="user-btn"><span class="avatar">' + initials(role.name) + '</span>' +
+    '<span class="user-meta hideable"><b>' + role.name + '</b><span>' + role.subtitle + '</span></span>' +
+    '<span class="updown hideable">' + icon('chevronsUpDown') + '</span></button>';
+  document.getElementById('bell').innerHTML = icon('bell') +
+    (role.unread ? '<span class="count">' + role.unread + '</span>' : '');
+}
+
+function badgeFor(versions, eligible){
+  const latest = versions[0];
+  if (latest) return '<span class="badge default">Terbit · v' + latest.version + '</span>';
+  if (!eligible) return '<span class="badge outline">Belum Memenuhi Syarat</span>';
+  return '<span class="badge secondary">Belum Terbit</span>';
+}
+
+function renderPage(role){
+  const page = document.getElementById('page');
+  if (!role.canView){
+    page.innerHTML =
+      '<div class="forbidden"><p class="code">403</p><h2>Akses Ditolak</h2>' +
+      '<p>Anda tidak memiliki izin untuk mengakses halaman Dokumen PKL.</p>' +
+      '<p>Menu Dokumen PKL memang tidak ditampilkan untuk Peserta. Dokumen Anda tetap dapat diakses lewat notifikasi \u201cditerbitkan\u201d dan halaman Penempatan Saya.</p></div>';
+    return;
+  }
+  const rows = visibleRows(role);
+  let html =
+    '<div><h1>' + icon('file') + 'Dokumen PKL</h1>' +
+    '<p class="lead">Terbitkan dan unduh surat pengantar, surat keterangan selesai, dan sertifikat. Penerbitan ulang membuat nomor dan versi baru; dokumen lama tetap tersimpan.</p></div>';
+  if (rows.length === 0){
+    html += '<p class="empty">Belum ada penempatan aktif atau selesai yang dapat Anda akses.</p>';
+  }
+  html += '<div class="rows">';
+  rows.forEach(row => {
+    html += '<section class="card"><div class="card-head">' +
+      '<h2>' + row.student.name + '</h2>' +
+      '<p class="meta">NISN ' + row.student.nisn + ' • ' + row.student.classroom + ' • ' + row.student.major + '</p>' +
+      '<p class="meta">' + row.place + ' • ' + row.status + '</p></div>' +
+      '<div class="docs">';
+    DOC_TYPES.forEach(doc => {
+      const versions = row.documents[doc.value] || [];
+      const eligible = row.eligible[doc.value] && !row.archived;
+      html += '<div class="doc"><div class="doc-row"><div class="doc-title"><h3>' + doc.label + '</h3>' + badgeFor(versions, eligible) + '</div>';
+      if (role.canManage && eligible){
+        html += '<button type="button" class="btn issue-btn" data-placement="' + row.id + '" data-type="' + doc.value + '">' + (versions.length ? 'Terbitkan Ulang' : 'Terbitkan') + '</button>';
+      }
+      html += '</div>';
+      if (!eligible){
+        html += '<p class="hint">' + (row.archived ? 'Tahun ajaran diarsipkan — penerbitan ditutup.' : doc.hint) + '</p>';
+      }
+      if (versions.length){
+        html += '<ul class="versions">' + versions.map(v =>
+          '<li><span class="num">' + v.number + '</span><span class="when">versi ' + v.version + ' • ' + v.issued_at + '</span>' +
+          '<a class="dl" href="#" data-name="' + downloadName(doc.label, row.student.name, v.number) + '">' + icon('download') + 'Unduh</a></li>'
+        ).join('') + '</ul>';
+      }
+      html += '</div>';
+    });
+    html += '</div></section>';
+  });
+  html += '</div>';
+  page.innerHTML = html;
+
+  page.querySelectorAll('.issue-btn').forEach(btn => btn.addEventListener('click', () => {
+    const placement = PLACEMENTS.find(p => p.id === Number(btn.dataset.placement));
+    const doc = DOC_TYPES.find(d => d.value === btn.dataset.type);
+    const versions = placement.documents[doc.value];
+    const version = (versions[0] ? versions[0].version : 0) + 1;
+    const number = String(SEQ[doc.value]++).padStart(3,'0') + '/PKL-' + doc.code + '/XII/2026';
+    versions.unshift({ id:++docIdSeq, number, version, issued_at:'2026-12-13 09:41:07' });
+    renderPage(ROLES[currentRole]);
+    toast(doc.label + ' ' + number + ' diterbitkan.', downloadName(doc.label, placement.student.name, number));
+  }));
+  page.querySelectorAll('.dl').forEach(a => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    toast('Mengunduh berkas…', a.dataset.name);
+  }));
+}
+
+function setRole(key){
+  currentRole = key;
+  const role = ROLES[key];
+  document.querySelectorAll('#roleSeg button').forEach(b => {
+    const on = b.dataset.role === key;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  renderNav(role);
+  renderUser(role);
+  renderPage(role);
+  document.getElementById('shell').classList.remove('nav-open');
+}
+
+document.getElementById('roleSeg').innerHTML =
+  Object.entries(ROLES).map(([key, role]) =>
+    '<button type="button" data-role="' + key + '" aria-pressed="false">' + role.seg + '</button>').join('');
+document.querySelectorAll('#roleSeg button').forEach(b => b.addEventListener('click', () => setRole(b.dataset.role)));
+document.getElementById('trigger').innerHTML = icon('panelLeft');
+document.getElementById('trigger').addEventListener('click', () => {
+  const shell = document.getElementById('shell');
+  if (window.innerWidth < 768) shell.classList.toggle('nav-open');
+  else shell.classList.toggle('collapsed');
+});
+document.getElementById('bell').addEventListener('click', () => toast('Notifikasi tidak terhubung di mockup ini.'));
+
+setRole('admin');
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $number
  * @property int $sequence
  * @property int $version
+ * @property int|null $reissued_from_id
  * @property Carbon $issued_at
  * @property int|null $issued_by
  * @property string $signer_name
@@ -32,10 +33,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Placement $placement
  * @property-read User|null $issuer
+ * @property-read Document|null $reissuedFrom
  * @property-read Collection<int, DocumentAudit> $audits
  */
 #[Fillable([
-    'placement_id', 'academic_year_id', 'type', 'number', 'sequence', 'version',
+    'placement_id', 'academic_year_id', 'type', 'number', 'sequence', 'version', 'reissued_from_id',
     'issued_at', 'issued_by', 'signer_name', 'signer_nip', 'snapshot', 'file_path', 'file_hash',
 ])]
 class Document extends Model
@@ -61,6 +63,12 @@ class Document extends Model
     public function issuer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'issued_by');
+    }
+
+    /** @return BelongsTo<Document, $this> */
+    public function reissuedFrom(): BelongsTo
+    {
+        return $this->belongsTo(Document::class, 'reissued_from_id');
     }
 
     /** @return HasMany<DocumentAudit, $this> */

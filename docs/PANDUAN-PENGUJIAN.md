@@ -100,7 +100,7 @@ Gunakan panduan ini untuk menguji seluruh alur autentikasi dan otorisasi yang te
 ### Skenario E: Reset Password Pengguna oleh Admin
 1. Logout dan login kembali sebagai `admin`.
 2. Buka menu **Pengguna** (`/users`).
-3. Cari baris `guru_budi`, klik tombol **Reset Password** (ikon putar balik).
+3. Cari baris `guru_budi`, klik tombol **Reset Password Akun** (ikon kunci, warna amber).
 4. Konfirmasi dialog reset.
 5. **Ekspektasi**:
    - Muncul banner hijau Kokonut UI dengan password baru hasil reset dan tombol salin.
@@ -317,11 +317,12 @@ Catatan: pengujian menggunakan data pengembangan dan jam kerja sementara. Jam ke
 |---|---|---|
 | `GET/PATCH /settings/admin` | `settings.manage` | Pengaturan operasional (hari/jam kerja, toleransi, akurasi, radius, hari libur, auto-nonaktif tahun ajaran). |
 | `PATCH /notifications/read-all`, `PATCH /notifications/{notification}/read` | login | Dropdown notifikasi in-app milik sendiri pada header (ikon bell + badge angka). |
-| `GET /exports`, `GET /exports/download` | `exports.view` | Ekspor rekap absensi/jurnal `.xlsx`, throttle 10/menit. |
+| `GET /exports` | `reports.view` atau `exports.view` | Redirect ke halaman gabungan `/reports` (filter diteruskan). |
+| `GET /exports/download` | `exports.view` | Ekspor rekap absensi/jurnal `.xlsx`, throttle 10/menit. |
 | `PATCH /placements/{placement}/journal-target` | `journal_targets.manage` | Target jurnal per penempatan. |
 | `GET /assessments`, `PATCH /placements/{placement}/assessments/{component}` | `assessments.manage`, `assessments.field`, `assessments.school` | Nilai komponen lapangan/sekolah. |
 | `PATCH /placements/{placement}/assessment-weights` | `assessments.manage` | Ubah bobot komponen. |
-| `GET /reports` | `reports.view` | Laporan lanjutan dan arsip tahunan. |
+| `GET /reports` | `reports.view` atau `exports.view` | Halaman gabungan Laporan & Ekspor: ringkasan hanya untuk `reports.view`, tombol unduh hanya untuk `exports.view`. |
 | `PATCH /academic-years/{year}/archive`, `.../reopen` | `academic_years.manage` | Tutup/buka arsip tahun ajaran ber-audit. |
 
 Permission diberikan ke role default lewat migrasi `2026_12_05_000001` s.d. `000011`

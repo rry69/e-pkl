@@ -88,7 +88,7 @@ final class ParticipantDevelopment
 
         $placements = (clone $placementScope)
             ->whereIn('status', [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value])
-            ->with(['student:id,name,nis', 'place:id,name'])
+            ->with(['student:id,name,nis,nisn', 'place:id,name'])
             ->get(['id', 'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id', 'status', 'start_date', 'end_date']);
 
         $aggregate = [];
@@ -408,6 +408,7 @@ final class ParticipantDevelopment
                     'id' => $placement->student->id,
                     'name' => $placement->student->name,
                     'nis' => $placement->student->nis,
+                    'nisn' => $placement->student->nisn,
                 ],
                 'place' => [
                     'id' => $placement->place_id,

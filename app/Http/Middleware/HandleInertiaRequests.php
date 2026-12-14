@@ -75,6 +75,7 @@ class HandleInertiaRequests extends Middleware
                             'label' => $role->label ?? $role->name,
                         ] : null,
                         'permissions' => $user->getAllPermissions()->pluck('name')->all(),
+                        'is_student' => $user->student !== null,
                     ];
                 },
             ],

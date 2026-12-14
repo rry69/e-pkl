@@ -17,9 +17,9 @@ use App\Support\RecapExportData;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Inertia\Testing\AssertableInertia as Assert;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ExportManagementTest extends TestCase
@@ -41,7 +41,7 @@ class ExportManagementTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_admin_can_open_export_page_and_download_workbook(): void
+    public function test_admin_export_page_redirects_to_merged_report_page_and_can_download_workbook(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -59,14 +59,8 @@ class ExportManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get('/exports')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('exports/index')
-                ->has('options.academicYears')
-                ->has('options.places')
-                ->has('options.students')
-            );
+            ->get('/exports?academic_year_id='.$placement->academic_year_id)
+            ->assertRedirect(route('reports.index', ['academic_year_id' => $placement->academic_year_id]));
 
         $this->actingAs($admin)
             ->get('/exports/download')
@@ -179,7 +173,7 @@ class ExportManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->get('/exports/download')
-            ->assertRedirect(route('exports.index'));
+            ->assertRedirect(route('reports.index'));
     }
 
     public function test_workbook_builder_produces_a_readable_xlsx_payload(): void
@@ -194,6 +188,49 @@ class ExportManagementTest extends TestCase
 
         $this->assertNotSame('', $payload);
         $this->assertStringStartsWith('PK', $payload);
+    }
+
+    public function test_admin_can_download_pdf_recap(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $placement = $this->makePlacement();
+        Attendance::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => '2026-12-02',
+            'check_in_status' => AttendanceStatus::Hadir,
+        ]);
+        Journal::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => '2026-12-02',
+            'status' => JournalStatus::Divalidasi,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/exports/download/pdf');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_empty_pdf_result_redirects_instead_of_downloading_blank_file(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->get('/exports/download/pdf')
+            ->assertRedirect(route('reports.index'));
+    }
+
+    public function test_report_only_user_cannot_download_pdf(): void
+    {
+        $teacher = User::factory()->create();
+        $teacher->assignRole('guru');
+        Role::findByName('guru')->revokePermissionTo('exports.view');
+
+        $this->actingAs($teacher)->get('/exports/download/pdf')->assertForbidden();
     }
 
     /** @param array<string, mixed> $overrides */

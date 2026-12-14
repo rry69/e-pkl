@@ -195,22 +195,52 @@ final class AttendanceController extends Controller
         $visiblePlacementIds = Placement::visibleTo($user)->pluck('id');
 
         $corrections = AttendanceCorrection::whereIn('placement_id', $visiblePlacementIds)
-            ->with(['placement.student', 'placement.place', 'decider'])
+            ->with(['placement.student', 'placement.place', 'placement.academicYear', 'decider'])
             ->latest()
+            ->latest('id')
             ->paginate(20, ['*'], 'corrections_page')
             ->withQueryString();
 
         $leaves = Leave::whereIn('placement_id', $visiblePlacementIds)
-            ->with(['placement.student', 'placement.place', 'decider'])
+            ->with(['placement.student', 'placement.place', 'placement.academicYear', 'decider'])
             ->latest()
+            ->latest('id')
             ->paginate(20, ['*'], 'leaves_page')
             ->withQueryString();
 
+        $corrections->through(function (AttendanceCorrection $correction) use ($user): AttendanceCorrection {
+            $placement = $correction->placement;
+            $correction->setAttribute('can_decide', $placement !== null
+                && $placement->canBeDecidedBy($user)
+                && $placement->academicYear?->isArchived() !== true);
+
+            return $correction;
+        });
+
+        $leaves->through(function (Leave $leave) use ($user): Leave {
+            $placement = $leave->placement;
+            $leave->setAttribute('can_decide', $placement !== null
+                && $placement->canBeDecidedBy($user)
+                && $placement->academicYear?->isArchived() !== true);
+
+            return $leave;
+        });
+
         $canDecide = (bool) $user->can('attendance.decide');
+
+        // Tab badges count only submissions still awaiting a decision,
+        // scoped to the placements this user may see.
+        $pendingCounts = [
+            'corrections' => AttendanceCorrection::whereIn('placement_id', $visiblePlacementIds)
+                ->where('status', ApprovalStatus::Diajukan)->count(),
+            'leaves' => Leave::whereIn('placement_id', $visiblePlacementIds)
+                ->where('status', ApprovalStatus::Diajukan)->count(),
+        ];
 
         return Inertia::render('attendance/review', [
             'corrections' => $corrections,
             'leaves' => $leaves,
+            'pendingCounts' => $pendingCounts,
             'canDecide' => $canDecide,
             'isReadOnly' => ! $canDecide,
         ]);

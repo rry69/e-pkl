@@ -18,6 +18,8 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -428,6 +430,62 @@ class NotificationManagementTest extends TestCase
     }
 
     /** @param array<string, mixed> $overrides */
+
+    public function test_inactive_recipient_is_not_notified(): void
+    {
+        $placement = $this->makePlacement();
+        $studentUser = $placement->student->user;
+        $studentUser->update(['is_active' => false]);
+
+        $this->actingAs($placement->supervisor)
+            ->patch("/placements/{$placement->id}/assessments/lapangan", ['score' => 80, 'status' => 'final'])
+            ->assertRedirect();
+
+        $this->assertSame(0, $studentUser->fresh()->notifications()->count());
+        $this->assertDatabaseMissing('notification_outbox', ['user_id' => $studentUser->id]);
+        $this->assertNotified($placement->teacher, 'assessment_finalized', 1);
+    }
+
+    public function test_failed_notification_goes_to_outbox_and_retry_command_delivers_it(): void
+    {
+        $placement = $this->makePlacement();
+        $studentUser = $placement->student->user;
+
+        Schema::drop('notifications');
+
+        $this->assertFalse(Notifier::send(
+            $studentUser,
+            'assessment_finalized',
+            'Nilai Pembimbing Lapangan difinalkan',
+            'Isi uji pengiriman ulang.',
+            '/dashboard',
+            'assessment-finalized:9999',
+            9999,
+        ));
+        $this->assertDatabaseHas('notification_outbox', [
+            'user_id' => $studentUser->id,
+            'source_key' => 'assessment-finalized:9999',
+            'sent_at' => null,
+        ]);
+
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+
+        $this->assertSame(0, Artisan::call('pkl:retry-failed-notifications'));
+        $this->assertSame(1, $studentUser->fresh()->notifications()->count());
+        $this->assertNotNull(\App\Models\NotificationOutbox::first()->sent_at);
+
+        // Terkirim sekali saja: menjalankan ulang perintah tidak menduplikasi.
+        $this->assertSame(0, Artisan::call('pkl:retry-failed-notifications'));
+        $this->assertSame(1, $studentUser->fresh()->notifications()->count());
+    }
+
     private function makePlacement(array $overrides = []): Placement
     {
         $student = Student::factory()->create();

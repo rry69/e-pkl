@@ -19,8 +19,10 @@ use App\Models\User;
 use App\Support\RecapExportData;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ReportArchiveTest extends TestCase
@@ -162,6 +164,47 @@ class ReportArchiveTest extends TestCase
         $participant->assignRole('peserta');
 
         $this->actingAs($participant)->get('/reports')->assertForbidden();
+    }
+
+    public function test_export_only_user_opens_merged_page_without_report_rows(): void
+    {
+        $teacher = $this->makeTeacher();
+        Role::findByName('guru')->revokePermissionTo('reports.view');
+        $this->makePlacement(AcademicYear::factory()->create(), ['teacher_id' => $teacher->id]);
+
+        $this->actingAs($teacher)
+            ->get('/reports')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('reports/index')
+                ->has('rows', 0)
+                ->where('permissions.viewReport', false)
+                ->where('permissions.download', true)
+            );
+    }
+
+    public function test_report_only_user_cannot_download_export(): void
+    {
+        $teacher = $this->makeTeacher();
+        Role::findByName('guru')->revokePermissionTo('exports.view');
+        $year = AcademicYear::factory()->create();
+        $this->makePlacement($year, ['teacher_id' => $teacher->id]);
+
+        $this->actingAs($teacher)
+            ->get('/reports')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('reports/index')
+                ->has('rows', 1)
+                ->where('permissions.viewReport', true)
+                ->where('permissions.download', false)
+            );
+
+        $this->actingAs($teacher)
+            ->get('/exports?academic_year_id='.$year->id)
+            ->assertRedirect(route('reports.index', ['academic_year_id' => $year->id]));
+
+        $this->actingAs($teacher)->get('/exports/download')->assertForbidden();
     }
 
     public function test_archived_year_blocks_attendance_journal_and_assessment_writes_but_keeps_history(): void
@@ -327,6 +370,86 @@ class ReportArchiveTest extends TestCase
         // Main placement query + assessment/student relations + filter option queries.
         // Must stay constant, not grow per placement.
         $this->assertLessThanOrEqual(25, count(DB::getQueryLog()));
+    }
+
+    public function test_report_flags_attention_reasons_and_last_update(): void
+    {
+        $admin = $this->makeAdmin();
+        $placement = $this->makePlacement(AcademicYear::factory()->create());
+
+        // Kehadiran 1 dari 5 catatan = 20%, di bawah batas 80%.
+        Attendance::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => '2026-12-01',
+            'check_in_status' => AttendanceStatus::Hadir,
+        ]);
+        for ($day = 2; $day <= 5; $day++) {
+            Attendance::factory()->create([
+                'placement_id' => $placement->id,
+                'date' => sprintf('2026-12-%02d', $day),
+                'check_in_status' => AttendanceStatus::Terlambat,
+            ]);
+        }
+
+        Journal::factory()->create([
+            'placement_id' => $placement->id,
+            'date' => '2026-12-01',
+            'status' => JournalStatus::Menunggu,
+            'created_at' => now()->subDays(9),
+        ]);
+
+        $rejected = $this->makePlacement(AcademicYear::factory()->create(), ['status' => 'ditolak']);
+
+        $this->actingAs($admin)
+            ->get('/reports')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.needs_attention', 2)
+                ->where('last_updated_at', function (mixed $value) {
+                    return is_string($value) && $value !== '';
+                })
+                ->where('rows', function ($rows) use ($placement, $rejected) {
+                    $rows = collect($rows instanceof Collection ? $rows->all() : $rows);
+                    $active = $rows->firstWhere('placement_id', $placement->id);
+                    $rejectedRow = $rows->firstWhere('placement_id', $rejected->id);
+
+                    if ($active === null || $rejectedRow === null) {
+                        return false;
+                    }
+
+                    $activeReasons = $active['attention_reasons'] instanceof Collection
+                        ? $active['attention_reasons']->all()
+                        : $active['attention_reasons'];
+                    $rejectedReasons = $rejectedRow['attention_reasons'] instanceof Collection
+                        ? $rejectedRow['attention_reasons']->all()
+                        : $rejectedRow['attention_reasons'];
+
+                    return in_array('Kehadiran 20% (batas 80%)', $activeReasons, true)
+                        && in_array('Ada jurnal menunggu 9 hari', $activeReasons, true)
+                        && in_array('Nilai akhir belum ada', $activeReasons, true)
+                        && $rejectedReasons === ['Status penempatan: Ditolak'];
+                })
+            );
+    }
+
+    public function test_report_last_updated_is_null_without_data_or_report_permission(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->get('/reports')
+            ->assertInertia(fn (Assert $page) => $page->where('last_updated_at', null));
+
+        $teacher = $this->makeTeacher();
+        Role::findByName('guru')->revokePermissionTo('reports.view');
+        $this->makePlacement(AcademicYear::factory()->create(), ['teacher_id' => $teacher->id]);
+
+        $this->actingAs($teacher)
+            ->get('/reports')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('permissions.viewReport', false)
+                ->where('last_updated_at', null)
+            );
     }
 
     private function makeAdmin(): User

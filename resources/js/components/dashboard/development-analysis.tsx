@@ -1,21 +1,52 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
-import {
-    ChevronLeft,
-    ChevronRight,
-    Filter,
-    TrendingDown,
-    TrendingUp,
-} from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
+import Counter from '@/components/animata/text/counter';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import SectionHeader from '@/components/dashboard/section-header';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+    Pagination,
+    PaginationContent,
+    PaginationEllipsis,
+    PaginationItem,
+    PaginationLink,
+} from '@/components/ui/pagination';
+import { Progress } from '@/components/ui/progress';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
+import SmoothTab from '@/components/kokonutui/smooth-tab';
+import AppleActivityCard, {
+    type ActivityData,
+} from '@/components/kokonutui/apple-activity-card';
+import { ChartContainer, type ChartConfig } from '@/components/ui/chart';
+import {
+    Area,
+    AreaChart,
+    CartesianGrid,
+    ReferenceDot,
+    Tooltip as ChartTooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import SpendingRing, {
+    type SpendingCategory,
+} from '@/components/kokonutui/spending-ring';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -40,31 +71,32 @@ export type DevelopmentMini = {
     delta_pp: number | null;
 };
 
+type WeekSummary = {
+    week_start: string;
+    rate: number | null;
+    present_days: number;
+    expected_days: number;
+    alpha_days: number;
+    journals_validated: number;
+};
+
 export type DevelopmentRow = {
     placement_id: number;
-    student: { id: number | null; name: string; nis: string | null };
+    student: {
+        id: number | null;
+        name: string;
+        nis: string | null;
+        nisn: string | null;
+    };
     place: { id: number; name: string };
     placement_status: string;
+    assessment_status: 'completed' | 'incomplete' | 'none';
     assessment_label: string;
     trend: 'membaik' | 'stabil' | 'menurun' | 'data_belum_cukup';
     trend_label: string;
     delta_pp: number | null;
-    current_week: {
-        week_start: string;
-        rate: number | null;
-        present_days: number;
-        expected_days: number;
-        alpha_days: number;
-        journals_validated: number;
-    } | null;
-    previous_week: {
-        week_start: string;
-        rate: number | null;
-        present_days: number;
-        expected_days: number;
-        alpha_days: number;
-        journals_validated: number;
-    } | null;
+    current_week: WeekSummary | null;
+    previous_week: WeekSummary | null;
     reasons: string[];
     detail_url: string | null;
 };
@@ -95,21 +127,644 @@ export type DevelopmentData = {
     };
 };
 
-const trendStyle: Record<DevelopmentRow['trend'], string> = {
-    menurun:
-        'bg-rose-100 text-rose-700 ring-rose-600/20 dark:bg-rose-950/40 dark:text-rose-400',
-    membaik:
-        'bg-emerald-100 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/40 dark:text-emerald-400',
-    stabil: 'bg-sky-100 text-sky-700 ring-sky-600/20 dark:bg-sky-950/40 dark:text-sky-400',
-    data_belum_cukup:
-        'bg-amber-100 text-amber-700 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-400',
+// Colour supports the text label, never replaces it (same rule as
+// Monitoring). Stabil/data-belum-cukup stay neutral; amber is reserved
+// for the still-running week, which is not final yet.
+const trendText: Record<DevelopmentRow['trend'], string> = {
+    membaik: 'text-emerald-600 dark:text-emerald-400',
+    menurun: 'text-rose-600 dark:text-rose-400',
+    stabil: 'text-foreground',
+    data_belum_cukup: 'text-muted-foreground',
 };
 
-const formatDay = (val: string): string =>
-    `${val.slice(8, 10)}/${val.slice(5, 7)}`;
+const assessmentText: Record<DevelopmentRow['assessment_status'], string> = {
+    completed: 'text-emerald-600 dark:text-emerald-400',
+    incomplete: 'text-amber-700 dark:text-amber-400',
+    none: 'text-muted-foreground',
+};
 
-const barColor = (rate: number): string =>
-    rate >= 80 ? 'bg-emerald-500' : rate >= 60 ? 'bg-amber-500' : 'bg-rose-500';
+const deltaText = (row: DevelopmentRow): string =>
+    row.delta_pp === null ? 'text-muted-foreground' : trendText[row.trend];
+
+const formatDelta = (delta: number | null): string =>
+    delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta} poin`;
+
+// shadcn chart (ChartContainer + Recharts AreaChart) for the weekly trend;
+// colours reuse the --chart-normal token from app.css.
+const weeklyChartConfig = {
+    rate: { label: 'Kehadiran efektif', color: 'var(--chart-normal)' },
+} satisfies ChartConfig;
+
+type WeekChartPoint = {
+    label: string;
+    rate: number;
+    present_days: number;
+    expected_days: number;
+    validated_journals: number;
+    isCurrent: boolean;
+};
+
+function WeekTooltip({
+    active,
+    payload,
+}: {
+    active?: boolean;
+    payload?: Array<{ payload: WeekChartPoint }>;
+}) {
+    const point = payload?.[0]?.payload;
+    if (!active || !point) {
+        return null;
+    }
+
+    return (
+        <div className="rounded-lg border bg-popover px-3 py-2 text-popover-foreground shadow-md">
+            <p className="text-xs font-medium text-muted-foreground">
+                {point.label}
+                {point.isCurrent && ' • minggu berjalan'}
+            </p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums">
+                {point.rate}%
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                    {point.present_days}/{point.expected_days} hari kerja
+                    efektif • {point.validated_journals} jurnal
+                </span>
+            </p>
+        </div>
+    );
+}
+
+const dayMonth = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+});
+
+// Weeks are calendar weeks (Senin–Minggu) per the backend contract, so
+// the visible range is week_start .. week_start+6 days. Same-month ranges
+// collapse to "16–22 Nov" so chart columns stay readable on mobile.
+function weekRangeLabel(weekStart: string): string {
+    const [y, m, d] = weekStart.split('-').map(Number);
+    const start = Date.UTC(y, m - 1, d);
+    const end = start + 6 * 86_400_000;
+    const endParts = new Date(end).getUTCMonth();
+    if (endParts === m - 1) {
+        const endDay = new Date(end).getUTCDate();
+        return `${d}–${endDay} ${dayMonth.format(start).split(' ').pop()}`;
+    }
+    return `${dayMonth.format(start)} – ${dayMonth.format(end)}`;
+}
+
+// The week containing today. The backend caps the range at today, so the
+// running week (when inside the range) is the one comparison must skip.
+function currentWeekStart(): string {
+    const now = new Date();
+    const mondayOffset = (now.getDay() + 6) % 7;
+    const monday = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - mondayOffset,
+    );
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}`;
+}
+
+// Backend order (most relevant first) is kept; only two reasons render
+// inline in dense layouts, the rest collapse to a count.
+function ReasonList({ reasons }: { reasons: string[] }) {
+    if (reasons.length === 0) {
+        return null;
+    }
+
+    const shown = reasons.slice(0, 2);
+    const extra = reasons.length - shown.length;
+
+    return (
+        <div className="mt-1.5 space-y-1 border-t border-dashed pt-1 text-sm leading-snug text-foreground/80">
+            {shown.map((reason) => (
+                <p key={reason}>{reason}</p>
+            ))}
+            {extra > 0 && <p>+{extra} indikator lainnya</p>}
+        </div>
+    );
+}
+
+// Compact inline reason for the table's Catatan column (same rule as
+// Monitoring's ConditionReason): first reason clamped, rest collapse.
+function ReasonText({ reasons }: { reasons: string[] }) {
+    if (reasons.length === 0) {
+        return <span className="text-muted-foreground">—</span>;
+    }
+
+    const extra = reasons.length - 1;
+
+    return (
+        <>
+            <p className="line-clamp-2 text-[13px] leading-[1.45] text-foreground/80">
+                {reasons[0]}
+            </p>
+            {extra > 0 && (
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    +{extra} lainnya
+                </p>
+            )}
+        </>
+    );
+}
+
+// Same shadcn Button treatment as Monitoring's DetailButton so "Lihat
+// detail" looks and behaves identically in both statistics sections.
+function DetailLink({
+    row,
+    className,
+    onDetail,
+}: {
+    row: DevelopmentRow;
+    className?: string;
+    onDetail: (row: DevelopmentRow) => void;
+}) {
+    if (!row.detail_url) {
+        return null;
+    }
+
+    // Peserta (own) tetap ke halaman penempatan; modal hanya untuk
+    // rekap monitoring staf dari dashboard.
+    if (!row.detail_url.startsWith('/monitoring/')) {
+        return (
+            <Button variant="outline" size="sm" asChild className={className}>
+                <Link href={row.detail_url}>
+                    Lihat detail
+                    <span className="sr-only"> {row.student.name}</span>
+                </Link>
+            </Button>
+        );
+    }
+
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-haspopup="dialog"
+            className={className}
+            onClick={() => onDetail(row)}
+        >
+            Lihat detail<span className="sr-only"> {row.student.name}</span>
+        </Button>
+    );
+}
+
+function WeekFigure({
+    week,
+    isCurrent,
+    unavailableLabel,
+}: {
+    week: WeekSummary | null;
+    isCurrent: boolean;
+    unavailableLabel: string;
+}) {
+    const reduceMotion = useReducedMotion() ?? false;
+
+    if (!week || week.rate === null) {
+        return (
+            <span className="text-base font-medium text-muted-foreground">
+                {unavailableLabel}
+            </span>
+        );
+    }
+
+    return (
+        <>
+            <span
+                className={`text-3xl leading-none font-bold tracking-tight ${
+                    isCurrent
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-foreground'
+                }`}
+            >
+                {reduceMotion ? (
+                    `${week.rate}%`
+                ) : (
+                    <Counter
+                        targetValue={week.rate}
+                        format={(v) => `${Number(v.toFixed(1))}%`}
+                        className={`text-3xl leading-none font-bold tracking-tight ${
+                            isCurrent
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-foreground'
+                        }`}
+                    />
+                )}
+            </span>
+            <Progress
+                aria-hidden="true"
+                value={Math.min(100, week.rate)}
+                className={`mt-2 h-1.5 bg-muted ${isCurrent ? '[&>div]:bg-amber-500' : '[&>div]:bg-foreground'}`}
+            />
+            <span className="mt-1.5 block text-xs text-muted-foreground">
+                {weekRangeLabel(week.week_start)} • {week.present_days}/
+                {week.expected_days} hari kerja efektif
+                {week.alpha_days > 0 && (
+                    <span className="font-medium text-rose-700 dark:text-rose-400">
+                        {' '}
+                        • {week.alpha_days} alpha
+                    </span>
+                )}
+                {isCurrent && (
+                    <span className="font-medium text-amber-700 dark:text-amber-400">
+                        {' '}
+                        • minggu berjalan
+                    </span>
+                )}
+            </span>
+        </>
+    );
+}
+
+function JournalsFigure({ row }: { row: DevelopmentRow }) {
+    const reduceMotion = useReducedMotion() ?? false;
+    const current = row.current_week?.journals_validated ?? 0;
+
+    return (
+        <>
+            <span className="text-3xl leading-none font-bold tracking-tight text-foreground">
+                {reduceMotion ? (
+                    current
+                ) : (
+                    <Counter
+                        targetValue={current}
+                        className="text-3xl leading-none font-bold tracking-tight text-foreground"
+                    />
+                )}
+            </span>
+            <span className="mt-1.5 block text-xs text-muted-foreground">
+                {row.previous_week
+                    ? `sebelumnya ${row.previous_week.journals_validated}`
+                    : 'jurnal tervalidasi'}
+            </span>
+        </>
+    );
+}
+
+function DevelopmentDetailBody({
+    row,
+    runningWeekStart,
+}: {
+    row: DevelopmentRow;
+    runningWeekStart: string;
+}) {
+    return (
+        <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+                Tren:{' '}
+                <span
+                    className={`font-semibold whitespace-nowrap ${trendText[row.trend]}`}
+                >
+                    {row.trend_label}
+                </span>{' '}
+                ·{' '}
+                {row.delta_pp !== null
+                    ? `${formatDelta(row.delta_pp)} dari minggu sebelumnya`
+                    : 'Belum dapat dibandingkan antar minggu'}
+            </p>
+
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+                <div className="bg-background p-3.5 sm:p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Kehadiran minggu terakhir
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <WeekFigure
+                            week={row.current_week}
+                            unavailableLabel="Belum ada data"
+                            isCurrent={
+                                row.current_week?.week_start ===
+                                runningWeekStart
+                            }
+                        />
+                    </dd>
+                </div>
+                <div className="bg-background p-3.5 sm:p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Minggu sebelumnya
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <WeekFigure
+                            week={row.previous_week}
+                            unavailableLabel="Belum ada pembanding"
+                            isCurrent={false}
+                        />
+                    </dd>
+                </div>
+                <div className="bg-background p-3.5 sm:p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Jurnal tervalidasi
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <JournalsFigure row={row} />
+                    </dd>
+                </div>
+                <div className="bg-background p-3.5 sm:p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Penilaian
+                    </dt>
+                    <dd className="mt-1.5">
+                        <span
+                            className={`text-base font-semibold ${assessmentText[row.assessment_status]}`}
+                        >
+                            {row.assessment_label}
+                        </span>
+                    </dd>
+                </div>
+            </dl>
+
+            {row.reasons.length > 0 ? (
+                <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                        Catatan perkembangan
+                    </h3>
+                    <ul className="mt-2 divide-y border-y text-sm leading-[1.5] text-foreground/80">
+                        {row.reasons.map((reason) => (
+                            <li key={reason} className="py-2">
+                                {reason}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    Belum ada catatan perkembangan.
+                </p>
+            )}
+        </div>
+    );
+}
+
+// Peserta POV: own progress as a personal panel, not a one-row table.
+// Every field here already exists in the row payload.
+function OwnDevelopment({
+    row,
+    runningWeekStart,
+    onDetail,
+}: {
+    row: DevelopmentRow;
+    runningWeekStart: string;
+    onDetail: (row: DevelopmentRow) => void;
+}) {
+    const rings: ActivityData[] = [];
+    if (row.current_week && row.current_week.expected_days > 0) {
+        rings.push({
+            label:
+                row.current_week.week_start === runningWeekStart
+                    ? 'Minggu berjalan'
+                    : 'Minggu terakhir',
+            color: '#059669',
+            colorEnd: '#34D399',
+            size: 176,
+            current: row.current_week.present_days,
+            target: row.current_week.expected_days,
+            unit: 'hari',
+        });
+    }
+    if (row.previous_week && row.previous_week.expected_days > 0) {
+        rings.push({
+            label: 'Minggu sebelumnya',
+            color: '#0284C7',
+            colorEnd: '#38BDF8',
+            size: 136,
+            current: row.previous_week.present_days,
+            target: row.previous_week.expected_days,
+            unit: 'hari',
+        });
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0">
+                    <p className="text-lg font-semibold text-foreground">
+                        {row.student.name}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        {row.student.nis ? `NIS ${row.student.nis} • ` : ''}
+                        {row.place.name}
+                    </p>
+                </div>
+                <div className="w-full shrink-0 text-left lg:w-auto lg:text-right">
+                    <p className="flex items-center gap-2 text-sm whitespace-nowrap">
+                        <span className="text-muted-foreground">Tren</span>
+                        <Badge
+                            variant="outline"
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${trendText[row.trend]}`}
+                        >
+                            {row.trend_label}
+                        </Badge>
+                    </p>
+                    <p className="mt-1 text-sm whitespace-nowrap text-muted-foreground">
+                        {row.delta_pp !== null
+                            ? `${formatDelta(row.delta_pp)} dari minggu sebelumnya`
+                            : 'Belum dapat dibandingkan antar minggu'}
+                    </p>
+                </div>
+            </div>
+
+            {rings.length > 0 && (
+                <div className="rounded-lg border bg-card">
+                    <AppleActivityCard
+                        title="Kehadiran mingguan"
+                        titleAs="h3"
+                        activities={rings}
+                        className="w-full max-w-none p-4 sm:p-6"
+                    />
+                </div>
+            )}
+
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+                <div className="bg-card p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Kehadiran minggu terakhir
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <WeekFigure
+                            week={row.current_week}
+                            unavailableLabel="Belum ada data"
+                            isCurrent={
+                                row.current_week?.week_start ===
+                                runningWeekStart
+                            }
+                        />
+                    </dd>
+                </div>
+                <div className="bg-card p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Minggu sebelumnya
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <WeekFigure
+                            week={row.previous_week}
+                            unavailableLabel="Belum ada pembanding"
+                            isCurrent={false}
+                        />
+                    </dd>
+                </div>
+                <div className="bg-card p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Jurnal tervalidasi
+                    </dt>
+                    <dd className="mt-1.5 tabular-nums">
+                        <JournalsFigure row={row} />
+                    </dd>
+                </div>
+                <div className="bg-card p-4">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                        Penilaian
+                    </dt>
+                    <dd className="mt-1.5">
+                        <span
+                            className={`text-xl leading-none font-bold tracking-tight ${assessmentText[row.assessment_status]}`}
+                        >
+                            {row.assessment_label}
+                        </span>
+                    </dd>
+                </div>
+            </dl>
+
+            {row.reasons.length > 0 ? (
+                <div className="rounded-lg border p-4">
+                    <p className="text-sm font-semibold text-foreground">
+                        Catatan perkembangan
+                    </p>
+                    <ul className="mt-2 space-y-1 text-sm leading-snug text-foreground/80">
+                        {row.reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                        ))}
+                    </ul>
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    Belum ada catatan perkembangan.
+                </p>
+            )}
+
+            <div className="flex justify-end">
+                <DetailLink
+                    row={row}
+                    className="w-full min-[641px]:w-[176px]"
+                    onDetail={onDetail}
+                />
+            </div>
+        </div>
+    );
+}
+
+function DevelopmentCells({
+    row,
+    onDetail,
+}: {
+    row: DevelopmentRow;
+    onDetail: (row: DevelopmentRow) => void;
+}) {
+    return (
+        <>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                <div className="text-[15px] leading-snug font-semibold text-foreground">
+                    {row.student.name}
+                </div>
+                <div className="mt-0.5 text-[13px] text-foreground/70">
+                    {row.student.nis ? `NIS ${row.student.nis} • ` : ''}
+                    {row.place.name}
+                </div>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal tabular-nums">
+                {row.current_week?.rate !== null &&
+                row.current_week?.rate !== undefined ? (
+                    <>
+                        <span className="text-lg leading-none font-bold text-foreground">
+                            {row.current_week.rate}%
+                        </span>
+                        <Progress
+                            aria-hidden="true"
+                            value={Math.min(100, row.current_week.rate)}
+                            className="mt-1.5 h-1.5 w-28 max-w-full bg-muted [&>div]:bg-foreground"
+                        />
+                    </>
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                )}
+                {row.current_week && (
+                    <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                        {row.current_week.present_days}/
+                        {row.current_week.expected_days} hari kerja efektif
+                    </div>
+                )}
+                {row.current_week && row.current_week.alpha_days > 0 && (
+                    <div className="mt-0.5 text-[13px] font-medium whitespace-nowrap text-rose-700 dark:text-rose-400">
+                        {row.current_week.alpha_days} alpha
+                    </div>
+                )}
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal tabular-nums">
+                {row.previous_week?.rate !== null &&
+                row.previous_week?.rate !== undefined ? (
+                    <span className="text-lg leading-none font-bold text-foreground">
+                        {row.previous_week.rate}%
+                    </span>
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                )}
+                <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                    {row.previous_week
+                        ? `${row.previous_week.present_days}/${row.previous_week.expected_days} hari kerja efektif`
+                        : 'belum ada pembanding'}
+                </div>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal tabular-nums">
+                <Badge
+                    variant="outline"
+                    className={`rounded-full px-2 py-0.5 text-xs leading-none font-semibold whitespace-nowrap ${deltaText(row)}`}
+                >
+                    {formatDelta(row.delta_pp)}
+                </Badge>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal tabular-nums">
+                {row.previous_week && (
+                    <span className="text-muted-foreground">
+                        {row.previous_week.journals_validated} →{' '}
+                    </span>
+                )}
+                <span className="font-bold text-foreground">
+                    {row.current_week?.journals_validated ?? 0}
+                </span>
+                <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                    jurnal tervalidasi
+                </div>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                <Badge
+                    variant="outline"
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${assessmentText[row.assessment_status]}`}
+                >
+                    {row.assessment_label}
+                </Badge>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                <Badge
+                    variant="outline"
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${trendText[row.trend]}`}
+                >
+                    {row.trend_label}
+                </Badge>
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                <ReasonText reasons={row.reasons} />
+            </TableCell>
+            <TableCell className="px-3 py-2.5 align-top whitespace-normal">
+                <DetailLink row={row} className="w-full" onDetail={onDetail} />
+            </TableCell>
+        </>
+    );
+}
+
+const labelClass = 'block text-xs font-medium text-muted-foreground';
 
 export default function DevelopmentAnalysis({
     development,
@@ -118,24 +773,59 @@ export default function DevelopmentAnalysis({
     development: DevelopmentData;
     own?: boolean;
 }) {
+    const reduceMotion = useReducedMotion() ?? false;
     const [search, setSearch] = useState(development.filters.search);
     const [trend, setTrend] = useState(development.filters.trend ?? 'all');
     const [start, setStart] = useState(development.filters.start);
     const [end, setEnd] = useState(development.filters.end);
+    const [selected, setSelected] = useState<DevelopmentRow | null>(null);
+
+    const [activeTab, setActiveTab] = useState<'ringkasan' | 'daftar'>(
+        'ringkasan',
+    );
+
+    // Tanpa peserta dalam lingkup, tab disembunyikan dan filter harus
+    // terlihat agar rentang bisa dilonggarkan — arahkan ke Daftar
+    // (aturan yang sama seperti Monitoring Progres Peserta).
+    const showTabs = !own && development.summary.total > 0;
+
+    useEffect(() => {
+        if (!showTabs) {
+            setActiveTab('daftar');
+        }
+    }, [showTabs]);
+
+    // Server confirms the applied filters (after clamping); keep the inputs
+    // in sync with what actually took effect instead of stale local state.
+    useEffect(() => {
+        setTrend(development.filters.trend ?? 'all');
+    }, [development.filters.trend]);
+
+    useEffect(() => {
+        setStart(development.filters.start);
+    }, [development.filters.start]);
+
+    useEffect(() => {
+        setEnd(development.filters.end);
+    }, [development.filters.end]);
 
     const apply = (nextPage = 1, overrides: Record<string, string> = {}) => {
-        router.get(
-            '/dashboard',
-            {
-                analysis_start: overrides.start ?? start,
-                analysis_end: overrides.end ?? end,
-                analysis_search: overrides.search ?? search,
-                analysis_trend:
-                    overrides.trend ?? (trend === 'all' ? '' : trend),
-                analysis_page: nextPage,
-            },
-            { preserveScroll: true },
+        setSelected(null);
+        // Merge into the current query so the Monitoring filters on the same
+        // page keep their values instead of being reset by this visit.
+        const params = new URLSearchParams(window.location.search);
+        params.set('analysis_start', overrides.start ?? start);
+        params.set('analysis_end', overrides.end ?? end);
+        params.set('analysis_search', overrides.search ?? search);
+        params.set(
+            'analysis_trend',
+            overrides.trend ?? (trend === 'all' ? '' : trend),
         );
+        params.set('analysis_page', String(nextPage));
+        router.get('/dashboard', Object.fromEntries(params), {
+            preserveScroll: true,
+            preserveState: true,
+        });
     };
 
     const handleFilter = (e: FormEvent) => {
@@ -143,567 +833,1031 @@ export default function DevelopmentAnalysis({
         apply(1);
     };
 
+    // Search applies itself after a pause in typing (same rule as
+    // Monitoring); dates/trend still go through Terapkan. appliedSearchRef
+    // tracks what the server last confirmed so a pending timer never refires.
+    const appliedSearchRef = useRef(development.filters.search);
+
+    useEffect(() => {
+        appliedSearchRef.current = development.filters.search;
+        setSearch(development.filters.search);
+    }, [development.filters.search]);
+
+    useEffect(() => {
+        if (search === appliedSearchRef.current) {
+            return;
+        }
+        const timer = setTimeout(() => {
+            if (search !== appliedSearchRef.current) {
+                apply(1, { search });
+            }
+        }, 500);
+        return () => clearTimeout(timer);
+        // apply reads the latest filter state via closure on each render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+
     const { summary, weeks, participants } = development;
     const hasChartData = weeks.some((week) => week.rate !== null);
-    const maxValidated = Math.max(
-        1,
-        ...weeks.map((week) => week.validated_journals),
+    const runningWeekStart = currentWeekStart();
+    // Weeks without a rate are not chart points (never plotted as 0%); they
+    // still appear in the per-week meta strip below the chart.
+    const chartWeeks = weeks.filter(
+        (week): week is DevelopmentWeek & { rate: number } =>
+            week.rate !== null,
     );
+    const chartData: WeekChartPoint[] = chartWeeks.map((week) => ({
+        label: weekRangeLabel(week.week_start),
+        rate: week.rate,
+        present_days: week.present_days,
+        expected_days: week.expected_days,
+        validated_journals: week.validated_journals,
+        isCurrent: week.week_start === runningWeekStart,
+    }));
+    const averageRate =
+        chartWeeks.length > 0
+            ? Math.round(
+                  (chartWeeks.reduce((sum, week) => sum + week.rate, 0) /
+                      chartWeeks.length) *
+                      10,
+              ) / 10
+            : null;
+    const runningPoint = chartData.find((point) => point.isCurrent);
+
+    const trendSummary = [
+        {
+            key: 'membaik' as const,
+            label: 'Membaik',
+            color: 'text-emerald-600 dark:text-emerald-400',
+            stroke: 'stroke-emerald-500 dark:stroke-emerald-400',
+            dot: 'bg-emerald-500 dark:bg-emerald-400',
+        },
+        {
+            key: 'stabil' as const,
+            label: 'Stabil',
+            color: 'text-foreground',
+            stroke: 'stroke-sky-500 dark:stroke-sky-400',
+            dot: 'bg-sky-500 dark:bg-sky-400',
+        },
+        {
+            key: 'menurun' as const,
+            label: 'Menurun',
+            color: 'text-rose-600 dark:text-rose-400',
+            stroke: 'stroke-rose-500 dark:stroke-rose-400',
+            dot: 'bg-rose-500 dark:bg-rose-400',
+        },
+        {
+            key: 'data_belum_cukup' as const,
+            label: 'Data belum cukup',
+            color: 'text-muted-foreground',
+            stroke: 'stroke-zinc-400 dark:stroke-zinc-500',
+            dot: 'bg-zinc-400 dark:bg-zinc-500',
+        },
+    ];
+
+    const ringCategories: SpendingCategory[] = trendSummary.map((item) => ({
+        name: item.label,
+        amount: summary.counts[item.key] ?? 0,
+        stroke: item.stroke,
+        dot: item.dot,
+    }));
+
+    // Numbered pages stay compact: first, last, and neighbours of current;
+    // null renders the ellipsis between gaps (same rule as Monitoring).
+    const paginationItems: Array<number | null> = (() => {
+        if (participants.last_page <= 7) {
+            return Array.from(
+                { length: participants.last_page },
+                (_, i) => i + 1,
+            );
+        }
+        const pages = [
+            1,
+            participants.last_page,
+            participants.current_page - 1,
+            participants.current_page,
+            participants.current_page + 1,
+        ]
+            .filter(
+                (p, i, a) =>
+                    p >= 1 && p <= participants.last_page && a.indexOf(p) === i,
+            )
+            .sort((a, b) => a - b);
+        const items: Array<number | null> = [];
+        pages.forEach((p, i) => {
+            if (i > 0 && p - pages[i - 1] > 1) {
+                items.push(null);
+            }
+            items.push(p);
+        });
+        return items;
+    })();
+
+    const chartPanel = (
+        <div className="grid gap-4 lg:grid-cols-12">
+            <div
+                className={`min-w-0 ${
+                    own ? 'lg:col-span-12' : 'lg:col-span-7'
+                }`}
+            >
+                {hasChartData ? (
+                    <>
+                        <div className="rounded-xl border bg-card p-4 sm:p-5">
+                            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                                <div>
+                                    <p className="text-sm text-muted-foreground">
+                                        Rata-rata kehadiran mingguan
+                                    </p>
+                                    <p className="mt-1 text-3xl leading-none font-bold tracking-tight text-foreground tabular-nums">
+                                        {averageRate !== null &&
+                                            (reduceMotion ? (
+                                                `${averageRate}%`
+                                            ) : (
+                                                <Counter
+                                                    targetValue={averageRate}
+                                                    format={(v) =>
+                                                        `${Number(v.toFixed(1))}%`
+                                                    }
+                                                    className="text-3xl leading-none font-bold tracking-tight text-foreground"
+                                                />
+                                            ))}
+                                    </p>
+                                </div>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {dayMonth.format(
+                                        new Date(
+                                            `${development.range_start}T00:00:00Z`,
+                                        ),
+                                    )}{' '}
+                                    –{' '}
+                                    {dayMonth.format(
+                                        new Date(
+                                            `${development.range_end}T00:00:00Z`,
+                                        ),
+                                    )}
+                                </p>
+                            </div>
+                            <div
+                                role="img"
+                                aria-label={`Grafik kehadiran mingguan, rata-rata ${averageRate}%`}
+                                className="mt-3"
+                            >
+                                <ChartContainer
+                                    config={weeklyChartConfig}
+                                    className="aspect-auto h-[260px] w-full"
+                                >
+                                    <AreaChart
+                                        data={chartData}
+                                        margin={{
+                                            top: 8,
+                                            right: 8,
+                                            bottom: 0,
+                                            left: 0,
+                                        }}
+                                    >
+                                        <defs>
+                                            <linearGradient
+                                                id="weeklyRateFill"
+                                                x1="0"
+                                                y1="0"
+                                                x2="0"
+                                                y2="1"
+                                            >
+                                                <stop
+                                                    offset="5%"
+                                                    stopColor="var(--color-rate)"
+                                                    stopOpacity={0.35}
+                                                />
+                                                <stop
+                                                    offset="95%"
+                                                    stopColor="var(--color-rate)"
+                                                    stopOpacity={0.05}
+                                                />
+                                            </linearGradient>
+                                        </defs>
+                                        <CartesianGrid vertical={false} />
+                                        <XAxis
+                                            dataKey="label"
+                                            tickLine={false}
+                                            axisLine={false}
+                                            tickMargin={8}
+                                            minTickGap={24}
+                                        />
+                                        <YAxis
+                                            domain={[0, 100]}
+                                            tickFormatter={(v: number) =>
+                                                `${v}%`
+                                            }
+                                            tickLine={false}
+                                            axisLine={false}
+                                            tickMargin={8}
+                                            width={44}
+                                        />
+                                        <ChartTooltip
+                                            content={<WeekTooltip />}
+                                            cursor={{
+                                                stroke: 'var(--border)',
+                                                strokeDasharray: '4 4',
+                                            }}
+                                        />
+                                        <Area
+                                            type="monotone"
+                                            dataKey="rate"
+                                            stroke="var(--color-rate)"
+                                            strokeWidth={2}
+                                            fill="url(#weeklyRateFill)"
+                                            dot={{ r: 3 }}
+                                            activeDot={{ r: 5 }}
+                                            isAnimationActive={!reduceMotion}
+                                        />
+                                        {runningPoint && (
+                                            <ReferenceDot
+                                                x={runningPoint.label}
+                                                y={runningPoint.rate}
+                                                r={6}
+                                                fill="var(--chart-perhatian)"
+                                                stroke="var(--background)"
+                                                strokeWidth={2}
+                                            />
+                                        )}
+                                    </AreaChart>
+                                </ChartContainer>
+                            </div>
+                        </div>
+                        <ul
+                            aria-label="Rincian per minggu"
+                            className="mt-3 flex gap-2 overflow-x-auto pb-1"
+                        >
+                            {weeks.map((week) => {
+                                const isCurrent =
+                                    week.week_start === runningWeekStart;
+
+                                return (
+                                    <li
+                                        key={week.week_start}
+                                        className={`min-w-[8.5rem] shrink-0 rounded-lg border px-3 py-2 ${isCurrent ? 'border-amber-500/40 bg-amber-500/[0.04]' : ''}`}
+                                    >
+                                        <p className="text-xs font-medium text-foreground">
+                                            {weekRangeLabel(week.week_start)}
+                                        </p>
+                                        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+                                            {week.rate !== null
+                                                ? `${week.rate}%`
+                                                : '—'}
+                                            {isCurrent && (
+                                                <Badge
+                                                    variant="outline"
+                                                    className="rounded-full px-1.5 py-0 text-[10px] leading-[1.4] font-semibold text-amber-700 dark:text-amber-400"
+                                                >
+                                                    Berjalan
+                                                </Badge>
+                                            )}
+                                        </p>
+                                        {week.rate !== null && (
+                                            <Progress
+                                                aria-hidden="true"
+                                                value={Math.min(100, week.rate)}
+                                                className="mt-1.5 h-1.5 bg-muted [&>div]:bg-emerald-500 [&>div]:dark:bg-emerald-400"
+                                            />
+                                        )}
+                                        <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                            {week.present_days}/
+                                            {week.expected_days} hari •{' '}
+                                            {week.validated_journals} jurnal
+                                        </p>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </>
+                ) : (
+                    <Empty className="border px-4 py-6 md:p-6">
+                        <EmptyHeader>
+                            <EmptyDescription>
+                                Belum ada minggu dengan hari kerja efektif pada
+                                rentang ini — tren belum dapat dibandingkan.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                )}
+            </div>
+            {!own && (
+                <div className="flex justify-center lg:col-span-5">
+                    <SpendingRing
+                        title="Distribusi tren peserta"
+                        categories={ringCategories}
+                        format="number"
+                        unit="peserta"
+                        hideChange
+                        className="h-full w-full max-w-none"
+                    />
+                </div>
+            )}
+        </div>
+    );
+
+    const summaryLists = !own &&
+        (summary.decreasing.length > 0 || summary.improving.length > 0) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+                {summary.decreasing.length > 0 && (
+                    <div className="rounded-lg border border-rose-500/30 bg-rose-500/[0.04] p-3">
+                        <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+                            Mengalami penurunan
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-sm">
+                            {summary.decreasing.map((item) => (
+                                <li
+                                    key={item.placement_id}
+                                    className="flex items-center justify-between gap-2"
+                                >
+                                    <span className="truncate">
+                                        {item.student_name}
+                                    </span>
+                                    <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-700 tabular-nums dark:text-rose-300">
+                                        {formatDelta(item.delta_pp)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+                {summary.improving.length > 0 && (
+                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/[0.04] p-3">
+                        <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                            Mengalami peningkatan
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-sm">
+                            {summary.improving.map((item) => (
+                                <li
+                                    key={item.placement_id}
+                                    className="flex items-center justify-between gap-2"
+                                >
+                                    <span className="truncate">
+                                        {item.student_name}
+                                    </span>
+                                    <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                                        {formatDelta(item.delta_pp)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            </div>
+        );
+
+    const tabPanelClass =
+        'animate-in fade-in-0 slide-in-from-bottom-1 duration-200 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none';
 
     return (
         <Card id="analisis-perkembangan" className="scroll-mt-6">
             <CardHeader className="pb-3">
-                <CardTitle className="text-base">
-                    {own
-                        ? 'Analisis Perkembangan Saya'
-                        : 'Analisis Perkembangan Peserta'}
-                </CardTitle>
-                <CardDescription>
-                    Tren kehadiran mingguan memakai hari kerja efektif yang
-                    sudah jatuh tempo. Minggu berjalan belum dibandingkan sampai
-                    tuntas, dan peserta baru tidak langsung disebut menurun. Ini
-                    berbeda dari Kehadiran di monitoring yang memakai presensi
-                    tercatat.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="flex flex-wrap gap-2 text-xs">
-                    <Badge variant="secondary" className="tabular-nums">
-                        Menurun: {summary.counts.menurun ?? 0}
-                    </Badge>
-                    <Badge variant="secondary" className="tabular-nums">
-                        Membaik: {summary.counts.membaik ?? 0}
-                    </Badge>
-                    <Badge variant="secondary" className="tabular-nums">
-                        Stabil: {summary.counts.stabil ?? 0}
-                    </Badge>
-                    <Badge variant="secondary" className="tabular-nums">
-                        Data belum cukup: {summary.counts.data_belum_cukup ?? 0}
-                    </Badge>
-                </div>
-
-                {hasChartData ? (
-                    <div className="space-y-2">
-                        <div
-                            className="flex h-28 items-end gap-2 overflow-x-auto"
-                            aria-hidden="true"
+                <SectionHeader
+                    title={
+                        own
+                            ? 'Analisis Perkembangan Saya'
+                            : 'Analisis Perkembangan Peserta'
+                    }
+                    description="Kehadiran per hari kerja efektif yang sudah jatuh tempo, per minggu (Senin–Minggu). Minggu berjalan belum dibandingkan sampai tuntas."
+                    meta={
+                        <Badge
+                            variant="secondary"
+                            className="shrink-0 rounded-full px-2.5 py-1 whitespace-nowrap tabular-nums"
                         >
-                            {weeks.map((week) => (
-                                <div
-                                    key={week.week_start}
-                                    className="flex min-w-10 flex-1 flex-col items-center justify-end gap-1"
-                                    title={`Mulai ${week.week_start}: ${week.rate !== null ? `${week.rate}% (${week.present_days}/${week.expected_days} hari kerja)` : 'belum cukup data'} • Jurnal tervalidasi ${week.validated_journals}`}
-                                >
-                                    {week.rate !== null ? (
-                                        <span className="text-[11px] font-medium tabular-nums">
-                                            {week.rate}%
-                                        </span>
-                                    ) : (
-                                        <span className="text-[11px] text-muted-foreground">
-                                            —
-                                        </span>
-                                    )}
-                                    <div className="flex h-20 w-full items-end justify-center rounded-t bg-muted/50">
-                                        {week.rate !== null && (
-                                            <div
-                                                className={`w-2/3 rounded-t ${barColor(week.rate)}`}
-                                                style={{
-                                                    height: `${Math.max(4, week.rate)}%`,
-                                                }}
-                                            />
-                                        )}
-                                    </div>
-                                    <span className="text-[11px] whitespace-nowrap text-muted-foreground">
-                                        {formatDay(week.week_start)}
-                                    </span>
-                                    <span
-                                        className="text-[11px] tabular-nums"
-                                        title="Jurnal tervalidasi minggu ini"
-                                    >
-                                        {week.validated_journals}/{maxValidated}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            Batang: persentase kehadiran mingguan — hadir,
-                            terlambat, atau cuti disetujui per hari kerja
-                            efektif yang sudah jatuh tempo. Angka kecil di bawah
-                            tanggal: jurnal tervalidasi minggu tersebut.
-                        </p>
+                            {dayMonth.format(
+                                new Date(
+                                    `${development.range_start}T00:00:00Z`,
+                                ),
+                            )}{' '}
+                            –{' '}
+                            {dayMonth.format(
+                                new Date(`${development.range_end}T00:00:00Z`),
+                            )}
+                        </Badge>
+                    }
+                />
+            </CardHeader>
+            <CardContent className="space-y-5">
+                {showTabs && (
+                    <SmoothTab
+                        label="Bagian Analisis Perkembangan Peserta"
+                        className="max-w-none [&>div]:justify-start"
+                        activeColor="bg-primary"
+                        activeTextColor="text-primary-foreground"
+                        showPanel={false}
+                        value={activeTab}
+                        onChange={(id) =>
+                            setActiveTab(id as 'ringkasan' | 'daftar')
+                        }
+                        items={[
+                            { id: 'ringkasan', title: 'Ringkasan' },
+                            { id: 'daftar', title: 'Daftar peserta' },
+                        ]}
+                    />
+                )}
+
+                {showTabs && activeTab === 'ringkasan' ? (
+                    <div
+                        key="ringkasan"
+                        role="tabpanel"
+                        id="analysis-panel-ringkasan"
+                        className={`${tabPanelClass} space-y-5`}
+                    >
+                        {chartPanel}
+                        {summaryLists}
                     </div>
                 ) : (
-                    <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                        Belum ada minggu dengan hari kerja efektif pada rentang
-                        ini — tren belum dapat dibandingkan.
-                    </p>
-                )}
-
-                {!own &&
-                    (summary.decreasing.length > 0 ||
-                        summary.improving.length > 0) && (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {summary.decreasing.length > 0 && (
-                                <div className="rounded-lg border border-rose-200 p-3 dark:border-rose-900">
-                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
-                                        <TrendingDown className="size-3.5" />{' '}
-                                        Mengalami penurunan
-                                    </p>
-                                    <ul className="mt-1.5 space-y-1 text-sm">
-                                        {summary.decreasing.map((item) => (
-                                            <li
-                                                key={item.placement_id}
-                                                className="flex justify-between gap-2"
-                                            >
-                                                <span className="truncate">
-                                                    {item.student_name}
-                                                </span>
-                                                <span className="text-rose-600 tabular-nums dark:text-rose-400">
-                                                    {item.delta_pp !== null
-                                                        ? `${item.delta_pp} poin`
-                                                        : ''}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                            {summary.improving.length > 0 && (
-                                <div className="rounded-lg border border-emerald-200 p-3 dark:border-emerald-900">
-                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                                        <TrendingUp className="size-3.5" />{' '}
-                                        Mengalami peningkatan
-                                    </p>
-                                    <ul className="mt-1.5 space-y-1 text-sm">
-                                        {summary.improving.map((item) => (
-                                            <li
-                                                key={item.placement_id}
-                                                className="flex justify-between gap-2"
-                                            >
-                                                <span className="truncate">
-                                                    {item.student_name}
-                                                </span>
-                                                <span className="text-emerald-600 tabular-nums dark:text-emerald-400">
-                                                    {item.delta_pp !== null
-                                                        ? `+${item.delta_pp} poin`
-                                                        : ''}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                {!own && (
-                    <form
-                        onSubmit={handleFilter}
-                        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+                    <div
+                        key={showTabs ? 'daftar' : 'form-tabel'}
+                        role={showTabs ? 'tabpanel' : undefined}
+                        id={showTabs ? 'analysis-panel-daftar' : undefined}
+                        className={
+                            showTabs
+                                ? `${tabPanelClass} space-y-5`
+                                : 'space-y-5'
+                        }
                     >
-                        <div className="space-y-1.5">
-                            <label
-                                className="text-xs font-medium text-muted-foreground"
-                                htmlFor="analysis-start"
-                            >
-                                Dari tanggal
-                            </label>
-                            <Input
-                                id="analysis-start"
-                                type="date"
-                                value={start}
-                                onChange={(e) => setStart(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <label
-                                className="text-xs font-medium text-muted-foreground"
-                                htmlFor="analysis-end"
-                            >
-                                Sampai tanggal
-                            </label>
-                            <Input
-                                id="analysis-end"
-                                type="date"
-                                value={end}
-                                onChange={(e) => setEnd(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-1.5 lg:col-span-2">
-                            <label
-                                className="text-xs font-medium text-muted-foreground"
-                                htmlFor="analysis-search"
-                            >
-                                Cari peserta
-                            </label>
-                            <Input
-                                id="analysis-search"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Nama atau NIS…"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Tren
-                            </label>
-                            <Select value={trend} onValueChange={setTrend}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Semua Tren" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        Semua Tren
-                                    </SelectItem>
-                                    <SelectItem value="menurun">
-                                        Menurun
-                                    </SelectItem>
-                                    <SelectItem value="membaik">
-                                        Membaik
-                                    </SelectItem>
-                                    <SelectItem value="stabil">
-                                        Stabil
-                                    </SelectItem>
-                                    <SelectItem value="data_belum_cukup">
-                                        Data belum cukup
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Button type="submit" className="w-full gap-2">
-                                <Filter className="size-4" /> Terapkan
-                            </Button>
-                        </div>
-                    </form>
-                )}
+                        {own && chartPanel}
 
-                {summary.total === 0 ? (
-                    <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                        {own
-                            ? 'Belum ada penempatan aktif atau selesai yang dapat dianalisis.'
-                            : 'Belum ada peserta aktif atau selesai dalam lingkup Anda untuk dianalisis.'}
-                    </p>
-                ) : participants.data.length === 0 ? (
-                    <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                        Tidak ada peserta yang cocok dengan filter. Coba
-                        longgarkan pencarian atau filter tren.
-                    </p>
-                ) : (
-                    <>
-                        <div className="space-y-3 lg:hidden">
-                            {participants.data.map((row) => (
-                                <div
-                                    key={row.placement_id}
-                                    className="space-y-2 rounded-lg border p-3"
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0">
-                                            <p className="font-medium">
-                                                {row.student.name}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {row.place.name}
-                                                {row.student.nis
-                                                    ? ` • NIS ${row.student.nis}`
-                                                    : ''}
-                                            </p>
-                                        </div>
-                                        <span
-                                            className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ${trendStyle[row.trend]}`}
-                                        >
-                                            {row.trend_label}
-                                        </span>
-                                    </div>
-                                    <dl className="grid grid-cols-2 gap-2 text-sm">
-                                        <div>
-                                            <dt className="text-xs text-muted-foreground">
-                                                Minggu ini (hari kerja efektif)
-                                            </dt>
-                                            <dd className="tabular-nums">
-                                                {row.current_week?.rate !==
-                                                    null &&
-                                                row.current_week?.rate !==
-                                                    undefined
-                                                    ? `${row.current_week.rate}%`
-                                                    : '—'}
-                                                <span className="text-xs text-muted-foreground">
-                                                    {' '}
-                                                    {row.current_week
-                                                        ? `${row.current_week.present_days}/${row.current_week.expected_days} hari kerja efektif`
-                                                        : ''}
-                                                    {row.current_week &&
-                                                    row.current_week
-                                                        .alpha_days > 0
-                                                        ? ` • ${row.current_week.alpha_days} alpha`
-                                                        : ''}
-                                                </span>
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt className="text-xs text-muted-foreground">
-                                                Minggu lalu
-                                            </dt>
-                                            <dd className="tabular-nums">
-                                                {row.previous_week?.rate !==
-                                                    null &&
-                                                row.previous_week?.rate !==
-                                                    undefined
-                                                    ? `${row.previous_week.rate}%`
-                                                    : '—'}
-                                                <span className="text-xs text-muted-foreground">
-                                                    {' '}
-                                                    {row.previous_week
-                                                        ? `${row.previous_week.present_days}/${row.previous_week.expected_days} hari kerja efektif`
-                                                        : 'belum ada pembanding'}
-                                                </span>
-                                                {row.delta_pp !== null && (
-                                                    <span className="text-xs whitespace-nowrap">
-                                                        {' '}
-                                                        (
-                                                        {row.delta_pp > 0
-                                                            ? '+'
-                                                            : ''}
-                                                        {row.delta_pp} poin)
-                                                    </span>
-                                                )}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt className="text-xs text-muted-foreground">
-                                                Jurnal tervalidasi
-                                            </dt>
-                                            <dd className="tabular-nums">
-                                                {row.previous_week
-                                                    ? `${row.previous_week.journals_validated} → ${row.current_week?.journals_validated ?? 0}`
-                                                    : `${row.current_week?.journals_validated ?? 0}`}
-                                            </dd>
-                                        </div>
-                                        <div>
-                                            <dt className="text-xs text-muted-foreground">
-                                                Penilaian
-                                            </dt>
-                                            <dd>
-                                                <Badge variant="outline">
-                                                    {row.assessment_label}
-                                                </Badge>
-                                            </dd>
-                                        </div>
-                                    </dl>
-                                    {row.reasons.length > 0 && (
-                                        <ul className="space-y-0.5 text-xs text-muted-foreground">
-                                            {row.reasons.map((reason) => (
-                                                <li key={reason}>• {reason}</li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                    {row.detail_url && (
-                                        <div className="text-right">
-                                            <Button
-                                                asChild
-                                                size="sm"
-                                                variant="ghost"
-                                                className="h-7 text-xs"
-                                            >
-                                                <Link href={row.detail_url}>
-                                                    Detail
-                                                </Link>
-                                            </Button>
-                                        </div>
-                                    )}
+                        {!own && (
+                            <form
+                                onSubmit={handleFilter}
+                                className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-12"
+                            >
+                                <div className="min-w-0 space-y-1.5 lg:col-span-2">
+                                    <label
+                                        className={labelClass}
+                                        htmlFor="analysis-start"
+                                    >
+                                        Dari tanggal
+                                    </label>
+                                    <Input
+                                        id="analysis-start"
+                                        className="w-full"
+                                        type="date"
+                                        value={start}
+                                        onChange={(e) =>
+                                            setStart(e.target.value)
+                                        }
+                                    />
                                 </div>
-                            ))}
-                        </div>
-                        <div className="hidden overflow-x-auto lg:block">
-                            <table className="w-full min-w-200 text-sm">
-                                <thead>
-                                    <tr className="border-b text-left text-xs text-muted-foreground">
-                                        <th className="px-3 py-2 font-medium">
-                                            Peserta
-                                        </th>
-                                        <th
-                                            className="px-3 py-2 font-medium"
-                                            title="Hadir + terlambat + cuti disetujui per hari kerja efektif yang jatuh tempo pada minggu berjalan"
-                                        >
-                                            Minggu Ini
-                                            <span className="block font-normal">
-                                                hari kerja efektif
-                                            </span>
-                                        </th>
-                                        <th
-                                            className="px-3 py-2 font-medium"
-                                            title="Hadir + terlambat + cuti disetujui per hari kerja efektif pada minggu selesai sebelumnya"
-                                        >
-                                            Minggu Lalu
-                                            <span className="block font-normal">
-                                                hari kerja efektif
-                                            </span>
-                                        </th>
-                                        <th className="px-3 py-2 font-medium">
-                                            Perubahan
-                                        </th>
-                                        <th className="px-3 py-2 font-medium">
-                                            Jurnal Tervalidasi
-                                        </th>
-                                        <th className="px-3 py-2 font-medium">
-                                            Penilaian
-                                        </th>
-                                        <th className="px-3 py-2 font-medium">
-                                            Tren
-                                        </th>
-                                        <th
-                                            className="px-3 py-2 font-medium"
-                                            aria-label="Detail"
-                                        />
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {participants.data.map((row) => (
-                                        <tr key={row.placement_id}>
-                                            <td className="px-3 py-3 align-top">
-                                                <div className="font-medium">
-                                                    {row.student.name}
-                                                </div>
-                                                <div className="text-xs text-muted-foreground">
-                                                    {row.place.name}
-                                                    {row.student.nis
-                                                        ? ` • NIS ${row.student.nis}`
-                                                        : ''}
-                                                </div>
-                                                {row.reasons.length > 0 && (
-                                                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                                                        {row.reasons.map(
-                                                            (reason) => (
-                                                                <li
-                                                                    key={reason}
-                                                                >
-                                                                    • {reason}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
-                                                {row.current_week?.rate !==
-                                                    null &&
-                                                row.current_week?.rate !==
-                                                    undefined
-                                                    ? `${row.current_week.rate}%`
-                                                    : '—'}
-                                                <div className="text-xs text-muted-foreground">
-                                                    {row.current_week
-                                                        ? `${row.current_week.present_days}/${row.current_week.expected_days} hari kerja efektif`
-                                                        : ''}
-                                                    {row.current_week &&
-                                                    row.current_week
-                                                        .alpha_days > 0
-                                                        ? ` • ${row.current_week.alpha_days} alpha`
-                                                        : ''}
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
-                                                {row.previous_week?.rate !==
-                                                    null &&
-                                                row.previous_week?.rate !==
-                                                    undefined
-                                                    ? `${row.previous_week.rate}%`
-                                                    : '—'}
-                                                <div className="text-xs text-muted-foreground">
-                                                    {row.previous_week
-                                                        ? `${row.previous_week.present_days}/${row.previous_week.expected_days} hari kerja efektif`
-                                                        : 'belum ada pembanding'}
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
-                                                {row.delta_pp !== null
-                                                    ? `${row.delta_pp > 0 ? '+' : ''}${row.delta_pp} poin`
-                                                    : '—'}
-                                            </td>
-                                            <td className="px-3 py-3 align-top whitespace-nowrap tabular-nums">
-                                                {row.previous_week
-                                                    ? `${row.previous_week.journals_validated} → ${row.current_week?.journals_validated ?? 0}`
-                                                    : `${row.current_week?.journals_validated ?? 0}`}
-                                            </td>
-                                            <td className="px-3 py-3 align-top">
-                                                <Badge variant="outline">
-                                                    {row.assessment_label}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-3 py-3 align-top">
-                                                <span
-                                                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ${trendStyle[row.trend]}`}
-                                                >
-                                                    {row.trend_label}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-3 align-top">
-                                                {row.detail_url && (
-                                                    <Button
-                                                        asChild
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        className="h-7 text-xs"
-                                                    >
-                                                        <Link
-                                                            href={
-                                                                row.detail_url
-                                                            }
-                                                        >
-                                                            Detail
-                                                        </Link>
-                                                    </Button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {!own && participants.last_page > 1 && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span className="tabular-nums">
-                                    Halaman {participants.current_page} dari{' '}
-                                    {participants.last_page} •{' '}
-                                    {participants.total} peserta
-                                </span>
-                                <div className="flex gap-1">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 gap-1"
-                                        disabled={
-                                            participants.current_page <= 1
-                                        }
-                                        onClick={() =>
-                                            apply(participants.current_page - 1)
-                                        }
+                                <div className="min-w-0 space-y-1.5 lg:col-span-2">
+                                    <label
+                                        className={labelClass}
+                                        htmlFor="analysis-end"
                                     >
-                                        <ChevronLeft className="size-3.5" />{' '}
-                                        Sebelumnya
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-7 gap-1"
-                                        disabled={
-                                            participants.current_page >=
-                                            participants.last_page
-                                        }
-                                        onClick={() =>
-                                            apply(participants.current_page + 1)
-                                        }
+                                        Sampai tanggal
+                                    </label>
+                                    <Input
+                                        id="analysis-end"
+                                        className="w-full"
+                                        type="date"
+                                        value={end}
+                                        onChange={(e) => setEnd(e.target.value)}
+                                    />
+                                </div>
+                                <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-4">
+                                    <label
+                                        className={labelClass}
+                                        htmlFor="analysis-search"
                                     >
-                                        Berikutnya{' '}
-                                        <ChevronRight className="size-3.5" />
+                                        Cari peserta
+                                    </label>
+                                    <Input
+                                        id="analysis-search"
+                                        className="w-full"
+                                        value={search}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
+                                        placeholder="Nama, NIS, NISN, atau DUDI…"
+                                    />
+                                </div>
+                                <div className="min-w-0 space-y-1.5 lg:col-span-2">
+                                    <label
+                                        className={labelClass}
+                                        htmlFor="analysis-trend"
+                                    >
+                                        Tren
+                                    </label>
+                                    <Select
+                                        value={trend}
+                                        onValueChange={setTrend}
+                                    >
+                                        <SelectTrigger
+                                            id="analysis-trend"
+                                            className="w-full"
+                                        >
+                                            <SelectValue placeholder="Semua Tren" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                Semua Tren
+                                            </SelectItem>
+                                            <SelectItem value="menurun">
+                                                Menurun
+                                            </SelectItem>
+                                            <SelectItem value="membaik">
+                                                Membaik
+                                            </SelectItem>
+                                            <SelectItem value="stabil">
+                                                Stabil
+                                            </SelectItem>
+                                            <SelectItem value="data_belum_cukup">
+                                                Data belum cukup
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="min-w-0 space-y-1.5 lg:col-span-2">
+                                    <span
+                                        className={`${labelClass} invisible`}
+                                        aria-hidden="true"
+                                    >
+                                        Terapkan
+                                    </span>
+                                    <Button
+                                        type="submit"
+                                        className="h-9 w-full"
+                                    >
+                                        Terapkan
                                     </Button>
                                 </div>
-                            </div>
+                            </form>
                         )}
-                    </>
+
+                        {summary.total === 0 ? (
+                            <Empty className="border px-4 py-6 md:p-6">
+                                <EmptyHeader>
+                                    <EmptyDescription>
+                                        {own
+                                            ? 'Belum ada penempatan aktif atau selesai yang dapat dianalisis.'
+                                            : 'Belum ada peserta aktif atau selesai dalam lingkup Anda untuk dianalisis.'}
+                                    </EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
+                        ) : participants.data.length === 0 ? (
+                            <Empty className="border px-4 py-6 md:p-6">
+                                <EmptyHeader>
+                                    <EmptyDescription>
+                                        Tidak ada peserta yang cocok dengan
+                                        filter. Coba longgarkan pencarian atau
+                                        filter tren.
+                                    </EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
+                        ) : own ? (
+                            <div className="space-y-6">
+                                {participants.data.map((row) => (
+                                    <OwnDevelopment
+                                        key={row.placement_id}
+                                        row={row}
+                                        runningWeekStart={runningWeekStart}
+                                        onDetail={setSelected}
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <>
+                                <div className="space-y-3 min-[1400px]:hidden">
+                                    {participants.data.map((row) => (
+                                        <div
+                                            key={row.placement_id}
+                                            className="space-y-3 rounded-lg border p-4"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-foreground">
+                                                        {row.student.name}
+                                                    </p>
+                                                    <p className="mt-0.5 text-[13px] text-foreground/70">
+                                                        {row.student.nis
+                                                            ? `NIS ${row.student.nis} • `
+                                                            : ''}
+                                                        {row.place.name}
+                                                    </p>
+                                                </div>
+                                                <div className="shrink-0 text-right">
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Tren
+                                                    </p>
+                                                    <p className="mt-1">
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${trendText[row.trend]}`}
+                                                        >
+                                                            {row.trend_label}
+                                                        </Badge>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                                                <div>
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        Minggu ini
+                                                    </dt>
+                                                    <dd className="tabular-nums">
+                                                        {row.current_week
+                                                            ?.rate !== null &&
+                                                        row.current_week
+                                                            ?.rate !==
+                                                            undefined ? (
+                                                            <>
+                                                                <span className="text-lg leading-none font-bold text-foreground">
+                                                                    {
+                                                                        row
+                                                                            .current_week
+                                                                            .rate
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                <Progress
+                                                                    aria-hidden="true"
+                                                                    value={Math.min(
+                                                                        100,
+                                                                        row
+                                                                            .current_week
+                                                                            .rate,
+                                                                    )}
+                                                                    className="mt-1.5 h-1.5 w-28 max-w-full bg-muted [&>div]:bg-foreground"
+                                                                />
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">
+                                                                —
+                                                            </span>
+                                                        )}
+                                                        {row.current_week && (
+                                                            <span className="block text-[13px] text-foreground/70">
+                                                                {
+                                                                    row
+                                                                        .current_week
+                                                                        .present_days
+                                                                }
+                                                                /
+                                                                {
+                                                                    row
+                                                                        .current_week
+                                                                        .expected_days
+                                                                }{' '}
+                                                                hari kerja
+                                                                efektif
+                                                                {row
+                                                                    .current_week
+                                                                    .alpha_days >
+                                                                    0 && (
+                                                                    <span className="font-medium text-rose-700 dark:text-rose-400">
+                                                                        {' '}
+                                                                        •{' '}
+                                                                        {
+                                                                            row
+                                                                                .current_week
+                                                                                .alpha_days
+                                                                        }{' '}
+                                                                        alpha
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        )}
+                                                    </dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        Minggu lalu
+                                                    </dt>
+                                                    <dd className="tabular-nums">
+                                                        {row.previous_week
+                                                            ?.rate !== null &&
+                                                        row.previous_week
+                                                            ?.rate !==
+                                                            undefined ? (
+                                                            <span className="text-lg leading-none font-bold text-foreground">
+                                                                {
+                                                                    row
+                                                                        .previous_week
+                                                                        .rate
+                                                                }
+                                                                %
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">
+                                                                —
+                                                            </span>
+                                                        )}
+                                                        <span className="block text-[13px] text-foreground/70">
+                                                            {row.previous_week
+                                                                ? `${row.previous_week.present_days}/${row.previous_week.expected_days} hari kerja efektif`
+                                                                : 'belum ada pembanding'}
+                                                        </span>
+                                                    </dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        Perubahan
+                                                    </dt>
+                                                    <dd className="tabular-nums">
+                                                        <span
+                                                            className={`font-bold ${deltaText(row)}`}
+                                                        >
+                                                            {formatDelta(
+                                                                row.delta_pp,
+                                                            )}
+                                                        </span>
+                                                    </dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        Jurnal tervalidasi
+                                                    </dt>
+                                                    <dd className="tabular-nums">
+                                                        {row.previous_week && (
+                                                            <span className="text-muted-foreground">
+                                                                {
+                                                                    row
+                                                                        .previous_week
+                                                                        .journals_validated
+                                                                }{' '}
+                                                                →{' '}
+                                                            </span>
+                                                        )}
+                                                        <span className="font-bold text-foreground">
+                                                            {row.current_week
+                                                                ?.journals_validated ??
+                                                                0}
+                                                        </span>
+                                                    </dd>
+                                                </div>
+                                                <div className="col-span-2">
+                                                    <dt className="text-xs text-muted-foreground">
+                                                        Penilaian
+                                                    </dt>
+                                                    <dd>
+                                                        <span
+                                                            className={`font-semibold ${assessmentText[row.assessment_status]}`}
+                                                        >
+                                                            {
+                                                                row.assessment_label
+                                                            }
+                                                        </span>
+                                                    </dd>
+                                                </div>
+                                            </dl>
+                                            <ReasonList reasons={row.reasons} />
+                                            <div className="flex justify-end">
+                                                <DetailLink
+                                                    row={row}
+                                                    className="w-full min-[641px]:w-[176px]"
+                                                    onDetail={setSelected}
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="hidden overflow-x-auto rounded-lg border min-[1400px]:block">
+                                    <Table className="min-w-[1360px] table-fixed">
+                                        <caption className="sr-only">
+                                            Analisis perkembangan peserta per
+                                            minggu
+                                        </caption>
+                                        <colgroup>
+                                            <col style={{ width: 200 }} />
+                                            <col style={{ width: 165 }} />
+                                            <col style={{ width: 165 }} />
+                                            <col style={{ width: 115 }} />
+                                            <col style={{ width: 135 }} />
+                                            <col style={{ width: 125 }} />
+                                            <col style={{ width: 140 }} />
+                                            <col style={{ width: 235 }} />
+                                            <col style={{ width: 110 }} />
+                                        </colgroup>
+                                        <TableHeader className="bg-muted/50">
+                                            <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Peserta
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <span tabIndex={0}>
+                                                                Minggu Ini
+                                                                <span className="block font-normal whitespace-nowrap">
+                                                                    hari kerja
+                                                                    efektif
+                                                                </span>
+                                                            </span>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent side="top">
+                                                            Hadir + terlambat +
+                                                            cuti disetujui per
+                                                            hari kerja efektif
+                                                            yang jatuh tempo
+                                                            pada minggu berjalan
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <span tabIndex={0}>
+                                                                Minggu Lalu
+                                                                <span className="block font-normal whitespace-nowrap">
+                                                                    hari kerja
+                                                                    efektif
+                                                                </span>
+                                                            </span>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent side="top">
+                                                            Hadir + terlambat +
+                                                            cuti disetujui per
+                                                            hari kerja efektif
+                                                            pada minggu selesai
+                                                            sebelumnya
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Perubahan
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Jurnal Tervalidasi
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Penilaian
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Tren
+                                                </TableHead>
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                    Catatan
+                                                </TableHead>
+                                                <TableHead
+                                                    className="h-auto px-3 py-2.5 font-semibold"
+                                                    aria-label="Detail"
+                                                />
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {participants.data.map((row) => (
+                                                <TableRow
+                                                    key={row.placement_id}
+                                                    className="transition-colors hover:bg-muted/40"
+                                                >
+                                                    <DevelopmentCells
+                                                        row={row}
+                                                        onDetail={setSelected}
+                                                    />
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+
+                                {participants.last_page > 1 && (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                            {participants.total} peserta
+                                            <span
+                                                className="sr-only"
+                                                aria-live="polite"
+                                            >
+                                                , halaman{' '}
+                                                {participants.current_page} dari{' '}
+                                                {participants.last_page}
+                                            </span>
+                                        </span>
+                                        <Pagination
+                                            aria-label="Navigasi halaman analisis peserta"
+                                            className="mx-0 w-auto justify-end"
+                                        >
+                                            <PaginationContent>
+                                                <PaginationItem>
+                                                    <PaginationLink
+                                                        href="#"
+                                                        aria-label="Halaman sebelumnya"
+                                                        aria-disabled={
+                                                            participants.current_page <=
+                                                            1
+                                                        }
+                                                        className={
+                                                            participants.current_page <=
+                                                            1
+                                                                ? 'pointer-events-none size-8 opacity-50'
+                                                                : 'size-8'
+                                                        }
+                                                        onClick={(event) => {
+                                                            event.preventDefault();
+                                                            if (
+                                                                participants.current_page <=
+                                                                1
+                                                            ) {
+                                                                return;
+                                                            }
+                                                            apply(
+                                                                participants.current_page -
+                                                                    1,
+                                                            );
+                                                        }}
+                                                    >
+                                                        <ChevronLeft aria-hidden="true" />
+                                                    </PaginationLink>
+                                                </PaginationItem>
+                                                {paginationItems.map(
+                                                    (item, i) =>
+                                                        item === null ? (
+                                                            <PaginationItem
+                                                                key={`ellipsis-${i}`}
+                                                            >
+                                                                <PaginationEllipsis />
+                                                            </PaginationItem>
+                                                        ) : (
+                                                            <PaginationItem
+                                                                key={item}
+                                                            >
+                                                                <PaginationLink
+                                                                    href="#"
+                                                                    isActive={
+                                                                        item ===
+                                                                        participants.current_page
+                                                                    }
+                                                                    aria-label={`Halaman ${item}`}
+                                                                    className="size-8 tabular-nums"
+                                                                    onClick={(
+                                                                        event,
+                                                                    ) => {
+                                                                        event.preventDefault();
+                                                                        apply(
+                                                                            item,
+                                                                        );
+                                                                    }}
+                                                                >
+                                                                    {item}
+                                                                </PaginationLink>
+                                                            </PaginationItem>
+                                                        ),
+                                                )}
+                                                <PaginationItem>
+                                                    <PaginationLink
+                                                        href="#"
+                                                        aria-label="Halaman berikutnya"
+                                                        aria-disabled={
+                                                            participants.current_page >=
+                                                            participants.last_page
+                                                        }
+                                                        className={
+                                                            participants.current_page >=
+                                                            participants.last_page
+                                                                ? 'pointer-events-none size-8 opacity-50'
+                                                                : 'size-8'
+                                                        }
+                                                        onClick={(event) => {
+                                                            event.preventDefault();
+                                                            if (
+                                                                participants.current_page >=
+                                                                participants.last_page
+                                                            ) {
+                                                                return;
+                                                            }
+                                                            apply(
+                                                                participants.current_page +
+                                                                    1,
+                                                            );
+                                                        }}
+                                                    >
+                                                        <ChevronRight aria-hidden="true" />
+                                                    </PaginationLink>
+                                                </PaginationItem>
+                                            </PaginationContent>
+                                        </Pagination>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
                 )}
             </CardContent>
+
+            <ParticipantDetailDialog
+                open={selected !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setSelected(null);
+                    }
+                }}
+                title={selected?.student.name ?? 'Detail peserta'}
+                description={
+                    selected
+                        ? `${selected.student.nis ? `NIS ${selected.student.nis} • ` : ''}${selected.place.name}`
+                        : ''
+                }
+                detailUrl={selected?.detail_url ?? ''}
+            >
+                {selected && (
+                    <DevelopmentDetailBody
+                        row={selected}
+                        runningWeekStart={runningWeekStart}
+                    />
+                )}
+            </ParticipantDetailDialog>
         </Card>
     );
 }

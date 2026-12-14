@@ -186,7 +186,7 @@ class UserController extends Controller
             ]);
         }
 
-        $password = Str::password(12);
+        $password = Str::password(10, letters: true, numbers: true, symbols: false);
 
         DB::transaction(function () use ($user, $password): void {
             $user->forceFill([
@@ -219,7 +219,12 @@ class UserController extends Controller
             'password' => $password,
         ]);
 
-        return back();
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Password berhasil direset.',
+        ]);
+
+        return back(fallback: route('users.index'));
     }
 
     /**
@@ -229,6 +234,15 @@ class UserController extends Controller
     {
         if ($user->is($request->user())) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menghapus akun Anda sendiri.')]);
+
+            return back();
+        }
+
+        // Akun peserta yang berpenempatan tidak boleh dihapus: relasi
+        // penempatan restriktif akan gagal di tengah jalan (FK 500).
+        // Nonaktifkan akunnya sebagai gantinya.
+        if ($user->student?->placements()->exists()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menghapus akun peserta yang memiliki penempatan PKL. Nonaktifkan akunnya terlebih dahulu.')]);
 
             return back();
         }
