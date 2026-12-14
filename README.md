@@ -10,9 +10,15 @@ Web responsif (mobile-first), Laravel 13 + Inertia 3 + React 19 + TypeScript + T
 - [x] **Fase 1.2 — Data Master Peserta & Tahun Ajaran**: Selesai & Terverifikasi (Tahun ajaran aktif/riwayat, master kelas & jurusan terpisah, CRUD peserta dengan akun otomatis, import spreadsheet Excel per baris atomik & laporan kegagalan, Kokonut UI StatusBadge & SmoothSwitch, 97 test lulus).
 - [x] **Fase 1.3a — Master Tempat Magang**: Selesai & Terverifikasi (CRUD DUDI, kuota, koordinat, radius absensi, status aktif, peta Leaflet, pencarian lokasi, permission, dan validasi; verifikasi browser 4 Desember 2026).
 - [x] **Fase 1.3b — Penempatan**: Selesai & Terverifikasi (pengajuan peserta/staf, kuota otoritatif, approval/reject guru, pembimbing lapangan per tempat, withdraw, penyelesaian, koreksi admin, histori, dan UI `/placements` serta `/my-placement`; 130 test lulus, verifikasi browser 4 Desember 2026 dengan konsol bersih).
-- [x] **Fase 1.4 - Absensi GPS & Jurnal Harian**: Check-in/out radius, izin & koreksi, validasi jurnal harian, dashboard monitoring, pengaturan operasional, notifikasi in-app, ekspor rekap `.xlsx`, dan target jurnal per penempatan: selesai & terverifikasi otomatis.
-- [x] **Fase 1.5 / 2A - Penilaian, Laporan & Arsip**: Penilaian dua komponen berbobot 60/40 dengan audit, laporan lanjutan, arsip tahun ajaran read-only ber-audit, dan permission terkait.
-- [ ] **Fase 2B - Dokumen PDF**: Surat, keterangan selesai, dan sertifikat menunggu template resmi sekolah (lihat `docs/superpowers/specs/2026-12-05-document-template-contract.md`).
+- [x] **Fase 1.4 - Absensi GPS & Jurnal Harian**: Check-in/out radius, izin & koreksi, validasi jurnal harian, audit jurnal dan riwayat penolakan, dashboard monitoring, pengaturan operasional, notifikasi in-app, ekspor rekap `.xlsx`, dan target jurnal per penempatan: selesai & terverifikasi otomatis.
+- [x] **Fase 1.5 / 2A - Penilaian, Laporan & Arsip**: Penilaian dua komponen berbobot 60/40 (Lapangan oleh Pembimbing × Sekolah oleh Guru) dengan rubrik empat aspek per komponen — Kedisiplinan 20%, Keterampilan 40%, Tanggung Jawab 20%, Sikap 20% — yang nilai komponennya dihitung server, catatan penilai, dialog konfirmasi sebelum final, koreksi resmi Admin beralasan untuk nilai final (tanpa unlock), audit komponen & bobot, filter/pencarian/pagination server, dan progres final per siswa. Notifikasi final dibedakan antara satu komponen selesai dan nilai akhir lengkap; notifikasi yang gagal masuk `notification_outbox` dan dikirim ulang terjadwal tiap 15 menit (`pkl:retry-failed-notifications`). Laporan lanjutan (termasuk saved filter), arsip tahun ajaran read-only ber-audit, ekspor rekap `.xlsx`/PDF, dan permission terkait.
+- [x] **Fase 2B - Dokumen PDF**: Surat pengantar, keterangan selesai, dan sertifikat (snapshot nilai final, dapat diterbitkan ulang/reissue) terimplementasi dan teruji otomatis; format mengikuti kontrak di `docs/superpowers/specs/2026-12-05-document-template-contract.md`.
+
+**Kondisi terkini (per commit `6ff5d51` di branch `main`, sudah ter-push ke GitHub):**
+
+- Dashboard analytics, Action Center, dan monitoring peserta selesai.
+- Suite test terakhir: **400 test, 398 lulus, 2 gagal** — keduanya test query-count lama yang sudah ada sebelum commit terakhir: `MonitoringTest::test_no_n_plus_one_on_monitoring_index` (21 query, batas maks 20) dan `ReportArchiveTest::test_report_query_count_stays_constant_for_many_placements` (26 query, batas maks 25). Belum diperbaiki dan tidak terkait perubahan penilaian.
+- Migrasi terbaru sampai `2026_12_15_000004` (kolom rubrik `assessments.aspects`/`note`, audit bobot, `notification_outbox`, saved report filter, audit jurnal, dll.) — production wajib `php artisan migrate` dan scheduler aktif.
 
 ## Prasyarat
 
@@ -80,5 +86,5 @@ Hasilnya di `public/build` dan **wajib di-commit**: hosting cPanel tidak menjala
 2. Upload repo, arahkan document root ke `public/`.
 3. Salin `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, kredensial DB, `APP_URL` HTTPS.
 4. `php artisan migrate --force` lalu `php artisan config:cache`.
-5. Aktifkan cron untuk `php artisan schedule:run` tiap menit.
+5. Aktifkan cron untuk `php artisan schedule:run` tiap menit (termasuk pengiriman ulang notifikasi gagal tiap 15 menit via `pkl:retry-failed-notifications`).
 6. HTTPS wajib aktif — geolocation browser hanya berjalan di HTTPS.
