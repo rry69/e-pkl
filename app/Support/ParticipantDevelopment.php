@@ -15,6 +15,7 @@ use App\Models\Leave;
 use App\Models\Placement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Weekly development analysis per placement (dashboard section).
@@ -88,7 +89,7 @@ final class ParticipantDevelopment
 
         $placements = (clone $placementScope)
             ->whereIn('status', [PlacementStatus::Aktif->value, PlacementStatus::Selesai->value])
-            ->with(['student:id,name,nis,nisn', 'place:id,name'])
+            ->with(['student:id,name,nis,nisn,user_id', 'student.user:id,profile_photo_path', 'place:id,name'])
             ->get(['id', 'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id', 'status', 'start_date', 'end_date']);
 
         $aggregate = [];
@@ -409,6 +410,9 @@ final class ParticipantDevelopment
                     'name' => $placement->student->name,
                     'nis' => $placement->student->nis,
                     'nisn' => $placement->student->nisn,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => [
                     'id' => $placement->place_id,

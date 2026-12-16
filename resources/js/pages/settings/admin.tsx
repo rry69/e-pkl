@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -86,11 +87,19 @@ export default function AdminSettings({ settings }: Props) {
             <h1 className="sr-only">Pengaturan Admin</h1>
 
             <form onSubmit={submit} className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Pengaturan Admin"
-                    description="Kelola konfigurasi sistem dan perilaku modul."
-                />
+                <div className="flex items-start justify-between gap-3">
+                    <Heading
+                        variant="small"
+                        title="Pengaturan Admin"
+                        description="Kelola konfigurasi sistem dan perilaku modul."
+                    />
+                    <Badge
+                        variant="outline"
+                        className="mt-0.5 shrink-0 rounded-full text-[11px]"
+                    >
+                        Admin
+                    </Badge>
+                </div>
 
                 <section className="rounded-xl border bg-card p-4 shadow-xs">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -160,8 +169,8 @@ export default function AdminSettings({ settings }: Props) {
                             Jam Kerja dan Toleransi
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                            Berlaku untuk check-in, batas terlambat, dan
-                            akurasi GPS.
+                            Berlaku untuk check-in, batas terlambat, dan akurasi
+                            GPS.
                         </p>
                     </div>
 
@@ -173,7 +182,10 @@ export default function AdminSettings({ settings }: Props) {
                                 type="time"
                                 value={form.data.work_start}
                                 onChange={(event) =>
-                                    form.setData('work_start', event.target.value)
+                                    form.setData(
+                                        'work_start',
+                                        event.target.value,
+                                    )
                                 }
                                 required
                             />
@@ -235,9 +247,7 @@ export default function AdminSettings({ settings }: Props) {
                                 }
                                 required
                             />
-                            <InputError
-                                message={form.errors.max_accuracy_m}
-                            />
+                            <InputError message={form.errors.max_accuracy_m} />
                         </div>
 
                         <div className="grid gap-2">
@@ -293,8 +303,8 @@ export default function AdminSettings({ settings }: Props) {
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             Dipakai pada kop surat dan blok penanda tangan
-                            dokumen yang diterbitkan. Nilai placeholder
-                            berlaku sampai sekolah menetapkan identitas resmi.
+                            dokumen yang diterbitkan. Nilai placeholder berlaku
+                            sampai sekolah menetapkan identitas resmi.
                         </p>
                     </div>
 

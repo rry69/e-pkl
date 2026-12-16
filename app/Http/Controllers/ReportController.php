@@ -21,6 +21,7 @@ use App\Support\RecapExportData;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,7 +56,8 @@ final class ReportController extends Controller
         // Nilai akhir hanya untuk pemegang reports.view; pemegang exports.view saja cukup membuka halaman ekspor.
         $placementModels = $canViewReport ? RecapExportData::placements($user, $filters)
             ->with([
-                'student:id,name,nisn,classroom_id,major_id',
+                'student:id,name,nisn,classroom_id,major_id,user_id',
+                'student.user:id,profile_photo_path',
                 'student.classroom:id,name',
                 'student.major:id,name',
                 'place:id,name',
@@ -129,6 +131,9 @@ final class ReportController extends Controller
                     'nisn' => $placement->student->nisn,
                     'classroom' => $placement->student->classroom->name,
                     'major' => $placement->student->major->name,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => $placement->place->name,
                 'teacher' => $placement->teacher?->name,

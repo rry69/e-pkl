@@ -367,9 +367,10 @@ class ReportArchiveTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('rows', 30));
 
-        // Main placement query + assessment/student relations + filter option queries.
+        // Main placement query + assessment/student relations (incl. student.user
+        // for the avatar URL) + filter option queries.
         // Must stay constant, not grow per placement.
-        $this->assertLessThanOrEqual(25, count(DB::getQueryLog()));
+        $this->assertLessThanOrEqual(27, count(DB::getQueryLog()));
     }
 
     public function test_report_flags_attention_reasons_and_last_update(): void

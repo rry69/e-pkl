@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Assessment;
 use App\Models\AssessmentAudit;
+use App\Models\AssessmentWeightAudit;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Role;
@@ -393,6 +394,7 @@ class AssessmentManagementTest extends TestCase
         ]);
         $this->assertSame(0, AssessmentAudit::where('action', 'corrected')->count());
     }
+
     public function test_stale_screen_cannot_overwrite_newer_draft_or_finalize_over_it(): void
     {
         $admin = $this->makeAdmin();
@@ -452,6 +454,7 @@ class AssessmentManagementTest extends TestCase
         ]);
         $this->assertSame(1, AssessmentAudit::where('action', 'corrected')->count());
     }
+
     public function test_supervisor_from_another_place_loses_assessment_access(): void
     {
         $placement = $this->makePlacement();
@@ -470,7 +473,6 @@ class AssessmentManagementTest extends TestCase
             ->assertForbidden();
         $this->assertSame(0, AssessmentAudit::count());
     }
-
 
     public function test_single_component_final_notification_says_final_score_is_waiting_and_both_final_says_available(): void
     {
@@ -529,10 +531,10 @@ class AssessmentManagementTest extends TestCase
         $this->actingAs($admin)
             ->patch("/placements/{$placement->id}/assessment-weights", ['lapangan' => 70, 'sekolah' => 30])
             ->assertRedirect();
-        $this->assertSame(1, \App\Models\AssessmentWeightAudit::count());
+        $this->assertSame(1, AssessmentWeightAudit::count());
     }
 
-    public function test_assessment_index_paginates_searches_and_labels_academic_year_on_server(): void
+    public function test_assessment_index_ships_all_filtered_rows_for_client_paging_and_searches_on_server(): void
     {
         $admin = $this->makeAdmin();
 
@@ -541,10 +543,13 @@ class AssessmentManagementTest extends TestCase
         }
         $lastPlacement = $this->makePlacement();
 
+        // Every filtered row ships once (per_page=25 metadata describes the
+        // client slices), so next/prev never re-request.
         $this->actingAs($admin)->get('/assessments')
             ->assertInertia(fn (Assert $page) => $page
-                ->has('rows', 25)
+                ->has('rows', 30)
                 ->where('pagination.total', 30)
+                ->where('pagination.per_page', 25)
                 ->where('pagination.last_page', 2)
                 ->where('pagination.current_page', 1)
                 ->where('rows.0.academic_year', $lastPlacement->fresh()->academicYear->name)
@@ -552,8 +557,8 @@ class AssessmentManagementTest extends TestCase
 
         $this->actingAs($admin)->get('/assessments?page=2')
             ->assertInertia(fn (Assert $page) => $page
-                ->has('rows', 5)
-                ->where('pagination.current_page', 2)
+                ->has('rows', 30)
+                ->where('pagination.current_page', 1)
             );
 
         $student = Student::factory()->create(['name' => 'SiswaCariUnikXYZ']);
@@ -704,7 +709,6 @@ class AssessmentManagementTest extends TestCase
             ->assertStatus(429);
     }
 
-
     public function test_rubric_aspects_are_computed_stored_with_note_and_must_match_score(): void
     {
         $admin = $this->makeAdmin();
@@ -839,6 +843,115 @@ class AssessmentManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('filterOptions.teachers', 3)
                 ->has('filterOptions.supervisors', 3)
+            );
+    }
+
+    public function test_assessment_summary_counts_visible_scope_before_filters_and_role_pending(): void
+    {
+        $admin = $this->makeAdmin();
+        $teacher = $this->makeTeacher();
+        $complete = $this->makePlacement(['teacher_id' => $teacher->id]);
+        $partial = $this->makePlacement(['teacher_id' => $teacher->id]);
+        $blank = $this->makePlacement(['teacher_id' => $teacher->id]);
+
+        foreach (['lapangan', 'sekolah'] as $component) {
+            $this->actingAs($admin)
+                ->patch("/placements/{$complete->id}/assessments/{$component}", ['score' => 80, 'status' => 'final'])
+                ->assertRedirect();
+        }
+        $this->actingAs($admin)
+            ->patch("/placements/{$partial->id}/assessments/lapangan", ['score' => 80, 'status' => 'final'])
+            ->assertRedirect();
+
+        // Pencarian tanpa hasil tidak mengubah ringkasan (dihitung sebelum filter).
+        $this->actingAs($teacher)->get('/assessments?search=tidak-ada-hasil-xyz')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('assessments/index')
+                ->has('rows', 0)
+                ->where('summary.total', 3)
+                ->where('summary.lengkap', 1)
+                ->where('summary.sebagian', 1)
+                ->where('summary.belum', 1)
+                ->where('summary.lapangan_final', 2)
+                ->where('summary.sekolah_final', 1)
+                ->where('summary.my_sekolah_pending', 2)
+                ->where('summary.my_lapangan_pending', null)
+            );
+
+        $this->actingAs($admin)->get('/assessments')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.total', 3)
+            );
+    }
+
+    public function test_non_manager_with_placements_manage_cannot_see_other_placements_or_filter_options(): void
+    {
+        $role = Role::firstOrCreate(
+            ['name' => 'pembimbing_terbatas', 'guard_name' => 'web'],
+            ['label' => 'Pembimbing Terbatas'],
+        );
+        $role->givePermissionTo(['assessments.field', 'placements.manage']);
+        $evaluator = User::factory()->create();
+        $evaluator->assignRole($role);
+
+        $place = Place::factory()->create();
+        $evaluator->update(['place_id' => $place->id]);
+
+        $own = $this->makePlacement(['place_id' => $place->id, 'supervisor_id' => $evaluator->id]);
+        $other = $this->makePlacement();
+
+        $this->actingAs($evaluator)->get('/assessments')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('assessments/index')
+                ->where('canManage', false)
+                ->has('rows', 1)
+                ->where('rows.0.placement_id', $own->id)
+                ->where('summary.total', 1)
+                ->where('pagination.total', 1)
+                ->has('filterOptions.teachers', 1)
+                ->where('filterOptions.teachers.0.id', $own->teacher_id)
+                ->has('filterOptions.supervisors', 1)
+                ->where('filterOptions.supervisors.0.id', $evaluator->id)
+            );
+
+        // Filter dari URL tidak boleh memperlebar scope ke penempatan lain.
+        $this->actingAs($evaluator)
+            ->get("/assessments?teacher_id={$other->teacher_id}&supervisor_id={$other->supervisor_id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows', 0)
+                ->where('summary.total', 1)
+            );
+    }
+
+    public function test_teacher_sees_only_own_placements_and_scoped_filter_options(): void
+    {
+        $teacher = $this->makeTeacher();
+        $own = $this->makePlacement(['teacher_id' => $teacher->id]);
+        $other = $this->makePlacement();
+
+        $this->actingAs($teacher)->get('/assessments')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('assessments/index')
+                ->has('rows', 1)
+                ->where('rows.0.placement_id', $own->id)
+                ->where('summary.total', 1)
+                ->where('pagination.total', 1)
+                ->has('filterOptions.teachers', 1)
+                ->where('filterOptions.teachers.0.id', $teacher->id)
+                ->has('filterOptions.supervisors', 1)
+                ->where('filterOptions.supervisors.0.id', $own->supervisor_id)
+            );
+
+        $this->actingAs($teacher)
+            ->get("/assessments?teacher_id={$other->teacher_id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows', 0)
+                ->where('summary.total', 1)
             );
     }
 

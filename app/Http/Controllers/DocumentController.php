@@ -32,7 +32,7 @@ final class DocumentController extends Controller
         $placements = Placement::visibleTo($user)
             ->whereIn('status', [PlacementStatus::Aktif, PlacementStatus::Selesai])
             ->with([
-                'student.classroom', 'student.major', 'place', 'academicYear',
+                'student.classroom', 'student.major', 'student.user', 'place', 'academicYear',
                 'documents' => fn ($query) => $query->orderByDesc('version'),
             ])
             ->orderByDesc('start_date')
@@ -63,6 +63,9 @@ final class DocumentController extends Controller
                     'nisn' => $placement->student->nisn,
                     'classroom' => $placement->student->classroom->name,
                     'major' => $placement->student->major->name,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => $placement->place->name,
                 'academic_year' => $placement->academicYear?->name,

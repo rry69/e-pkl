@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -195,14 +196,14 @@ final class AttendanceController extends Controller
         $visiblePlacementIds = Placement::visibleTo($user)->pluck('id');
 
         $corrections = AttendanceCorrection::whereIn('placement_id', $visiblePlacementIds)
-            ->with(['placement.student', 'placement.place', 'placement.academicYear', 'decider'])
+            ->with(['placement.student.user', 'placement.student', 'placement.place', 'placement.academicYear', 'decider'])
             ->latest()
             ->latest('id')
             ->paginate(20, ['*'], 'corrections_page')
             ->withQueryString();
 
         $leaves = Leave::whereIn('placement_id', $visiblePlacementIds)
-            ->with(['placement.student', 'placement.place', 'placement.academicYear', 'decider'])
+            ->with(['placement.student.user', 'placement.student', 'placement.place', 'placement.academicYear', 'decider'])
             ->latest()
             ->latest('id')
             ->paginate(20, ['*'], 'leaves_page')
@@ -210,6 +211,10 @@ final class AttendanceController extends Controller
 
         $corrections->through(function (AttendanceCorrection $correction) use ($user): AttendanceCorrection {
             $placement = $correction->placement;
+            $student = $placement?->student;
+            if ($student !== null) {
+                $student->setAttribute('avatar', $student->user?->profile_photo_path ? Storage::disk('public')->url($student->user->profile_photo_path) : null);
+            }
             $correction->setAttribute('can_decide', $placement !== null
                 && $placement->canBeDecidedBy($user)
                 && $placement->academicYear?->isArchived() !== true);
@@ -219,6 +224,10 @@ final class AttendanceController extends Controller
 
         $leaves->through(function (Leave $leave) use ($user): Leave {
             $placement = $leave->placement;
+            $student = $placement?->student;
+            if ($student !== null) {
+                $student->setAttribute('avatar', $student->user?->profile_photo_path ? Storage::disk('public')->url($student->user->profile_photo_path) : null);
+            }
             $leave->setAttribute('can_decide', $placement !== null
                 && $placement->canBeDecidedBy($user)
                 && $placement->academicYear?->isArchived() !== true);

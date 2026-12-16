@@ -30,6 +30,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
+import { UserAvatar } from '@/components/user-avatar';
 import SmoothTab from '@/components/kokonutui/smooth-tab';
 import AppleActivityCard, {
     type ActivityData,
@@ -87,6 +88,7 @@ export type DevelopmentRow = {
         name: string;
         nis: string | null;
         nisn: string | null;
+        avatar: string | null;
     };
     place: { id: number; name: string };
     placement_status: string;
@@ -666,12 +668,24 @@ function DevelopmentCells({
     return (
         <>
             <TableCell className="px-3 py-2.5 align-top whitespace-normal">
-                <div className="text-[15px] leading-snug font-semibold text-foreground">
-                    {row.student.name}
-                </div>
-                <div className="mt-0.5 text-[13px] text-foreground/70">
-                    {row.student.nis ? `NIS ${row.student.nis} • ` : ''}
-                    {row.place.name}
+                <div className="flex items-center gap-3">
+                    <UserAvatar
+                        photoOnly
+                        user={{
+                            name: row.student.name,
+                            avatar: row.student.avatar,
+                        }}
+                        className="size-9 shrink-0"
+                    />
+                    <div className="min-w-0">
+                        <div className="text-[15px] leading-snug font-semibold text-foreground">
+                            {row.student.name}
+                        </div>
+                        <div className="mt-0.5 text-[13px] text-foreground/70">
+                            {row.student.nis ? `NIS ${row.student.nis} • ` : ''}
+                            {row.place.name}
+                        </div>
+                    </div>
                 </div>
             </TableCell>
             <TableCell className="px-3 py-2.5 align-top whitespace-normal tabular-nums">
@@ -691,7 +705,7 @@ function DevelopmentCells({
                     <span className="text-muted-foreground">—</span>
                 )}
                 {row.current_week && (
-                    <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                    <div className="mt-1 text-[13px] text-foreground/70">
                         {row.current_week.present_days}/
                         {row.current_week.expected_days} hari kerja efektif
                     </div>
@@ -711,7 +725,7 @@ function DevelopmentCells({
                 ) : (
                     <span className="text-muted-foreground">—</span>
                 )}
-                <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                <div className="mt-1 text-[13px] text-foreground/70">
                     {row.previous_week
                         ? `${row.previous_week.present_days}/${row.previous_week.expected_days} hari kerja efektif`
                         : 'belum ada pembanding'}
@@ -734,14 +748,14 @@ function DevelopmentCells({
                 <span className="font-bold text-foreground">
                     {row.current_week?.journals_validated ?? 0}
                 </span>
-                <div className="mt-1 text-[13px] whitespace-nowrap text-foreground/70">
+                <div className="mt-1 text-[13px] text-foreground/70">
                     jurnal tervalidasi
                 </div>
             </TableCell>
             <TableCell className="px-3 py-2.5 align-top whitespace-normal">
                 <Badge
                     variant="outline"
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${assessmentText[row.assessment_status]}`}
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-normal ${assessmentText[row.assessment_status]}`}
                 >
                     {row.assessment_label}
                 </Badge>
@@ -749,7 +763,7 @@ function DevelopmentCells({
             <TableCell className="px-3 py-2.5 align-top whitespace-normal">
                 <Badge
                     variant="outline"
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${trendText[row.trend]}`}
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-normal ${trendText[row.trend]}`}
                 >
                     {row.trend_label}
                 </Badge>
@@ -1613,34 +1627,34 @@ export default function DevelopmentAnalysis({
                                         </div>
                                     ))}
                                 </div>
-                                <div className="hidden overflow-x-auto rounded-lg border min-[1400px]:block">
-                                    <Table className="min-w-[1360px] table-fixed">
+                                <div className="hidden overflow-hidden rounded-lg border min-[1400px]:block [&>div]:overflow-x-hidden">
+                                    <Table className="w-full table-fixed">
                                         <caption className="sr-only">
                                             Analisis perkembangan peserta per
                                             minggu
                                         </caption>
                                         <colgroup>
-                                            <col style={{ width: 200 }} />
-                                            <col style={{ width: 165 }} />
-                                            <col style={{ width: 165 }} />
-                                            <col style={{ width: 115 }} />
-                                            <col style={{ width: 135 }} />
-                                            <col style={{ width: 125 }} />
-                                            <col style={{ width: 140 }} />
-                                            <col style={{ width: 235 }} />
-                                            <col style={{ width: 110 }} />
+                                            <col style={{ width: '13%' }} />
+                                            <col style={{ width: '11.7%' }} />
+                                            <col style={{ width: '11.7%' }} />
+                                            <col style={{ width: '7.4%' }} />
+                                            <col style={{ width: '9.6%' }} />
+                                            <col style={{ width: '10.9%' }} />
+                                            <col style={{ width: '12.2%' }} />
+                                            <col style={{ width: '12.6%' }} />
+                                            <col style={{ width: '10.9%' }} />
                                         </colgroup>
                                         <TableHeader className="bg-muted/50">
                                             <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Peserta
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     <Tooltip>
                                                         <TooltipTrigger asChild>
                                                             <span tabIndex={0}>
                                                                 Minggu Ini
-                                                                <span className="block font-normal whitespace-nowrap">
+                                                                <span className="block font-normal">
                                                                     hari kerja
                                                                     efektif
                                                                 </span>
@@ -1655,12 +1669,12 @@ export default function DevelopmentAnalysis({
                                                         </TooltipContent>
                                                     </Tooltip>
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     <Tooltip>
                                                         <TooltipTrigger asChild>
                                                             <span tabIndex={0}>
                                                                 Minggu Lalu
-                                                                <span className="block font-normal whitespace-nowrap">
+                                                                <span className="block font-normal">
                                                                     hari kerja
                                                                     efektif
                                                                 </span>
@@ -1675,23 +1689,23 @@ export default function DevelopmentAnalysis({
                                                         </TooltipContent>
                                                     </Tooltip>
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Perubahan
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Jurnal Tervalidasi
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Penilaian
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Tren
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Catatan
                                                 </TableHead>
                                                 <TableHead
-                                                    className="h-auto px-3 py-2.5 font-semibold"
+                                                    className="h-auto px-3 py-2.5 font-semibold whitespace-normal"
                                                     aria-label="Detail"
                                                 />
                                             </TableRow>

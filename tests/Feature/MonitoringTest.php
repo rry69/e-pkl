@@ -138,7 +138,11 @@ class MonitoringTest extends TestCase
                 ->where('summary.terlambat', 1)
                 ->where('summary.izin', 1)
                 ->where('summary.present', 3) // hadir + terlambat + izin
-                ->where('summary.alpha', 1)); // luar_radius
+                ->where('summary.alpha', 1) // luar_radius
+                ->has('rows.data.0.student.name')
+                ->has('rows.data.0.student.classroom')
+                ->has('rows.data.0.place.name')
+                ->where('rows.data.0.journal_count', 0));
     }
 
     public function test_filters_and_future_date_clamping(): void
@@ -209,7 +213,7 @@ class MonitoringTest extends TestCase
                 ->where('rows.data.0.placement_id', $selesai->id));
     }
 
-    public function test_monitoring_show_30_day_recap(): void
+    public function test_monitoring_show_redirects_to_index_with_modal_param(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -227,11 +231,7 @@ class MonitoringTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('monitoring.show', $placement))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('placement.id', $placement->id)
-                ->has('days', 30)
-                ->where('summary.hadir', 1));
+            ->assertRedirect(route('monitoring.index', ['rekap' => $placement->id]));
     }
 
     public function test_monitoring_detail_json_30_day_recap(): void
@@ -279,11 +279,134 @@ class MonitoringTest extends TestCase
         $this->actingAs($admin)->get(route('monitoring.index'))->assertOk();
 
         $queries = DB::getQueryLog();
-        // Placements + count + eager loads (students, classrooms, majors, places, teachers,
-        // supervisors, attendances, leaves, journals count) + operational settings cache
-        // (3: work_days, holidays, work_end) + notifications (unread count + recent 10) (2).
-        // Should be constant regardless of row count.
-        $this->assertLessThanOrEqual(20, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
+        // Placements + count + eager loads (students, classrooms, majors, places, attendees,
+        // leaves) + settings cache (4) + permission/role lookups (4) + Inertia share props (1)
+        // + notifications (unread count + recent 10) (2). Constant regardless of row count.
+        $this->assertLessThanOrEqual(25, count($queries), 'Query count must remain small and constant, no N+1 query per placement.');
+    }
+
+    public function test_guru_cannot_open_other_teachers_placement_recap(): void
+    {
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+
+        $own = $this->createPlacement(['teacher_id' => $guru->id]);
+        $other = $this->createPlacement();
+
+        $this->actingAs($guru)
+            ->get(route('monitoring.show', $own))
+            ->assertRedirect(route('monitoring.index', ['rekap' => $own->id]));
+
+        $this->actingAs($guru)
+            ->get(route('monitoring.show', $other))
+            ->assertForbidden();
+
+        $this->actingAs($guru)
+            ->getJson(route('monitoring.detail', $other))
+            ->assertForbidden();
+    }
+
+    public function test_classroom_filter_cannot_widen_teacher_scope(): void
+    {
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+
+        $otherClassroom = Classroom::factory()->create();
+        $otherStudent = Student::factory()->create(['classroom_id' => $otherClassroom->id]);
+        $otherPlacement = $otherStudent->placements()->create([
+            'place_id' => Place::factory()->create()->id,
+            'academic_year_id' => $otherStudent->academic_year_id,
+            'status' => PlacementStatus::Aktif,
+            'start_date' => today()->subDays(30)->toDateString(),
+            'end_date' => today()->addDays(30)->toDateString(),
+        ]);
+
+        $own = $this->createPlacement(['teacher_id' => $guru->id]);
+
+        $this->actingAs($guru)
+            ->get(route('monitoring.index', ['classroom_id' => $otherClassroom->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows.data', 0)
+                ->where('rows.total', 0));
+
+        $this->actingAs($guru)
+            ->get(route('monitoring.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows.data', 1)
+                ->where('rows.data.0.placement_id', $own->id));
+    }
+
+    public function test_monitoring_endpoints_are_read_only(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $placement = $this->createPlacement();
+
+        $this->actingAs($admin)
+            ->post(route('monitoring.index'))
+            ->assertStatus(405);
+
+        $this->actingAs($admin)
+            ->post(route('monitoring.show', $placement))
+            ->assertStatus(405);
+    }
+
+    public function test_pagination_keeps_scope_and_fixed_page_size(): void
+    {
+        $guru = User::factory()->create();
+        $guru->assignRole('guru');
+
+        $own = $this->createPlacement(['teacher_id' => $guru->id]);
+
+        // 52 placements owned by other teachers, enough to fill more than one page.
+        $other = $this->createPlacement();
+        Student::factory()->count(51)->create([
+            'academic_year_id' => $other->academic_year_id,
+            'classroom_id' => $other->student->classroom_id,
+            'major_id' => $other->student->major_id,
+        ])->each(fn (Student $student) => $student->placements()->create([
+            'place_id' => $other->place_id,
+            'academic_year_id' => $other->academic_year_id,
+            'status' => PlacementStatus::Aktif,
+            'start_date' => today()->subDays(30)->toDateString(),
+            'end_date' => today()->addDays(30)->toDateString(),
+        ]));
+
+        // Page 2 must not leak other teachers' rows.
+        $this->actingAs($guru)
+            ->get(route('monitoring.index', ['page' => 2]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.total', 1)
+                ->has('rows.data', 0));
+
+        $this->actingAs($guru)
+            ->get(route('monitoring.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.data.0.placement_id', $own->id));
+
+        // Admin sees all 53 rows, so the dataset really spans pages.
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->get(route('monitoring.index', ['page' => 2]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.total', 53)
+                ->has('rows.data', 3));
+
+        // per_page cannot be raised from the request.
+        $this->actingAs($admin)
+            ->get(route('monitoring.index', ['per_page' => 10000]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.per_page', 50)
+                ->has('rows.data', 50));
     }
 
     /** @param array<string, mixed> $attributes */

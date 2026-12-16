@@ -9,19 +9,21 @@ use App\Enums\PlacementStatus;
 use App\Http\Requests\Assessments\CorrectAssessmentRequest;
 use App\Http\Requests\Assessments\UpdateAssessmentRequest;
 use App\Models\Assessment;
-use App\Models\AssessmentWeightAudit;
-use App\Models\User;
 use App\Models\AssessmentAudit;
+use App\Models\AssessmentWeightAudit;
 use App\Models\Placement;
+use App\Models\User;
 use App\Support\ArchiveGuard;
 use App\Support\AssessmentCalculator;
 use App\Support\AssessmentRubric;
 use App\Support\Notifier;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,13 +34,45 @@ final class AssessmentController extends Controller
     {
         $user = $request->user();
         $canManage = $user !== null && $user->can(PermissionEnum::AssessmentsManage->value);
+        $canField = $user !== null && $user->can(PermissionEnum::AssessmentsField->value);
+        $canSchool = $user !== null && $user->can(PermissionEnum::AssessmentsSchool->value);
 
-        abort_unless(
-            $canManage
-            || $user?->can(PermissionEnum::AssessmentsField->value)
-            || $user?->can(PermissionEnum::AssessmentsSchool->value),
-            403,
-        );
+        abort_unless($canManage || $canField || $canSchool, 403);
+
+        // Scope per peran: hanya assessments.manage yang melihat semua
+        // penempatan; penilai lain hanya penempatan yang ditugaskan kepadanya
+        // sesuai izin komponennya, bukan lewat shortcut Placement::visibleTo()
+        // yang bisa melebar karena izin placements.manage.
+        $scopedPlacements = function () use ($canManage, $canField, $canSchool, $user) {
+            $query = Placement::query();
+
+            if ($canManage) {
+                return $query;
+            }
+
+            return $query->where(function ($q) use ($canField, $canSchool, $user): void {
+                $hasBranch = false;
+
+                if ($canField && $user->place_id !== null) {
+                    $q->where(function ($field) use ($user): void {
+                        $field->where('supervisor_id', $user->id)
+                            ->where('place_id', $user->place_id);
+                    });
+                    $hasBranch = true;
+                }
+
+                if ($canSchool) {
+                    $hasBranch
+                        ? $q->orWhere('teacher_id', $user->id)
+                        : $q->where('teacher_id', $user->id);
+                    $hasBranch = true;
+                }
+
+                if (! $hasBranch) {
+                    $q->whereRaw('1 = 0');
+                }
+            });
+        };
 
         $search = mb_substr(trim((string) $request->input('search', '')), 0, 100);
         $assessmentStatus = (string) $request->input('assessment_status', '');
@@ -46,7 +80,47 @@ final class AssessmentController extends Controller
         $teacherId = ctype_digit((string) $request->input('teacher_id', '')) ? (int) $request->input('teacher_id') : 0;
         $supervisorId = ctype_digit((string) $request->input('supervisor_id', '')) ? (int) $request->input('supervisor_id') : 0;
 
-        $query = ($canManage ? Placement::query() : Placement::visibleTo($user))
+        // Ringkasan header: scope visibilitas sama seperti daftar, tetapi
+        // dihitung sebelum filter pencarian/status agar statistik stabil
+        // saat pengguna memfilter daftar.
+        $baseSummaryQuery = function () use ($scopedPlacements) {
+            return $scopedPlacements()
+                ->whereIn('status', [PlacementStatus::Aktif, PlacementStatus::Selesai]);
+        };
+
+        $finalCountSql = "(SELECT COUNT(*) FROM assessments WHERE assessments.placement_id = placements.id AND assessments.status = 'final')";
+        $summaryRow = $baseSummaryQuery()
+            ->selectRaw("COUNT(*) as total, COALESCE(SUM(CASE WHEN {$finalCountSql} = 0 THEN 1 ELSE 0 END), 0) as belum, COALESCE(SUM(CASE WHEN {$finalCountSql} = 1 THEN 1 ELSE 0 END), 0) as sebagian, COALESCE(SUM(CASE WHEN {$finalCountSql} = 2 THEN 1 ELSE 0 END), 0) as lengkap, COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM assessments WHERE assessments.placement_id = placements.id AND assessments.component = 'lapangan' AND assessments.status = 'final') THEN 1 ELSE 0 END), 0) as lapangan_final, COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM assessments WHERE assessments.placement_id = placements.id AND assessments.component = 'sekolah' AND assessments.status = 'final') THEN 1 ELSE 0 END), 0) as sekolah_final, COALESCE(SUM(CASE WHEN placements.status = 'aktif' THEN 1 ELSE 0 END), 0) as aktif, COALESCE(SUM(CASE WHEN placements.status = 'selesai' THEN 1 ELSE 0 END), 0) as selesai")
+            ->first();
+
+        $componentNotFinal = fn (string $component) => fn ($q) => $q->whereNotExists(
+            fn ($s) => $s->selectRaw('1')->from('assessments')
+                ->whereColumn('assessments.placement_id', 'placements.id')
+                ->where('assessments.component', $component)
+                ->where('assessments.status', AssessmentStatus::Final->value),
+        );
+
+        $mySekolahPending = $user?->can(PermissionEnum::AssessmentsSchool->value)
+            ? $baseSummaryQuery()->where('teacher_id', $user->id)->where($componentNotFinal(AssessmentComponent::Sekolah->value))->count()
+            : null;
+        $myLapanganPending = $user?->can(PermissionEnum::AssessmentsField->value)
+            ? $baseSummaryQuery()->where('supervisor_id', $user->id)->where('place_id', $user->place_id)->where($componentNotFinal(AssessmentComponent::Lapangan->value))->count()
+            : null;
+
+        $summary = [
+            'total' => (int) ($summaryRow?->total ?? 0),
+            'belum' => (int) ($summaryRow?->belum ?? 0),
+            'sebagian' => (int) ($summaryRow?->sebagian ?? 0),
+            'lengkap' => (int) ($summaryRow?->lengkap ?? 0),
+            'lapangan_final' => (int) ($summaryRow?->lapangan_final ?? 0),
+            'sekolah_final' => (int) ($summaryRow?->sekolah_final ?? 0),
+            'aktif' => (int) ($summaryRow?->aktif ?? 0),
+            'selesai' => (int) ($summaryRow?->selesai ?? 0),
+            'my_lapangan_pending' => $myLapanganPending,
+            'my_sekolah_pending' => $mySekolahPending,
+        ];
+
+        $query = $scopedPlacements()
             ->whereIn('status', [PlacementStatus::Aktif, PlacementStatus::Selesai])
             ->when(in_array($placementStatus, ['aktif', 'selesai'], true), fn ($q) => $q->where('status', $placementStatus))
             ->when($teacherId > 0, fn ($q) => $q->where('teacher_id', $teacherId))
@@ -59,15 +133,8 @@ final class AssessmentController extends Controller
                 };
                 $q->whereRaw("(SELECT COUNT(*) FROM assessments WHERE assessments.placement_id = placements.id AND assessments.status = 'final') = ?", [$finalCount]);
             })
-            ->when(! $canManage, function ($q) use ($user): void {
-                $q->where(function ($qq) use ($user): void {
-                    $qq->where('supervisor_id', '!=', $user->id)
-                        ->orWhere('teacher_id', $user->id)
-                        ->orWhere('place_id', $user->place_id);
-                });
-            })
             ->when($search !== '', function ($q) use ($search): void {
-                $term = '%' . $search . '%';
+                $term = '%'.$search.'%';
                 $q->where(function ($qq) use ($term): void {
                     $qq->whereHas('student', fn ($s) => $s->where('name', 'like', $term)->orWhere('nis', 'like', $term))
                         ->orWhereHas('place', fn ($p) => $p->where('name', 'like', $term));
@@ -76,11 +143,21 @@ final class AssessmentController extends Controller
             ->orderByDesc('start_date')
             ->orderByDesc('id');
 
-        $paginator = $query
-            ->with(['student.classroom', 'student.major', 'place', 'teacher', 'supervisor', 'academicYear', 'assessments'])
-            ->paginate(25, ['*'], 'page', max(1, (int) $request->input('page', 1)));
+        $placements = $query
+            ->with(['student.classroom', 'student.major', 'student.user', 'place', 'teacher', 'supervisor', 'academicYear', 'assessments'])
+            ->get();
 
-        $placements = $paginator->getCollection();
+        // shortcut: all filtered rows ship once; the client slices per_page
+        // so next/prev swap instantly with no request (same pattern as
+        // DashboardController::participantPage). If placements reach the
+        // thousands, paginate server-side again instead.
+        $paginator = new LengthAwarePaginator(
+            $placements,
+            $placements->count(),
+            25,
+            1,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
 
         $assessmentToPlacement = [];
         $assessmentIds = [];
@@ -187,6 +264,9 @@ final class AssessmentController extends Controller
                     'nis' => $placement->student->nis,
                     'classroom' => $placement->student->classroom->name,
                     'major' => $placement->student->major->name,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => $placement->place->name,
                 'academic_year' => $placement->academicYear?->name,
@@ -210,7 +290,7 @@ final class AssessmentController extends Controller
             ];
         });
 
-        $optionScope = $canManage ? Placement::query() : Placement::visibleTo($user);
+        $optionScope = $scopedPlacements();
         $filterOptionUsers = fn (string $column): array => User::whereIn(
             'id',
             (clone $optionScope)->whereNotNull($column)->distinct()->pluck($column),
@@ -220,6 +300,7 @@ final class AssessmentController extends Controller
 
         return Inertia::render('assessments/index', [
             'rows' => $rows,
+            'summary' => $summary,
             'canManage' => $canManage,
             'filterOptions' => [
                 'teachers' => $filterOptionUsers('teacher_id'),
@@ -297,7 +378,7 @@ final class AssessmentController extends Controller
                 'Nilai komponen ini sudah final dan tidak dapat diubah.',
             );
 
-            if ($hasExpected && !$this->scoreMatches($expectedScore, $lockedAssessment->score)) {
+            if ($hasExpected && ! $this->scoreMatches($expectedScore, $lockedAssessment->score)) {
                 throw ValidationException::withMessages([
                     'score' => 'Data nilai sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.',
                 ]);
@@ -436,7 +517,7 @@ final class AssessmentController extends Controller
                 'Hanya nilai yang sudah final yang dapat dikoreksi.',
             );
 
-            if ($hasExpected && !$this->scoreMatches($expectedScore, $lockedAssessment->score)) {
+            if ($hasExpected && ! $this->scoreMatches($expectedScore, $lockedAssessment->score)) {
                 throw ValidationException::withMessages([
                     'score' => 'Data nilai sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.',
                 ]);

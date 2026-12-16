@@ -10,10 +10,11 @@ import {
     X,
 } from 'lucide-react';
 import { ShineSweep } from '@/components/animata/button/shine-sweep';
-import Counter from '@/components/animata/text/counter';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
+import { KpiStatCell } from '@/components/kpi-stat-strip';
+import { UserAvatar } from '@/components/user-avatar';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -87,6 +88,7 @@ type Row = {
         nisn: string | null;
         classroom: string | null;
         major: string | null;
+        avatar: string | null;
     };
     place: string;
     teacher: string | null;
@@ -813,55 +815,90 @@ export default function ReportsIndex({
                             <h2 className="text-base font-semibold">
                                 Ringkasan hasil filter
                             </h2>
-                            <p className="text-sm text-muted-foreground tabular-nums">
-                                Terakhir diperbarui:{' '}
-                                {formatLastUpdated(last_updated_at)}
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                                Diperbarui {formatLastUpdated(last_updated_at)}
                             </p>
                         </div>
                         <div className="grid lg:grid-cols-2">
-                            <div className="px-4 py-4 sm:px-6">
-                                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            <div className="pb-4">
+                                <h3 className="px-4 pt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-6">
                                     Statistik &amp; capaian
                                 </h3>
-                                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-                                    <SummaryStat
+                                <dl className="mt-3 grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
+                                    <KpiStatCell
                                         label="Penempatan"
                                         value={summary.placements}
+                                        note="penempatan"
+                                        tip="Jumlah penempatan yang cocok dengan filter aktif."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Hadir"
                                         value={summary.hadir}
+                                        note="kehadiran"
+                                        tip="Total kehadiran tercatat pada penempatan yang difilter."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Jurnal tervalidasi"
                                         value={summary.validated_journals}
+                                        note="jurnal"
+                                        tip="Jurnal yang sudah divalidasi pembimbing."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Nilai final"
                                         value={summary.finalized}
+                                        note="penempatan"
+                                        tip="Penempatan yang kedua komponen nilainya sudah final."
                                     />
                                 </dl>
                             </div>
-                            <div className="border-t px-4 py-4 sm:px-6 lg:border-l lg:border-t-0">
-                                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                            <div className="border-t pb-4 lg:border-t-0 lg:border-l">
+                                <h3 className="px-4 pt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-6">
                                     Perlu tindak lanjut
                                 </h3>
-                                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-                                    <SummaryStat
+                                <dl className="mt-3 grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
+                                    <KpiStatCell
                                         label="Perlu perhatian"
                                         value={summary.needs_attention}
+                                        note="penempatan"
+                                        valueClass={
+                                            summary.needs_attention > 0
+                                                ? 'text-rose-700 dark:text-rose-400'
+                                                : undefined
+                                        }
+                                        tip="Penempatan dengan setidaknya satu alasan perlu perhatian."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Terlambat"
                                         value={summary.terlambat}
+                                        note="presensi"
+                                        valueClass={
+                                            summary.terlambat > 0
+                                                ? 'text-amber-700 dark:text-amber-400'
+                                                : undefined
+                                        }
+                                        tip="Presensi masuk setelah jam yang ditentukan."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Luar radius"
                                         value={summary.luar_radius}
+                                        note="presensi"
+                                        valueClass={
+                                            summary.luar_radius > 0
+                                                ? 'text-orange-700 dark:text-orange-400'
+                                                : undefined
+                                        }
+                                        tip="Presensi terdeteksi di luar radius lokasi PKL."
                                     />
-                                    <SummaryStat
+                                    <KpiStatCell
                                         label="Perlu koreksi"
                                         value={summary.perlu_koreksi}
+                                        note="presensi"
+                                        valueClass={
+                                            summary.perlu_koreksi > 0
+                                                ? 'text-rose-700 dark:text-rose-400'
+                                                : undefined
+                                        }
+                                        tip="Presensi yang menunggu koreksi."
                                     />
                                 </dl>
                             </div>
@@ -979,48 +1016,87 @@ export default function ReportsIndex({
                                                 className="transition-colors hover:bg-muted/40"
                                             >
                                                 <TableCell className="px-3 py-3.5 align-top whitespace-normal">
-                                                    <p className="text-[15px] leading-[1.35] font-semibold text-foreground">
-                                                        {row.student.name}
-                                                    </p>
-                                                    <p className="mt-0.5 text-[13px] text-muted-foreground">
-                                                        {row.student.nisn ??
-                                                            '-'}{' '}
-                                                        ·{' '}
-                                                        {row.student
-                                                            .classroom ??
-                                                            '-'}{' '}
-                                                        ·{' '}
-                                                        {row.student.major ??
-                                                            '-'}
-                                                    </p>
-                                                    {row.attention_reasons
-                                                        .length > 0 && (
-                                                        <div className="mt-2">
-                                                            <Tooltip>
-                                                                <TooltipTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Badge
-                                                                        variant="destructive"
-                                                                        tabIndex={
-                                                                            0
-                                                                        }
-                                                                        className="cursor-help"
-                                                                    >
-                                                                        Perlu
-                                                                        perhatian
-                                                                    </Badge>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent
-                                                                    side="top"
-                                                                    className="max-w-xs"
-                                                                >
-                                                                    <p className="font-medium">
-                                                                        Perlu
-                                                                        perhatian
-                                                                        karena:
-                                                                    </p>
-                                                                    <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                                                    <div className="flex items-start gap-3">
+                                                        <UserAvatar
+                                                            photoOnly
+                                                            user={{
+                                                                name: row
+                                                                    .student
+                                                                    .name,
+                                                                avatar: row
+                                                                    .student
+                                                                    .avatar,
+                                                            }}
+                                                            className="size-9 shrink-0"
+                                                        />
+                                                        <div className="min-w-0">
+                                                            <p className="text-[15px] leading-[1.35] font-semibold text-foreground">
+                                                                {
+                                                                    row.student
+                                                                        .name
+                                                                }
+                                                            </p>
+                                                            <p className="mt-0.5 text-[13px] text-muted-foreground">
+                                                                {row.student
+                                                                    .nisn ??
+                                                                    '-'}{' '}
+                                                                ·{' '}
+                                                                {row.student
+                                                                    .classroom ??
+                                                                    '-'}{' '}
+                                                                ·{' '}
+                                                                {row.student
+                                                                    .major ??
+                                                                    '-'}
+                                                            </p>
+                                                            {row
+                                                                .attention_reasons
+                                                                .length > 0 && (
+                                                                <div className="mt-2">
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger
+                                                                            asChild
+                                                                        >
+                                                                            <Badge
+                                                                                variant="destructive"
+                                                                                tabIndex={
+                                                                                    0
+                                                                                }
+                                                                                className="cursor-help"
+                                                                            >
+                                                                                Perlu
+                                                                                perhatian
+                                                                            </Badge>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent
+                                                                            side="top"
+                                                                            className="max-w-xs"
+                                                                        >
+                                                                            <p className="font-medium">
+                                                                                Perlu
+                                                                                perhatian
+                                                                                karena:
+                                                                            </p>
+                                                                            <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                                                                                {row.attention_reasons.map(
+                                                                                    (
+                                                                                        reason,
+                                                                                    ) => (
+                                                                                        <li
+                                                                                            key={
+                                                                                                reason
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                reason
+                                                                                            }
+                                                                                        </li>
+                                                                                    ),
+                                                                                )}
+                                                                            </ul>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                    <ul className="mt-1 space-y-0.5 text-xs text-destructive">
                                                                         {row.attention_reasons.map(
                                                                             (
                                                                                 reason,
@@ -1037,27 +1113,10 @@ export default function ReportsIndex({
                                                                             ),
                                                                         )}
                                                                     </ul>
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                            <ul className="mt-1 space-y-0.5 text-xs text-destructive">
-                                                                {row.attention_reasons.map(
-                                                                    (
-                                                                        reason,
-                                                                    ) => (
-                                                                        <li
-                                                                            key={
-                                                                                reason
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                reason
-                                                                            }
-                                                                        </li>
-                                                                    ),
-                                                                )}
-                                                            </ul>
+                                                                </div>
+                                                            )}
                                                         </div>
-                                                    )}
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell className="px-3 py-3.5 align-top whitespace-normal">
                                                     <p className="leading-[1.4] font-semibold text-foreground">
@@ -1094,16 +1153,16 @@ export default function ReportsIndex({
                                                         showDot={false}
                                                     />
                                                 </TableCell>
-                                                <TableCell className="px-3 py-3.5 align-top text-right whitespace-normal tabular-nums">
+                                                <TableCell className="px-3 py-3.5 text-right align-top whitespace-normal tabular-nums">
                                                     {row.attendance.hadir}
                                                 </TableCell>
-                                                <TableCell className="px-3 py-3.5 align-top text-right whitespace-normal tabular-nums">
+                                                <TableCell className="px-3 py-3.5 text-right align-top whitespace-normal tabular-nums">
                                                     {row.attendance.terlambat}
                                                 </TableCell>
-                                                <TableCell className="px-3 py-3.5 align-top text-right whitespace-normal tabular-nums">
+                                                <TableCell className="px-3 py-3.5 text-right align-top whitespace-normal tabular-nums">
                                                     {row.validated_journals}
                                                 </TableCell>
-                                                <TableCell className="px-3 py-3.5 align-top text-right font-semibold whitespace-normal tabular-nums">
+                                                <TableCell className="px-3 py-3.5 text-right align-top font-semibold whitespace-normal tabular-nums">
                                                     {row.final
                                                         ? row.final.display
                                                         : '-'}
@@ -1133,22 +1192,6 @@ const formatLastUpdated = (value: string | null): string =>
               hour12: false,
               timeZone: 'Asia/Jakarta',
           }).format(new Date(value))} WIB`;
-
-function SummaryStat({ label, value }: { label: string; value: number }) {
-    return (
-        <div>
-            <dt className="text-xs font-medium text-muted-foreground">
-                {label}
-            </dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums">
-                <Counter
-                    targetValue={value}
-                    className="text-xl font-semibold"
-                />
-            </dd>
-        </div>
-    );
-}
 
 const ALL_FILTER_VALUE = '__all';
 

@@ -11,13 +11,16 @@ import type { User } from '@/types';
 export function UserAvatar({
     user,
     className,
+    photoOnly = false,
 }: {
-    user: User;
+    user: Pick<User, 'name' | 'avatar' | 'avatar_seed'>;
     className?: string;
+    /** Uploaded photo or initials only — no generated face (table rows). */
+    photoOnly?: boolean;
 }) {
     const getInitials = useInitials();
     const hasPhoto = Boolean(user.avatar);
-    const hasSeed = Boolean(user.avatar_seed);
+    const hasSeed = Boolean(user.avatar_seed) && !photoOnly;
 
     return (
         <Avatar

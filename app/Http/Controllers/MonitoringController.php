@@ -11,9 +11,11 @@ use App\Models\Place;
 use App\Models\Placement;
 use App\Support\AttendanceDay;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,6 +41,7 @@ final class MonitoringController extends Controller
             ->with([
                 'student.classroom',
                 'student.major',
+                'student.user',
                 'place',
                 'teacher',
                 'supervisor',
@@ -76,6 +79,9 @@ final class MonitoringController extends Controller
                     'nis' => $placement->student->nis,
                     'classroom' => $placement->student->classroom->name,
                     'major' => $placement->student->major->name,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => [
                     'id' => $placement->place->id,
@@ -127,6 +133,7 @@ final class MonitoringController extends Controller
 
         return Inertia::render('monitoring/index', [
             'date' => $selectedDate,
+            'generated_at' => Carbon::now('Asia/Jakarta')->format('H:i'),
             'rows' => $paginated,
             'summary' => $summary,
             'options' => [
@@ -147,9 +154,20 @@ final class MonitoringController extends Controller
         ]);
     }
 
-    public function show(Request $request, Placement $placement): Response
+    public function show(Request $request, Placement $placement): RedirectResponse
     {
-        return Inertia::render('monitoring/show', $this->detailPayload($request, $placement));
+        $user = $request->user();
+        abort_unless($user && $user->can('monitoring.view'), 403);
+
+        $isVisible = Placement::visibleTo($user)->where('id', $placement->id)->exists();
+        abort_unless($isVisible, 403);
+
+        $query = array_filter([
+            'rekap' => $placement->id,
+            'date' => $request->input('date'),
+        ]);
+
+        return redirect()->route('monitoring.index', $query);
     }
 
     public function detail(Request $request, Placement $placement): JsonResponse

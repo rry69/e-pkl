@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
+import { UserAvatar } from '@/components/user-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,11 +38,22 @@ import {
     TableRow,
 } from '@/components/ui/table';
 
-type DocVersion = { id: number; number: string; version: number; issued_at: string };
+type DocVersion = {
+    id: number;
+    number: string;
+    version: number;
+    issued_at: string;
+};
 
 type Row = {
     placement_id: number;
-    student: { name: string; nisn: string; classroom: string; major: string };
+    student: {
+        name: string;
+        nisn: string;
+        classroom: string;
+        major: string;
+        avatar: string | null;
+    };
     place: string;
     academic_year: string;
     status: string;
@@ -103,7 +115,9 @@ function IssueButton({
                 <ShineSweep />
             </Button>
             {form.errors.type && (
-                <p className="mt-1 text-xs text-destructive">{form.errors.type}</p>
+                <p className="mt-1 text-xs text-destructive">
+                    {form.errors.type}
+                </p>
             )}
         </div>
     );
@@ -154,7 +168,7 @@ function OlderVersions({
             <CollapsibleTrigger asChild>
                 <button
                     type="button"
-                    className="flex cursor-pointer items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none hover:underline"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                     Versi sebelumnya ({versions.length})
                     <ChevronDown
@@ -190,7 +204,10 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
     const distinctValues = (pick: (row: Row) => string) =>
         [...new Set(rows.map(pick))].sort((a, b) => a.localeCompare(b, 'id'));
 
-    const majors = useMemo(() => distinctValues((row) => row.student.major), [rows]);
+    const majors = useMemo(
+        () => distinctValues((row) => row.student.major),
+        [rows],
+    );
     const classrooms = useMemo(
         () => distinctValues((row) => row.student.classroom),
         [rows],
@@ -319,7 +336,9 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                         id="document-search"
                                         type="search"
                                         value={query}
-                                        onChange={(event) => setQuery(event.target.value)}
+                                        onChange={(event) =>
+                                            setQuery(event.target.value)
+                                        }
                                         placeholder="Nama, NISN, tempat, atau nomor dokumen"
                                         className="pl-9"
                                     />
@@ -340,9 +359,15 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">Semua status</SelectItem>
-                                        <SelectItem value="aktif">Aktif</SelectItem>
-                                        <SelectItem value="selesai">Selesai</SelectItem>
+                                        <SelectItem value="all">
+                                            Semua status
+                                        </SelectItem>
+                                        <SelectItem value="aktif">
+                                            Aktif
+                                        </SelectItem>
+                                        <SelectItem value="selesai">
+                                            Selesai
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -361,25 +386,34 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">Semua</SelectItem>
+                                        <SelectItem value="all">
+                                            Semua
+                                        </SelectItem>
                                         <SelectItem value="needs_issue">
                                             Perlu diterbitkan
                                         </SelectItem>
                                         <SelectItem value="incomplete">
                                             Belum lengkap
                                         </SelectItem>
-                                        <SelectItem value="complete">Lengkap</SelectItem>
+                                        <SelectItem value="complete">
+                                            Lengkap
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
                             <div className="flex min-w-0 flex-col gap-1.5">
                                 <Label htmlFor="document-major">Jurusan</Label>
                                 <Select value={major} onValueChange={setMajor}>
-                                    <SelectTrigger id="document-major" className="w-full">
+                                    <SelectTrigger
+                                        id="document-major"
+                                        className="w-full"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">Semua jurusan</SelectItem>
+                                        <SelectItem value="all">
+                                            Semua jurusan
+                                        </SelectItem>
                                         {majors.map((item) => (
                                             <SelectItem key={item} value={item}>
                                                 {item}
@@ -389,8 +423,13 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 </Select>
                             </div>
                             <div className="flex min-w-0 flex-col gap-1.5">
-                                <Label htmlFor="document-classroom">Kelas</Label>
-                                <Select value={classroom} onValueChange={setClassroom}>
+                                <Label htmlFor="document-classroom">
+                                    Kelas
+                                </Label>
+                                <Select
+                                    value={classroom}
+                                    onValueChange={setClassroom}
+                                >
                                     <SelectTrigger
                                         id="document-classroom"
                                         className="w-full"
@@ -398,7 +437,9 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">Semua kelas</SelectItem>
+                                        <SelectItem value="all">
+                                            Semua kelas
+                                        </SelectItem>
                                         {classrooms.map((item) => (
                                             <SelectItem key={item} value={item}>
                                                 {item}
@@ -408,9 +449,14 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 </Select>
                             </div>
                             <div className="flex min-w-0 flex-col gap-1.5">
-                                <Label htmlFor="document-place">Tempat PKL</Label>
+                                <Label htmlFor="document-place">
+                                    Tempat PKL
+                                </Label>
                                 <Select value={place} onValueChange={setPlace}>
-                                    <SelectTrigger id="document-place" className="w-full">
+                                    <SelectTrigger
+                                        id="document-place"
+                                        className="w-full"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -457,8 +503,8 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 className="text-sm text-muted-foreground"
                                 aria-live="polite"
                             >
-                                Menampilkan {filteredRows.length} dari {rows.length}{' '}
-                                penempatan
+                                Menampilkan {filteredRows.length} dari{' '}
+                                {rows.length} penempatan
                             </p>
                             {hasActiveFilter && (
                                 <Button
@@ -479,7 +525,10 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                     <Table className="min-w-[880px]">
                         <TableHeader className="bg-muted/50">
                             <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
-                                <TableHead scope="col" className="h-auto px-3 py-2.5 font-semibold">
+                                <TableHead
+                                    scope="col"
+                                    className="h-auto px-3 py-2.5 font-semibold"
+                                >
                                     Peserta &amp; Penempatan
                                 </TableHead>
                                 {DOC_TYPES.map((doc) => (
@@ -504,8 +553,8 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                             <EmptyHeader>
                                                 <EmptyTitle className="text-sm">
                                                     Belum ada penempatan aktif
-                                                    atau selesai yang dapat
-                                                    Anda akses.
+                                                    atau selesai yang dapat Anda
+                                                    akses.
                                                 </EmptyTitle>
                                             </EmptyHeader>
                                         </Empty>
@@ -524,9 +573,9 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                     cocok dengan filter.
                                                 </EmptyTitle>
                                                 <EmptyDescription>
-                                                    Coba ubah filter, atau
-                                                    reset untuk menampilkan
-                                                    semua penempatan.
+                                                    Coba ubah filter, atau reset
+                                                    untuk menampilkan semua
+                                                    penempatan.
                                                 </EmptyDescription>
                                             </EmptyHeader>
                                             <EmptyContent>
@@ -545,50 +594,76 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 </TableRow>
                             ) : (
                                 filteredRows.map((row) => (
-                                    <TableRow key={row.placement_id} className="hover:bg-muted/40">
+                                    <TableRow
+                                        key={row.placement_id}
+                                        className="hover:bg-muted/40"
+                                    >
                                         <TableCell className="px-3 py-3.5 align-top whitespace-normal">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <p className="min-w-0 font-semibold">
-                                                    {row.student.name}
-                                                </p>
-                                                <Badge
-                                                    variant={
-                                                        row.archived
-                                                            ? 'outline'
-                                                            : 'secondary'
-                                                    }
-                                                    className="rounded-full text-[11px]"
-                                                >
-                                                    {row.archived
-                                                        ? 'Arsip'
-                                                        : row.status_label}
-                                                </Badge>
-                                            </div>
-                                            <p className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                <span className="text-xs text-muted-foreground tabular-nums">
-                                                    NISN {row.student.nisn}
-                                                </span>
-                                                <Badge
-                                                    variant="outline"
-                                                    title={row.student.major}
-                                                    className="rounded-full text-[11px]"
-                                                >
-                                                    {row.student.classroom}
-                                                </Badge>
-                                            </p>
-                                            <div className="mt-2.5 flex items-center gap-1.5 border-t border-border/60 pt-2">
-                                                <Building2
-                                                    aria-hidden
-                                                    className="size-3.5 shrink-0 text-muted-foreground"
+                                            <div className="flex items-start gap-3">
+                                                <UserAvatar
+                                                    photoOnly
+                                                    user={{
+                                                        name: row.student.name,
+                                                        avatar: row.student
+                                                            .avatar,
+                                                    }}
+                                                    className="size-9 shrink-0"
                                                 />
-                                                <p className="text-sm text-muted-foreground">
-                                                    {row.place}
-                                                </p>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="min-w-0 font-semibold">
+                                                            {row.student.name}
+                                                        </p>
+                                                        <Badge
+                                                            variant={
+                                                                row.archived
+                                                                    ? 'outline'
+                                                                    : 'secondary'
+                                                            }
+                                                            className="rounded-full text-[11px]"
+                                                        >
+                                                            {row.archived
+                                                                ? 'Arsip'
+                                                                : row.status_label}
+                                                        </Badge>
+                                                    </div>
+                                                    <p className="mt-1 flex flex-wrap items-center gap-1.5">
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            NISN{' '}
+                                                            {row.student.nisn}
+                                                        </span>
+                                                        <Badge
+                                                            variant="outline"
+                                                            title={
+                                                                row.student
+                                                                    .major
+                                                            }
+                                                            className="rounded-full text-[11px]"
+                                                        >
+                                                            {
+                                                                row.student
+                                                                    .classroom
+                                                            }
+                                                        </Badge>
+                                                    </p>
+                                                    <div className="mt-2.5 flex items-center gap-1.5 border-t border-border/60 pt-2">
+                                                        <Building2
+                                                            aria-hidden
+                                                            className="size-3.5 shrink-0 text-muted-foreground"
+                                                        />
+                                                        <p className="text-sm text-muted-foreground">
+                                                            {row.place}
+                                                        </p>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </TableCell>
                                         {DOC_TYPES.map((doc) => {
-                                            const versions = row.documents[doc.value] ?? [];
-                                            const eligible = row.eligible[doc.value] ?? false;
+                                            const versions =
+                                                row.documents[doc.value] ?? [];
+                                            const eligible =
+                                                row.eligible[doc.value] ??
+                                                false;
                                             const latestVersion = versions[0];
 
                                             return (
@@ -619,13 +694,21 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                                 showDot={false}
                                                             />
                                                         )}
-                                                        {canManage && eligible && (
-                                                            <IssueButton
-                                                                placementId={row.placement_id}
-                                                                type={doc.value}
-                                                                reissue={versions.length > 0}
-                                                            />
-                                                        )}
+                                                        {canManage &&
+                                                            eligible && (
+                                                                <IssueButton
+                                                                    placementId={
+                                                                        row.placement_id
+                                                                    }
+                                                                    type={
+                                                                        doc.value
+                                                                    }
+                                                                    reissue={
+                                                                        versions.length >
+                                                                        0
+                                                                    }
+                                                                />
+                                                            )}
                                                         {!eligible && (
                                                             <p className="text-xs text-muted-foreground">
                                                                 {row.archived
@@ -636,12 +719,24 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                         {latestVersion && (
                                                             <>
                                                                 <ul className="flex flex-col gap-1">
-                                                                    <VersionItem docLabel={doc.label} version={latestVersion} />
+                                                                    <VersionItem
+                                                                        docLabel={
+                                                                            doc.label
+                                                                        }
+                                                                        version={
+                                                                            latestVersion
+                                                                        }
+                                                                    />
                                                                 </ul>
-                                                                {versions.length > 1 && (
+                                                                {versions.length >
+                                                                    1 && (
                                                                     <OlderVersions
-                                                                        docLabel={doc.label}
-                                                                        versions={versions.slice(1)}
+                                                                        docLabel={
+                                                                            doc.label
+                                                                        }
+                                                                        versions={versions.slice(
+                                                                            1,
+                                                                        )}
                                                                     />
                                                                 )}
                                                             </>

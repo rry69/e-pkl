@@ -15,6 +15,7 @@ use App\Models\Leave;
 use App\Models\Placement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Per-placement progress rows for the dashboard monitoring list.
@@ -70,7 +71,7 @@ final class ParticipantProgress
                     ->where('name', 'like', $term)
                     ->orWhere('nis', 'like', $term));
             })
-            ->with(['student:id,name,nis', 'place:id,name'])
+            ->with(['student:id,name,nis,user_id', 'student.user:id,profile_photo_path', 'place:id,name'])
             ->get(['id', 'student_id', 'place_id', 'academic_year_id', 'teacher_id', 'supervisor_id', 'status', 'start_date', 'end_date']);
 
         if ($placements->isEmpty()) {
@@ -242,9 +243,9 @@ final class ParticipantProgress
             $pending = (int) ($jAttrs['pending'] ?? 0);
             $rejected = (int) ($jAttrs['rejected'] ?? 0);
             $target = (int) ($targets[$placement->id] ?? 0);
-        if ($target <= 0) {
-            $target = max(0, (int) config('pkl.journal_target_default', 0));
-        }
+            if ($target <= 0) {
+                $target = max(0, (int) config('pkl.journal_target_default', 0));
+            }
 
             $assessmentStatus = in_array($placement->id, $completedIds, true)
                 ? 'completed'
@@ -288,6 +289,9 @@ final class ParticipantProgress
                     'id' => $placement->student->id,
                     'name' => $placement->student->name,
                     'nis' => $placement->student->nis,
+                    'avatar' => $placement->student->user?->profile_photo_path
+                        ? Storage::disk('public')->url($placement->student->user->profile_photo_path)
+                        : null,
                 ],
                 'place' => [
                     'id' => $placement->place_id,

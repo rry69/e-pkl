@@ -48,11 +48,17 @@ import {
 } from '@/components/ui/select';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
+import { UserAvatar } from '@/components/user-avatar';
 import SmoothTab from '@/components/kokonutui/smooth-tab';
 
 export type ParticipantRow = {
     placement_id: number;
-    student: { id: number | null; name: string; nis: string | null };
+    student: {
+        id: number | null;
+        name: string;
+        nis: string | null;
+        avatar: string | null;
+    };
     place: { id: number; name: string };
     placement_status: string;
     period: { start_date: string; end_date: string };
@@ -695,18 +701,30 @@ function ParticipantCells({
     return (
         <>
             <TableCell className="px-3 py-3.5 align-top whitespace-normal">
-                <div className="text-[15px] leading-[1.35] font-semibold text-foreground">
-                    {row.student.name}
-                </div>
-                <div className="mt-0.5 text-[13px] text-muted-foreground">
-                    {row.student.nis ? `NIS ${row.student.nis}` : '—'}
+                <div className="flex items-center gap-3">
+                    <UserAvatar
+                        photoOnly
+                        user={{
+                            name: row.student.name,
+                            avatar: row.student.avatar,
+                        }}
+                        className="size-9 shrink-0"
+                    />
+                    <div className="min-w-0">
+                        <div className="text-[15px] leading-[1.35] font-semibold text-foreground">
+                            {row.student.name}
+                        </div>
+                        <div className="mt-0.5 text-[13px] text-muted-foreground">
+                            {row.student.nis ? `NIS ${row.student.nis}` : '—'}
+                        </div>
+                    </div>
                 </div>
             </TableCell>
             <TableCell className="px-3 py-3.5 align-top whitespace-normal">
                 <div className="leading-[1.4] font-semibold text-foreground">
                     {row.place.name}
                 </div>
-                <div className="mt-0.5 text-[13px] whitespace-nowrap text-muted-foreground">
+                <div className="mt-0.5 text-[13px] text-muted-foreground">
                     {formatDate(row.period.start_date)} –{' '}
                     {formatDate(row.period.end_date)}
                 </div>
@@ -761,7 +779,7 @@ function ParticipantCells({
                     {row.assessment_label}
                 </span>
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-nowrap tabular-nums">
+            <TableCell className="px-3 py-3.5 align-top whitespace-normal tabular-nums">
                 <span className="text-base leading-[1.2] font-semibold text-foreground">
                     {row.remaining_days}
                 </span>{' '}
@@ -772,7 +790,7 @@ function ParticipantCells({
             </TableCell>
             <TableCell className="px-3 py-3.5 align-top whitespace-normal">
                 <span
-                    className={`text-sm leading-[1.35] font-semibold whitespace-nowrap ${conditionText[row.condition]}`}
+                    className={`text-sm leading-[1.35] font-semibold ${conditionText[row.condition]}`}
                 >
                     {row.condition_label}
                 </span>
@@ -1481,36 +1499,36 @@ export default function ParticipantMonitoring({
                                 <div
                                     key={renderCurrentPage}
                                     id="participant-table-wrap"
-                                    className={`hidden overflow-x-auto rounded-lg border [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:block ${pageAnimClass}`}
+                                    className={`hidden overflow-hidden rounded-lg border [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:block [&>div]:overflow-x-hidden ${pageAnimClass}`}
                                 >
-                                    <Table className="min-w-[1320px] table-fixed">
+                                    <Table className="w-full table-fixed">
                                         <caption className="sr-only">
                                             Monitoring progres peserta
                                         </caption>
                                         <colgroup>
-                                            <col style={{ width: 190 }} />
-                                            <col style={{ width: 220 }} />
-                                            <col style={{ width: 170 }} />
-                                            <col style={{ width: 140 }} />
-                                            <col style={{ width: 120 }} />
-                                            <col style={{ width: 95 }} />
-                                            <col style={{ width: 210 }} />
-                                            <col style={{ width: 176 }} />
+                                            <col style={{ width: '14.4%' }} />
+                                            <col style={{ width: '16.6%' }} />
+                                            <col style={{ width: '12.9%' }} />
+                                            <col style={{ width: '10.6%' }} />
+                                            <col style={{ width: '9.1%' }} />
+                                            <col style={{ width: '7.2%' }} />
+                                            <col style={{ width: '15.9%' }} />
+                                            <col style={{ width: '13.3%' }} />
                                         </colgroup>
                                         <TableHeader className="bg-muted/50">
                                             <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Peserta
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Tempat & Periode
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     <Tooltip>
                                                         <TooltipTrigger asChild>
                                                             <span tabIndex={0}>
                                                                 Kehadiran
-                                                                <span className="block font-normal whitespace-nowrap">
+                                                                <span className="block font-normal">
                                                                     dari
                                                                     presensi
                                                                     tercatat
@@ -1527,20 +1545,20 @@ export default function ParticipantMonitoring({
                                                         </TooltipContent>
                                                     </Tooltip>
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Jurnal
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Penilaian
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Sisa Masa
                                                 </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold">
+                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
                                                     Kondisi
                                                 </TableHead>
                                                 <TableHead
-                                                    className="h-auto px-3 py-2.5 font-semibold"
+                                                    className="h-auto px-3 py-2.5 font-semibold whitespace-normal"
                                                     aria-label="Detail"
                                                 />
                                             </TableRow>
