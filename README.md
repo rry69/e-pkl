@@ -1,5 +1,7 @@
 # e-PKL
 
+**Bahasa Indonesia** | [English](README.en.md)
+
 Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola peserta, tempat magang, penempatan, absensi berbasis lokasi, jurnal harian, penilaian, hingga penerbitan dokumen resmi dalam satu aplikasi.
 
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
@@ -165,6 +167,10 @@ tests/              # Feature & unit test
 - [Katalog Permission](docs/PERMISSIONS.md) — daftar permission per peran
 - [Panduan Pengujian](docs/PANDUAN-PENGUJIAN.md) — skenario pengujian alur autentikasi dan hak akses
 - [Kontrak Template Dokumen](docs/superpowers/specs/2026-12-05-document-template-contract.md) — format dokumen PDF
+
+## Kontribusi
+
+Kontribusi kode, perbaikan dokumentasi, dan pelaporan masalah sangat disambut! Silakan baca [Panduan Kontribusi](CONTRIBUTING.md) untuk mempelajari alur branching, standar kode, dan checklist pengujian sebelum mengajukan Pull Request.
 
 ## Keamanan
 
