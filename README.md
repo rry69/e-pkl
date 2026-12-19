@@ -1,90 +1,168 @@
 # e-PKL
 
-Sistem manajemen Praktik Kerja Lapangan (PKL) untuk satu SMK. Requirement lengkap ada di [docs/PRD-e-PKL.md](docs/PRD-e-PKL.md).
+Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola peserta, tempat magang, penempatan, absensi berbasis lokasi, jurnal harian, penilaian, hingga penerbitan dokumen resmi dalam satu aplikasi.
 
-Web responsif (mobile-first), Laravel 13 + Inertia 3 + React 19 + TypeScript + Tailwind CSS v4, MySQL.
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![Inertia](https://img.shields.io/badge/Inertia-3-9553E9?logo=inertia&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 
-## Status Pengembangan
+## Fitur
 
-- [x] **Fase 1.1 — Fondasi Autentikasi & RBAC**: Selesai & Terverifikasi (login username, peran dinamis, Kokonut UI hold-to-delete user & role, banner emerald password sementara, CLI `php artisan pkl:admin`, 52 test lulus).
-- [x] **Fase 1.2 — Data Master Peserta & Tahun Ajaran**: Selesai & Terverifikasi (Tahun ajaran aktif/riwayat, master kelas & jurusan terpisah, CRUD peserta dengan akun otomatis, import spreadsheet Excel per baris atomik & laporan kegagalan, Kokonut UI StatusBadge & SmoothSwitch, 97 test lulus).
-- [x] **Fase 1.3a — Master Tempat Magang**: Selesai & Terverifikasi (CRUD DUDI, kuota, koordinat, radius absensi, status aktif, peta Leaflet, pencarian lokasi, permission, dan validasi; verifikasi browser 4 Desember 2026).
-- [x] **Fase 1.3b — Penempatan**: Selesai & Terverifikasi (pengajuan peserta/staf, kuota otoritatif, approval/reject guru, pembimbing lapangan per tempat, withdraw, penyelesaian, koreksi admin, histori, dan UI `/placements` serta `/my-placement`; 130 test lulus, verifikasi browser 4 Desember 2026 dengan konsol bersih).
-- [x] **Fase 1.4 - Absensi GPS & Jurnal Harian**: Check-in/out radius, izin & koreksi, validasi jurnal harian, audit jurnal dan riwayat penolakan, dashboard monitoring, pengaturan operasional, notifikasi in-app, ekspor rekap `.xlsx`, dan target jurnal per penempatan: selesai & terverifikasi otomatis.
-- [x] **Fase 1.5 / 2A - Penilaian, Laporan & Arsip**: Penilaian dua komponen berbobot 60/40 (Lapangan oleh Pembimbing × Sekolah oleh Guru) dengan rubrik empat aspek per komponen — Kedisiplinan 20%, Keterampilan 40%, Tanggung Jawab 20%, Sikap 20% — yang nilai komponennya dihitung server, catatan penilai, dialog konfirmasi sebelum final, koreksi resmi Admin beralasan untuk nilai final (tanpa unlock), audit komponen & bobot, filter/pencarian/pagination server, dan progres final per siswa. Notifikasi final dibedakan antara satu komponen selesai dan nilai akhir lengkap; notifikasi yang gagal masuk `notification_outbox` dan dikirim ulang terjadwal tiap 15 menit (`pkl:retry-failed-notifications`). Laporan lanjutan (termasuk saved filter), arsip tahun ajaran read-only ber-audit, ekspor rekap `.xlsx`/PDF, dan permission terkait.
-- [x] **Fase 2B - Dokumen PDF**: Surat pengantar, keterangan selesai, dan sertifikat (snapshot nilai final, dapat diterbitkan ulang/reissue) terimplementasi dan teruji otomatis; format mengikuti kontrak di `docs/superpowers/specs/2026-12-05-document-template-contract.md`.
+- **Autentikasi & Hak Akses** — login berbasis username, passkey, verifikasi dua faktor, rate limiting dua lapis, security headers, dan manajemen peran dinamis dengan Spatie Permission.
+- **Dashboard Analitik** — ringkasan metrik, Action Center, dan monitoring peserta per peran.
+- **Data Master** — tahun ajaran aktif/arsip, jurusan, kelas, peserta didik dengan akun otomatis, serta import Excel per baris dengan laporan kegagalan.
+- **Tempat Magang (DUDI)** — CRUD, kuota, koordinat, radius absensi, peta Leaflet, dan pencarian lokasi.
+- **Penempatan PKL** — pengajuan peserta, persetujuan guru, kuota otoritatif, pembimbing lapangan, penarikan, penyelesaian, dan koreksi admin.
+- **Absensi GPS & Izin** — check-in/check-out dalam radius, pengajuan izin, koreksi absensi, dan alur persetujuan.
+- **Jurnal Harian** — pencatatan dengan foto, target jurnal, validasi/penolakan, dan komentar pembimbing.
+- **Penilaian Rubrik** — dua komponen berbobot 60/40 (pembimbing lapangan dan guru) dengan empat aspek: kedisiplinan, keterampilan, tanggung jawab, dan sikap; koreksi resmi admin tercatat di audit.
+- **Laporan & Ekspor** — filter tersimpan, rekap Excel/PDF, arsip tahun ajaran read-only, dan ekspor data.
+- **Dokumen PDF** — surat pengantar, keterangan selesai, dan sertifikat dengan snapshot nilai final serta penerbitan ulang.
+- **Audit Log & Notifikasi** — pencatatan aktivitas penting, notifikasi in-app, dan pengiriman ulang notifikasi yang gagal.
+- **Halaman Error Khusus** — 403, 404, 419, 429, 500, dan 503 dengan panduan pemulihan.
+- **UI Responsif** — mobile-first, mode terang/gelap, dan komponen aksesibel.
 
-**Kondisi terkini (per commit `6ff5d51` di branch `main`, sudah ter-push ke GitHub):**
+## Peran Pengguna
 
-- Dashboard analytics, Action Center, dan monitoring peserta selesai.
-- Suite test terakhir: **400 test, 398 lulus, 2 gagal** — keduanya test query-count lama yang sudah ada sebelum commit terakhir: `MonitoringTest::test_no_n_plus_one_on_monitoring_index` (21 query, batas maks 20) dan `ReportArchiveTest::test_report_query_count_stays_constant_for_many_placements` (26 query, batas maks 25). Belum diperbaiki dan tidak terkait perubahan penilaian.
-- Migrasi terbaru sampai `2026_12_15_000004` (kolom rubrik `assessments.aspects`/`note`, audit bobot, `notification_outbox`, saved report filter, audit jurnal, dll.) — production wajib `php artisan migrate` dan scheduler aktif.
+| Peran | Tanggung Jawab Utama |
+| --- | --- |
+| **Admin** | Kelola pengguna, peran, data master, penempatan, penilaian, dokumen, dan audit log |
+| **Guru** | Setujui penempatan, monitoring, review absensi & jurnal, penilaian sekolah, terbitkan dokumen |
+| **Pembimbing Lapangan** | Monitoring peserta, komentar jurnal, penilaian lapangan |
+| **Peserta** | Ajukan penempatan, absensi GPS, ajukan izin, isi jurnal harian |
 
-## Prasyarat
+## Teknologi
 
-- PHP 8.4 (lokal: Laragon `C:\laragon\bin\php\php-8.4.28-Win32-vs17-x64`)
+- **Backend:** Laravel 13, Inertia Laravel 3, Laravel Fortify, Spatie Permission, Laravel Excel, DomPDF
+- **Frontend:** React 19, Inertia React 3, TypeScript, Tailwind CSS v4, Radix UI, Recharts, Leaflet
+- **Database:** MySQL 8 / MariaDB
+- **Build:** Vite+ (`vp`), Wayfinder
+
+## Kebutuhan Sistem
+
+- PHP 8.3+ dengan ekstensi standar Laravel (termasuk `gd`, `intl`, `zip`, `pdo_mysql`)
 - Composer 2
-- Node.js + npm (hanya untuk membangun aset di lokal)
-- MySQL 8 / MariaDB, database `e_pkl`
+- Node.js 20+ dan npm
+- MySQL 8 atau MariaDB
+- HTTPS pada lingkungan produksi (diperlukan untuk geolocation absensi)
 
-## Setup lokal
+## Instalasi
 
-```powershell
+```bash
+git clone https://github.com/rry69/e-pkl.git
+cd e-pkl
+
 composer install
 npm install
-copy .env.example .env
+cp .env.example .env
 php artisan key:generate
-php artisan migrate --seed
 ```
 
-Pastikan `.env` mengarah ke MySQL (`DB_DATABASE=e_pkl`). Buat database bila belum ada:
+Sesuaikan koneksi database di `.env`, lalu buat database:
 
 ```sql
 CREATE DATABASE e_pkl CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-## Menjalankan
+Jalankan migrasi dan seed:
 
-```powershell
-start.bat        # build aset lalu jalankan server di http://127.0.0.1:8000
-start.bat serve  # lewati build (aset tidak berubah)
+```bash
+php artisan migrate --seed
 ```
 
-Mode pengembangan dengan hot reload:
+Pada lingkungan `local`, seeder membuat data awal: admin `harry` / `harry123`, tahun ajaran aktif, jurusan, kelas, dan tempat magang demo. Data demo tidak dibuat di lingkungan produksi.
 
-```powershell
+Untuk produksi, buat admin pertama secara interaktif:
+
+```bash
+php artisan pkl:admin
+```
+
+## Menjalankan
+
+Mode pengembangan:
+
+```bash
+composer dev
+```
+
+Atau jalankan terpisah:
+
+```bash
 php artisan serve
 npm run dev
 ```
 
-`start.bat` sudah menambahkan PHP 8.4 Laragon ke PATH. Di terminal biasa, awali perintah `php`/`composer` dengan PATH tersebut bila tidak dikenali.
+Build aset produksi:
 
-Pada environment `local`, `migrate --seed` juga membuat data awal: admin `harry` / `harry123`,
-tahun ajaran aktif, 3 jurusan, 9 kelas, dan 3 tempat magang demo. Data demo ini tidak dibuat di
-production. Untuk production, buat admin pertama secara interaktif:
-
-```powershell
-php artisan pkl:admin
-```
-
-Perintah ini meminta nama, username, email opsional, dan password, lalu memberi peran `admin`.
-Admin dapat menambah akun staf lain dari menu Pengguna dan mengatur peran dari menu Peran & Hak
-Akses. Detail katalog permission ada di [docs/PERMISSIONS.md](docs/PERMISSIONS.md).
-Panduan langkah demi langkah untuk menguji seluruh alur autentikasi dan hak akses ada di [docs/PANDUAN-PENGUJIAN.md](docs/PANDUAN-PENGUJIAN.md).
-
-## Build aset
-
-```powershell
+```bash
 npm run build
 ```
 
-Hasilnya di `public/build` dan **wajib di-commit**: hosting cPanel tidak menjalankan Node.
+## Pengujian & Pemeriksaan Kode
 
-## Deploy cPanel (ringkas)
+```bash
+php artisan test      # test suite PHP
+npx tsc --noEmit      # type check TypeScript
+./vendor/bin/pint     # format PHP
+npm run build         # build aset produksi
+```
 
-1. Build aset di lokal, commit `public/build`.
-2. Upload repo, arahkan document root ke `public/`.
-3. Salin `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, kredensial DB, `APP_URL` HTTPS.
-4. `php artisan migrate --force` lalu `php artisan config:cache`.
-5. Aktifkan cron untuk `php artisan schedule:run` tiap menit (termasuk pengiriman ulang notifikasi gagal tiap 15 menit via `pkl:retry-failed-notifications`).
-6. HTTPS wajib aktif — geolocation browser hanya berjalan di HTTPS.
+## Deployment
+
+1. Build aset di lingkungan build: `npm ci && npm run build`.
+2. Arahkan document root web server ke direktori `public/`.
+3. Salin `.env`, atur `APP_ENV=production`, `APP_DEBUG=false`, kredensial database, dan `APP_URL` HTTPS.
+4. Jalankan:
+
+```bash
+php artisan migrate --force
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+5. Aktifkan scheduler setiap menit:
+
+```cron
+* * * * * cd /path/to/e-pkl && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Scheduler menjalankan pengiriman ulang notifikasi gagal setiap 15 menit (`pkl:retry-failed-notifications`). Pastikan HTTPS aktif untuk absensi berbasis lokasi.
+
+## Struktur Proyek
+
+```text
+app/                # Controller, model, request, middleware, provider
+bootstrap/          # Konfigurasi aplikasi & penanganan exception
+config/             # Konfigurasi Laravel
+database/           # Migrasi, seeder, factory
+docs/               # PRD, katalog permission, panduan pengujian
+lang/               # Pesan terjemahan
+public/build/       # Aset hasil build
+resources/js/       # Halaman & komponen React/Inertia
+resources/views/    # Template Blade & PDF
+routes/             # Definisi route web, console, settings
+tests/              # Feature & unit test
+```
+
+## Dokumentasi
+
+- [PRD e-PKL](docs/PRD-e-PKL.md) — kebutuhan produk dan ruang lingkup
+- [Katalog Permission](docs/PERMISSIONS.md) — daftar permission per peran
+- [Panduan Pengujian](docs/PANDUAN-PENGUJIAN.md) — skenario pengujian alur autentikasi dan hak akses
+- [Kontrak Template Dokumen](docs/superpowers/specs/2026-12-05-document-template-contract.md) — format dokumen PDF
+
+## Keamanan
+
+- Login dilindungi rate limiting per akun+IP dan per IP, security headers, serta pencatatan audit autentikasi.
+- Otorisasi diperiksa di server melalui permission Spatie; validasi input dilakukan di Form Request.
+- Kredensial dan konfigurasi sensitif disimpan di `.env` dan tidak di-commit.
+- Laporkan celah keamanan secara privat melalui fitur Security Advisory di GitHub.
+
+## Lisensi
+
+Dirilis di bawah lisensi [MIT](https://opensource.org/licenses/MIT).
