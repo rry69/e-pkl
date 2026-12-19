@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import {
+    useRef,
+    useState,
+    type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    Activity,
-    BookOpen,
     CalendarCheck,
-    ChevronRight,
-    ClipboardCheck,
     Clock,
-    Info,
     LayoutDashboard,
     Layers,
 } from 'lucide-react';
@@ -35,16 +35,20 @@ import ParticipantMonitoring, {
 } from '@/components/dashboard/participant-monitoring';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
 import SectionHeader from '@/components/dashboard/section-header';
+import {
+    SupervisorAnalytics,
+    SupervisorToday,
+    SupervisorViewToggle,
+} from '@/components/dashboard/supervisor-dashboard';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/kokonutui/status-badge';
 import UptimeCard, {
     type UptimeService,
 } from '@/components/kokonutui/uptime-card';
-import SmoothTab from '@/components/kokonutui/smooth-tab';
+import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { Button } from '@/components/ui/button';
 import {
     Card,
-    CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
@@ -163,52 +167,112 @@ type Props = {
     } | null;
 };
 
-const summaryItems = [
-    { key: 'total', label: 'Penempatan aktif' },
-    {
-        key: 'hadir',
-        label: 'Hadir tepat',
-        color: 'text-emerald-600 dark:text-emerald-400',
-    },
-    {
-        key: 'terlambat',
-        label: 'Terlambat',
-        color: 'text-amber-600 dark:text-amber-400',
-    },
-    { key: 'izin', label: 'Izin', color: 'text-sky-700 dark:text-sky-400' },
-    { key: 'sakit', label: 'Sakit', color: 'text-rose-700 dark:text-rose-400' },
-    { key: 'present', label: 'Dihitung hadir' },
-] as const;
-
-function AttendanceSummary({ summary }: { summary: Summary }) {
-    return (
-        <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-y py-4 sm:grid-cols-3 lg:grid-cols-6">
-            {summaryItems.map((item) => (
-                <div key={item.key} className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">
-                        {item.label}
-                    </dt>
-                    <dd
-                        className={`text-2xl font-semibold tabular-nums ${'color' in item ? item.color : ''}`}
-                    >
-                        {summary[item.key]}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    );
-}
-
 const badgeMap = (variant: string): 'active' | 'inactive' | 'warning' => {
     if (variant === 'success') return 'active';
     if (variant === 'danger') return 'inactive';
     return 'warning';
 };
 
+const statusDotByTone: Record<'active' | 'inactive' | 'warning', string> = {
+    active: 'bg-emerald-500',
+    warning: 'bg-amber-500',
+    inactive: 'bg-zinc-400 dark:bg-zinc-500',
+};
+
 const formatDate = (val?: string): string => {
     if (!val) return '';
     return `${val.slice(8, 10)}/${val.slice(5, 7)}/${val.slice(0, 4)}`;
 };
+
+function DashboardTabList({
+    tabs,
+    value,
+    onChange,
+}: {
+    tabs: Array<{ id: DashboardTab; title: string }>;
+    value: DashboardTab;
+    onChange: (tab: DashboardTab) => void;
+}) {
+    const listRef = useRef<HTMLDivElement>(null);
+    const handleKeyDown = (
+        event: ReactKeyboardEvent<HTMLButtonElement>,
+        index: number,
+    ) => {
+        const last = tabs.length - 1;
+        let next: number | null = null;
+        if (event.key === 'ArrowRight') {
+            next = index === last ? 0 : index + 1;
+        } else if (event.key === 'ArrowLeft') {
+            next = index === 0 ? last : index - 1;
+        } else if (event.key === 'Home') {
+            next = 0;
+        } else if (event.key === 'End') {
+            next = last;
+        }
+        if (next === null) {
+            return;
+        }
+        event.preventDefault();
+        onChange(tabs[next].id);
+        listRef.current
+            ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+            [next]?.focus();
+    };
+
+    return (
+        <div
+            ref={listRef}
+            role="tablist"
+            aria-label="Bagian dashboard PKL"
+            className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+            {tabs.map((tab, index) => {
+                const active = tab.id === value;
+
+                return (
+                    <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        id={`dashboard-tab-${tab.id}`}
+                        aria-selected={active}
+                        aria-controls={
+                            active
+                                ? `dashboard-panel-${tab.id}`
+                                : undefined
+                        }
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => onChange(tab.id)}
+                        onKeyDown={(event) => handleKeyDown(event, index)}
+                        className="relative -mb-px shrink-0 px-0 pb-2.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                        <span
+                            className={cn(
+                                'transition-colors duration-150',
+                                active
+                                    ? 'text-foreground font-semibold'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            {tab.title}
+                        </span>
+                        {active && (
+                            <motion.div
+                                layoutId="dashboard-tab-active-indicator"
+                                className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground"
+                                transition={{
+                                    type: 'spring',
+                                    stiffness: 450,
+                                    damping: 35,
+                                }}
+                            />
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
 
 export default function Dashboard({
     scope,
@@ -287,24 +351,19 @@ export default function Dashboard({
         ) : null;
 
     const viewModeSwitcher = (
-        <SmoothTab
-            label="Mode tampilan statistik"
-            className="max-w-none [&>div]:justify-start"
-            activeColor="bg-background"
-            activeTextColor="text-foreground"
-            trackClassName="bg-muted dark:bg-muted rounded-xl"
-            indicatorRadius={8}
-            showPanel={false}
+        <DashboardSegmentedToggle<'all' | 'today' | 'cumulative'>
+            ariaLabel="Mode tampilan statistik"
             value={viewMode}
-            onChange={(id) => setViewMode(id as 'all' | 'today' | 'cumulative')}
+            onChange={(id) => setViewMode(id)}
+            layoutId="dashboard-view-mode-indicator"
             items={[
                 {
                     id: 'all',
-                    title: 'Semua Tampilan',
+                    label: 'Semua Tampilan',
                     icon: LayoutDashboard,
                 },
-                { id: 'today', title: 'Hari Ini', icon: CalendarCheck },
-                { id: 'cumulative', title: 'Kumulatif', icon: Layers },
+                { id: 'today', label: 'Hari Ini', icon: CalendarCheck },
+                { id: 'cumulative', label: 'Kumulatif', icon: Layers },
             ]}
         />
     );
@@ -327,91 +386,101 @@ export default function Dashboard({
                   development: 'Analisis Perkembangan Peserta',
               };
 
+    const dashboardTabs: Array<{ id: DashboardTab; title: string }> = [
+        { id: 'cumulative', title: tabLabels.cumulative },
+        { id: 'action', title: tabLabels.action },
+        { id: 'monitoring', title: tabLabels.monitoring },
+        { id: 'development', title: tabLabels.development },
+    ];
+
     const isWeekend = today_meta?.is_weekend ?? false;
     const formattedDate =
         today_meta?.formatted ?? (date ? formatDate(date) : '');
+    const journalPercentage = own
+        ? Math.min(100, Math.max(0, own.journal_progress.percentage))
+        : 0;
 
     const cumulativeSection = (
         <div className="space-y-6">
-            {viewModeSwitcher}
+            {scope !== 'assigned' && viewModeSwitcher}
             {/* Scope: OWN (Peserta Magang) */}
             {scope === 'own' && (
                 <div className="space-y-6">
                     {(viewMode === 'all' || viewMode === 'today') && (
-                        <div className="grid gap-6 md:grid-cols-3">
-                            <Card>
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="flex items-center gap-2 text-base">
-                                        <CalendarCheck className="h-4 w-4 text-primary" />
-                                        Kehadiran Hari Ini ({formatDate(date)})
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Status absensi harian berbasis GPS
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {own ? (
-                                        <>
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-sm text-muted-foreground">
-                                                    Status kehadiran:
-                                                </span>
-                                                <StatusBadge
-                                                    status={badgeMap(
-                                                        own.badge_variant,
-                                                    )}
-                                                    label={own.status_label}
-                                                />
-                                            </div>
+                        <section
+                            aria-labelledby="today-summary-heading"
+                            className="space-y-4"
+                        >
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2
+                                    id="today-summary-heading"
+                                    className="text-lg font-semibold tracking-tight"
+                                >
+                                    Ringkasan Hari Ini
+                                </h2>
+                                {date ? (
+                                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
+                                        {formatDate(date)}
+                                    </span>
+                                ) : null}
+                            </div>
+
+                            {own ? (
+                                <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12">
+                                    <div className="flex min-w-0 flex-col bg-muted p-5 sm:p-6 md:col-span-2 lg:col-span-5">
+                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                            Kehadiran hari ini
+                                        </h3>
+                                        <div className="mt-5 flex min-w-0 items-center gap-2.5">
+                                            <span
+                                                aria-hidden="true"
+                                                className={
+                                                    'size-2.5 shrink-0 rounded-full ' +
+                                                    statusDotByTone[
+                                                        badgeMap(
+                                                            own.badge_variant,
+                                                        )
+                                                    ]
+                                                }
+                                            />
+                                            <p className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
+                                                {own.status_label}
+                                            </p>
+                                        </div>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                                            Status absensi harian berbasis GPS.
+                                        </p>
+                                        <div className="mt-auto pt-5">
                                             <Button
                                                 asChild
-                                                size="sm"
-                                                className="w-full gap-2"
+                                                className="w-full sm:w-fit"
                                             >
                                                 <Link href="/attendance">
-                                                    Buka Menu Absensi{' '}
-                                                    <ChevronRight className="h-4 w-4" />
+                                                    Buka Menu Absensi
                                                 </Link>
                                             </Button>
-                                        </>
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground">
-                                            Anda belum memiliki penempatan PKL
-                                            aktif.
-                                        </p>
-                                    )}
-                                </CardContent>
-                            </Card>
+                                        </div>
+                                    </div>
 
-                            <Card>
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="flex items-center gap-2 text-base">
-                                        <BookOpen className="h-4 w-4 text-primary" />
-                                        Jurnal Kegiatan Hari Ini
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Laporan kegiatan PKL yang dikerjakan
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {own ? (
-                                        <>
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-sm text-muted-foreground">
-                                                    Jurnal terisi:
-                                                </span>
-                                                <span className="text-sm font-semibold">
-                                                    {own.journal_count} entri
-                                                    kegiatan
-                                                </span>
-                                            </div>
-                                            {own.journal_progress.target >
-                                                0 && (
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-sm text-muted-foreground">
-                                                        Jurnal tervalidasi:
+                                    <div className="flex min-w-0 flex-col bg-card p-5 sm:p-6 lg:col-span-4">
+                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                            Jurnal kegiatan
+                                        </h3>
+                                        <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                            <p className="text-3xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                                                {own.journal_count}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                entri hari ini
+                                            </p>
+                                        </div>
+                                        {own.journal_progress.target > 0 && (
+                                            <div className="mt-4 space-y-2">
+                                                <div className="flex items-baseline justify-between gap-3 text-sm">
+                                                    <span className="text-muted-foreground">
+                                                        Total tervalidasi
                                                     </span>
-                                                    <span className="text-sm font-semibold">
+                                                    <span className="font-medium text-foreground tabular-nums">
                                                         {
                                                             own.journal_progress
                                                                 .validated_count
@@ -420,93 +489,164 @@ export default function Dashboard({
                                                         {
                                                             own.journal_progress
                                                                 .target
-                                                        }{' '}
-                                                        (
-                                                        {
-                                                            own.journal_progress
-                                                                .percentage
                                                         }
-                                                        %)
+                                                        <span className="ml-1.5 font-normal text-muted-foreground">
+                                                            {
+                                                                own
+                                                                    .journal_progress
+                                                                    .percentage
+                                                            }
+                                                            %
+                                                        </span>
                                                     </span>
                                                 </div>
-                                            )}
+                                                <div
+                                                    role="progressbar"
+                                                    aria-label="Jurnal tervalidasi"
+                                                    aria-valuemin={0}
+                                                    aria-valuemax={100}
+                                                    aria-valuenow={
+                                                        journalPercentage
+                                                    }
+                                                    aria-valuetext={
+                                                        own.journal_progress
+                                                            .validated_count +
+                                                        ' dari ' +
+                                                        own.journal_progress
+                                                            .target +
+                                                        ' jurnal tervalidasi (' +
+                                                        own.journal_progress
+                                                            .percentage +
+                                                        '%)'
+                                                    }
+                                                    className="h-1.5 overflow-hidden rounded-full bg-secondary"
+                                                >
+                                                    <div
+                                                        className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                                                        style={{
+                                                            width:
+                                                                journalPercentage +
+                                                                '%',
+                                                        }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="mt-auto pt-5">
                                             <Button
                                                 asChild
                                                 variant="outline"
-                                                size="sm"
-                                                className="w-full gap-2"
+                                                className="w-full"
                                             >
                                                 <Link href="/journals">
-                                                    Tulis Jurnal Harian{' '}
-                                                    <ChevronRight className="h-4 w-4" />
+                                                    Tulis Jurnal Harian
                                                 </Link>
                                             </Button>
-                                        </>
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground">
-                                            Menu jurnal akan aktif setelah
-                                            penempatan terdaftar.
-                                        </p>
-                                    )}
-                                </CardContent>
-                            </Card>
+                                        </div>
+                                    </div>
 
-                            <Card>
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="flex items-center gap-2 text-base">
-                                        <ClipboardCheck className="h-4 w-4 text-primary" />
-                                        Nilai Akhir PKL
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Hasil penilaian berbobot lapangan &
-                                        sekolah
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {own?.placements && own.placements.length > 1 && (
-                                        <div className="grid gap-2">
-                                            <label htmlFor="own-placement" className="text-sm text-muted-foreground">
-                                                Penempatan / tahun ajaran
-                                            </label>
-                                            <select
-                                                id="own-placement"
-                                                className="rounded-md border bg-background px-2 py-1.5 text-sm"
-                                                value={own.selected_placement_id ?? own.placement.id}
-                                                onChange={(event) =>
-                                                    router.get(
-                                                        '/dashboard',
-                                                        { placement_id: event.target.value },
-                                                        { preserveState: true, replace: true },
-                                                    )
-                                                }
-                                            >
-                                                {own.placements.map((placement) => (
-                                                    <option key={placement.id} value={placement.id}>
-                                                        {placement.place_name ?? 'Tempat magang'}
-                                                        {placement.academic_year_name ? ' · ' + placement.academic_year_name : ''}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
-                                    {own?.assessment ? (
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-sm text-muted-foreground">
-                                                Nilai akhir:
-                                            </span>
-                                            <span className="text-xl font-bold">
-                                                {own.assessment.display}
-                                            </span>
-                                        </div>
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground">
-                                            Nilai akhir tampil setelah kedua
-                                            komponen penilaian difinalkan.
-                                        </p>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        </div>
+                                    <div className="flex min-w-0 flex-col bg-card p-5 sm:p-6 lg:col-span-3">
+                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                            Nilai akhir PKL
+                                        </h3>
+                                        {own.assessment ? (
+                                            <div className="mt-5">
+                                                <p className="text-3xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                                                    {own.assessment.display}
+                                                </p>
+                                                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                                    Gabungan nilai lapangan dan
+                                                    sekolah.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="mt-5">
+                                                <div className="flex items-center gap-2.5">
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="size-2.5 shrink-0 rounded-full border border-muted-foreground/60"
+                                                    />
+                                                    <p className="text-base font-medium text-foreground">
+                                                        Belum final
+                                                    </p>
+                                                </div>
+                                                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                                                    Nilai akhir tampil setelah
+                                                    penilaian lapangan dan
+                                                    sekolah difinalkan.
+                                                </p>
+                                            </div>
+                                        )}
+                                        {own.placements &&
+                                            own.placements.length > 1 && (
+                                                <div className="mt-auto space-y-1.5 pt-5">
+                                                    <label
+                                                        htmlFor="own-placement"
+                                                        className="block text-xs font-medium text-muted-foreground"
+                                                    >
+                                                        Penempatan / tahun
+                                                        ajaran
+                                                    </label>
+                                                    <select
+                                                        id="own-placement"
+                                                        className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                        value={
+                                                            own.selected_placement_id ??
+                                                            own.placement.id
+                                                        }
+                                                        onChange={(event) =>
+                                                            router.get(
+                                                                '/dashboard',
+                                                                {
+                                                                    placement_id:
+                                                                        event
+                                                                            .target
+                                                                            .value,
+                                                                },
+                                                                {
+                                                                    preserveState: true,
+                                                                    replace: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {own.placements.map(
+                                                            (placement) => (
+                                                                <option
+                                                                    key={
+                                                                        placement.id
+                                                                    }
+                                                                    value={
+                                                                        placement.id
+                                                                    }
+                                                                >
+                                                                    {placement.place_name ??
+                                                                        'Tempat magang'}
+                                                                    {placement.academic_year_name
+                                                                        ? ' · ' +
+                                                                          placement.academic_year_name
+                                                                        : ''}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </div>
+                                            )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="rounded-xl border border-border bg-card px-5 py-8 sm:px-6">
+                                    <p className="text-sm font-medium text-foreground">
+                                        Belum ada penempatan PKL aktif
+                                    </p>
+                                    <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
+                                        Ringkasan kehadiran, jurnal, dan nilai
+                                        akhir tampil setelah penempatan PKL
+                                        terdaftar.
+                                    </p>
+                                </div>
+                            )}
+                        </section>
                     )}
 
                     {/* Cumulative Analytical View for Student */}
@@ -560,225 +700,43 @@ export default function Dashboard({
             {/* Scope: ASSIGNED (Guru Pembimbing / Pembimbing Lapangan) */}
             {scope === 'assigned' && assigned && (
                 <div className="space-y-8">
-                    {/* Section 1: Data Hari Ini */}
-                    {(viewMode === 'all' || viewMode === 'today') && (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <h2 className="text-lg font-semibold tracking-tight">
-                                        Ringkasan Hari Ini
-                                    </h2>
-                                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                                        {formatDate(date)}
-                                    </span>
-                                </div>
-                                {isWeekend && (
-                                    <p className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
-                                        <Info className="size-3.5" /> Hari libur
-                                        akhir pekan: siswa tidak dijadwalkan
-                                        hadir.
-                                    </p>
-                                )}
-                            </div>
+                    <SupervisorViewToggle value={viewMode} onChange={setViewMode} />
 
-                            <AttendanceSummary summary={assigned.summary} />
+                    <AnimatePresence mode="wait" initial={false}>
+                        <motion.div
+                            key={viewMode}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{
+                                duration: 0.2,
+                                ease: 'easeOut',
+                            }}
+                            className="space-y-8"
+                        >
+                            {(viewMode === 'all' || viewMode === 'today') && (
+                                <SupervisorToday
+                                    summary={assigned.summary}
+                                    students={assigned.students}
+                                    isWeekend={isWeekend}
+                                    date={date}
+                                    onRekap={(student) => setRekapStudent(student)}
+                                />
+                            )}
 
-                            <div className="grid gap-6 md:grid-cols-2">
-                                <Card className="rounded-none border-0 border-t shadow-none">
-                                    <CardHeader>
-                                        <CardTitle className="text-base">
-                                            Siswa Binaan Terbaru
-                                        </CardTitle>
-                                        <CardDescription>
-                                            Daftar penempatan aktif siswa
-                                            bimbingan Anda
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent>
-                                        {assigned.students.length === 0 ? (
-                                            <p className="text-xs text-muted-foreground">
-                                                Belum ada siswa binaan aktif.
-                                            </p>
-                                        ) : (
-                                            <div className="space-y-3">
-                                                {assigned.students.map((st) => (
-                                                    <div
-                                                        key={st.id}
-                                                        className="flex items-center justify-between gap-3 border-b pb-2 text-sm last:border-0"
-                                                    >
-                                                        <div>
-                                                            <div className="font-medium">
-                                                                {
-                                                                    st.student_name
-                                                                }
-                                                            </div>
-                                                            <div className="text-xs text-muted-foreground">
-                                                                {st.place_name}
-                                                            </div>
-                                                        </div>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            className="h-7 text-xs"
-                                                            aria-haspopup="dialog"
-                                                            onClick={() =>
-                                                                setRekapStudent(
-                                                                    st,
-                                                                )
-                                                            }
-                                                        >
-                                                            Rekap
-                                                            <span className="sr-only">
-                                                                {' '}
-                                                                {
-                                                                    st.student_name
-                                                                }
-                                                            </span>
-                                                        </Button>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </CardContent>
-                                </Card>
-
-                                <Card className="rounded-none border-0 border-t shadow-none">
-                                    <CardHeader>
-                                        <CardTitle className="text-base">
-                                            Tautan Aksi Cepat
-                                        </CardTitle>
-                                        <CardDescription>
-                                            Menu pengawasan dan review kegiatan
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="space-y-3">
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            className="w-full justify-start gap-2"
-                                        >
-                                            <Link href="/monitoring">
-                                                <Activity className="h-4 w-4" />{' '}
-                                                Monitoring Harian Siswa
-                                            </Link>
-                                        </Button>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            className="w-full justify-start gap-2"
-                                        >
-                                            <Link href="/attendance/review">
-                                                <CalendarCheck className="h-4 w-4" />{' '}
-                                                Review Pengajuan Koreksi & Izin
-                                            </Link>
-                                        </Button>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            className="w-full justify-start gap-2"
-                                        >
-                                            <Link href="/journals/review">
-                                                <BookOpen className="h-4 w-4" />{' '}
-                                                Review & Validasi Jurnal
-                                                Kegiatan
-                                            </Link>
-                                        </Button>
-                                    </CardContent>
-                                </Card>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Section 2: Data Kumulatif & KokonutUI Visualizations */}
-                    {(viewMode === 'all' || viewMode === 'cumulative') && (
-                        <div className="space-y-6 pt-2">
-                            <SectionHeader
-                                className="border-t pt-6"
-                                title="Data Kumulatif & Analitik Binaan"
-                                description="Akumulasi seluruh presensi, kepatuhan, dan capaian siswa binaan"
-                                meta={
-                                    <Badge
-                                        variant="secondary"
-                                        className="shrink-0 rounded-full px-2.5 py-1"
-                                    >
-                                        Akumulasi Periode
-                                    </Badge>
-                                }
-                            />
-
-                            <DashboardStatCards
-                                summary={summary}
-                                cumulative={cumulative}
-                                isWeekend={isWeekend}
-                            />
-
-                            {/* KokonutUI Visual Cards Grid */}
-                            <div className="grid gap-6 lg:grid-cols-12">
-                                {/* Apple Activity Rings */}
-                                {activities && activities.length > 0 && (
-                                    <div className="flex justify-center lg:col-span-5">
-                                        <AppleActivityCard
-                                            title="Capaian Target Siswa Binaan"
-                                            activities={activities}
-                                            className="h-full w-full"
-                                        />
-                                    </div>
-                                )}
-
-                                {/* Placement Distribution Spending Ring */}
-                                {placementDist && placementDist.length > 0 && (
-                                    <div className="flex justify-center lg:col-span-7">
-                                        <SpendingRing
-                                            title="Distribusi Status Penempatan"
-                                            categories={placementDist}
-                                            format="number"
-                                            unit="siswa"
-                                            className="h-full w-full max-w-none"
-                                        />
-                                    </div>
-                                )}
-
-                                {/* Attendance Trend Metric Card */}
-                                {attendanceTrend &&
-                                    attendanceTrend.length > 0 && (
-                                        <div className="lg:col-span-5">
-                                            <MetricCard
-                                                label="Tren Kehadiran Kumulatif Harian"
-                                                segments={[
-                                                    'Hadir Tepat',
-                                                    'Terlambat',
-                                                    'Izin & Sakit',
-                                                ]}
-                                                data={attendanceTrend}
-                                                events={[]}
-                                                periods={[7, 14, 30]}
-                                                defaultPeriod={30}
-                                                format="number"
-                                                className="h-full w-full max-w-none"
-                                            />
-                                        </div>
-                                    )}
-
-                                {/* DUDI Uptime Card */}
-                                {dudiCompliance &&
-                                    dudiCompliance.services &&
-                                    dudiCompliance.services.length > 0 && (
-                                        <div className="lg:col-span-7">
-                                            <UptimeCard
-                                                title={dudiCompliance.title}
-                                                services={
-                                                    dudiCompliance.services
-                                                }
-                                                days={dudiCompliance.days}
-                                                endDate={dudiCompliance.endDate}
-                                                className="h-full w-full max-w-none"
-                                            />
-                                        </div>
-                                    )}
-                            </div>
-                        </div>
-                    )}
+                            {(viewMode === 'all' || viewMode === 'cumulative') && (
+                                <SupervisorAnalytics
+                                    cumulative={assigned.cumulative}
+                                    activities={assigned.activities ?? []}
+                                    placementDistribution={
+                                        assigned.placement_distribution ?? []
+                                    }
+                                    attendanceTrend={assigned.attendance_trend ?? []}
+                                    dudiCompliance={assigned.dudi_compliance}
+                                />
+                            )}
+                        </motion.div>
+                    </AnimatePresence>
                 </div>
             )}
 
@@ -928,40 +886,37 @@ export default function Dashboard({
                 </div>
 
                 {scope !== null && (
-                    <>
-                        <SmoothTab
-                            label="Bagian dashboard PKL"
-                            className="max-w-none"
-                            activeColor="bg-background"
-                            activeTextColor="text-foreground"
-                            trackClassName="bg-muted dark:bg-muted rounded-xl"
-                            indicatorRadius={8}
+                    <div className="min-w-0 space-y-6">
+                        <DashboardTabList
+                            tabs={dashboardTabs}
                             value={activeTab}
-                            onChange={(id) => setActiveTab(id as DashboardTab)}
-                            items={[
-                                {
-                                    id: 'cumulative',
-                                    title: tabLabels.cumulative,
-                                    content: cumulativeSection,
-                                },
-                                {
-                                    id: 'action',
-                                    title: tabLabels.action,
-                                    content: actionCenterSection,
-                                },
-                                {
-                                    id: 'monitoring',
-                                    title: tabLabels.monitoring,
-                                    content: monitoringSection,
-                                },
-                                {
-                                    id: 'development',
-                                    title: tabLabels.development,
-                                    content: developmentSection,
-                                },
-                            ]}
+                            onChange={setActiveTab}
                         />
-                    </>
+                        <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                                key={activeTab}
+                                role="tabpanel"
+                                id={`dashboard-panel-${activeTab}`}
+                                aria-labelledby={`dashboard-tab-${activeTab}`}
+                                initial={{ opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -6 }}
+                                transition={{
+                                    duration: 0.18,
+                                    ease: 'easeOut',
+                                }}
+                                className="min-w-0"
+                            >
+                                {activeTab === 'cumulative'
+                                    ? cumulativeSection
+                                    : activeTab === 'action'
+                                      ? actionCenterSection
+                                      : activeTab === 'monitoring'
+                                        ? monitoringSection
+                                        : developmentSection}
+                            </motion.div>
+                        </AnimatePresence>
+                    </div>
                 )}
 
                 {scope === null && (

@@ -7,7 +7,7 @@ import {
     type FormEvent,
 } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Counter from '@/components/animata/text/counter';
 import SpendingRing, {
     type SpendingCategory,
@@ -49,7 +49,7 @@ import {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
 import { UserAvatar } from '@/components/user-avatar';
-import SmoothTab from '@/components/kokonutui/smooth-tab';
+import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 
 export type ParticipantRow = {
     placement_id: number;
@@ -1059,43 +1059,46 @@ export default function ParticipantMonitoring({
             </CardHeader>
             <CardContent className="space-y-4">
                 {showTabs && (
-                    <SmoothTab
-                        label="Bagian Monitoring Progres Peserta"
-                        className="max-w-none [&>div]:justify-start"
-                        activeColor="bg-primary"
-                        activeTextColor="text-primary-foreground"
-                        showPanel={false}
-                        value={activeTab}
-                        onChange={(id) =>
-                            setActiveTab(id as 'ringkasan' | 'daftar')
-                        }
-                        items={[
-                            { id: 'ringkasan', title: 'Ringkasan' },
-                            { id: 'daftar', title: 'Daftar peserta' },
-                        ]}
-                    />
+                    <div className="mb-4">
+                        <DashboardSegmentedToggle<'ringkasan' | 'daftar'>
+                            ariaLabel="Bagian Monitoring Progres Peserta"
+                            value={activeTab}
+                            onChange={(id) => setActiveTab(id)}
+                            layoutId="participant-monitoring-subtab-indicator"
+                            items={[
+                                { id: 'ringkasan', label: 'Ringkasan' },
+                                { id: 'daftar', label: 'Daftar peserta' },
+                            ]}
+                        />
+                    </div>
                 )}
 
-                {showTabs && activeTab === 'ringkasan' && summary ? (
-                    <div
-                        key="ringkasan"
-                        role="tabpanel"
-                        id="participant-panel-ringkasan"
-                        className={tabPanelClass}
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                        key={showTabs ? activeTab : 'static'}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
                     >
-                        <SummaryChart summary={summary} />
-                    </div>
-                ) : (
-                    <div
-                        key={showTabs ? 'daftar' : 'form-tabel'}
-                        role={showTabs ? 'tabpanel' : undefined}
-                        id={showTabs ? 'participant-panel-daftar' : undefined}
-                        className={
-                            showTabs
-                                ? `${tabPanelClass} space-y-4`
-                                : 'space-y-4'
-                        }
-                    >
+                        {showTabs && activeTab === 'ringkasan' && summary ? (
+                            <div
+                                role="tabpanel"
+                                id="participant-panel-ringkasan"
+                                className={tabPanelClass}
+                            >
+                                <SummaryChart summary={summary} />
+                            </div>
+                        ) : (
+                            <div
+                                role={showTabs ? 'tabpanel' : undefined}
+                                id={showTabs ? 'participant-panel-daftar' : undefined}
+                                className={
+                                    showTabs
+                                        ? `${tabPanelClass} space-y-4`
+                                        : 'space-y-4'
+                                }
+                            >
                         {!own && (
                             <form
                                 onSubmit={handleFilter}
@@ -1682,8 +1685,10 @@ export default function ParticipantMonitoring({
                                 )}
                             </>
                         )}
-                    </div>
-                )}
+                            </div>
+                        )}
+                    </motion.div>
+                </AnimatePresence>
             </CardContent>
 
             <ParticipantDetailDialog

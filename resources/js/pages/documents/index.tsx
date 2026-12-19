@@ -1,7 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Building2, ChevronDown, Download, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
@@ -102,7 +101,8 @@ function IssueButton({
             <Button
                 type="button"
                 size="sm"
-                className="group relative overflow-hidden"
+                variant={reissue ? 'outline' : 'default'}
+                className="h-7 text-xs"
                 disabled={form.processing}
                 onClick={() =>
                     form.post(`/placements/${placementId}/documents`, {
@@ -110,9 +110,8 @@ function IssueButton({
                     })
                 }
             >
-                {form.processing && <Spinner />}
+                {form.processing && <Spinner className="size-3" />}
                 {reissue ? 'Terbitkan Ulang' : 'Terbitkan'}
-                <ShineSweep />
             </Button>
             {form.errors.type && (
                 <p className="mt-1 text-xs text-destructive">
@@ -131,23 +130,28 @@ function VersionItem({
     version: DocVersion;
 }) {
     return (
-        <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span className="font-medium break-all">{version.number}</span>
-            <span className="text-muted-foreground">
-                Versi {version.version}, {version.issued_at}
-            </span>
+        <li className="flex items-start justify-between gap-2 text-xs">
+            <div className="min-w-0 flex-1">
+                <p className="font-medium text-foreground break-all tabular-nums leading-tight">
+                    {version.number}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    Versi {version.version} · {version.issued_at}
+                </p>
+            </div>
             <Button
                 asChild
                 size="sm"
-                className="group relative shrink-0 overflow-hidden"
+                variant="outline"
+                className="h-7 shrink-0 gap-1 px-2 text-xs"
             >
                 <a
                     href={`/documents/${version.id}/download`}
                     aria-label={`Unduh ${docLabel} ${version.number}`}
                     title={`Unduh ${docLabel} ${version.number}`}
                 >
-                    <Download aria-hidden className="size-4" />
-                    <ShineSweep />
+                    <Download aria-hidden className="size-3 text-muted-foreground" />
+                    <span>Unduh</span>
                 </a>
             </Button>
         </li>
@@ -168,17 +172,17 @@ function OlderVersions({
             <CollapsibleTrigger asChild>
                 <button
                     type="button"
-                    className="flex cursor-pointer items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-sm text-xs text-muted-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                     Versi sebelumnya ({versions.length})
                     <ChevronDown
                         aria-hidden
-                        className={`size-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                        className={`size-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
                     />
                 </button>
             </CollapsibleTrigger>
             <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
-                <ul className="mt-2 flex flex-col gap-1">
+                <ul className="mt-2 flex flex-col gap-2 border-t border-border/50 pt-2">
                     {versions.map((version) => (
                         <VersionItem
                             key={version.id}
@@ -324,7 +328,24 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                 </div>
 
                 {rows.length > 0 && (
-                    <>
+                    <div className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+                        <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
+                            <h2 className="text-sm font-semibold text-foreground">
+                                Filter Penempatan &amp; Dokumen
+                            </h2>
+                            {hasActiveFilter && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={resetFilters}
+                                    className="h-8 text-xs text-muted-foreground hover:text-foreground"
+                                >
+                                    <X className="size-3.5 mr-1" />
+                                    Reset
+                                </Button>
+                            )}
+                        </div>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
                                 <Label htmlFor="document-search">
@@ -498,36 +519,25 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 </Select>
                             </div>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
                             <p
-                                className="text-sm text-muted-foreground"
+                                className="text-xs text-muted-foreground tabular-nums"
                                 aria-live="polite"
                             >
-                                Menampilkan {filteredRows.length} dari{' '}
-                                {rows.length} penempatan
+                                Menampilkan <span className="font-semibold text-foreground">{filteredRows.length}</span> dari{' '}
+                                <span className="font-semibold text-foreground">{rows.length}</span> penempatan
                             </p>
-                            {hasActiveFilter && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={resetFilters}
-                                >
-                                    <X className="size-4" />
-                                    Reset filter
-                                </Button>
-                            )}
                         </div>
-                    </>
+                    </div>
                 )}
 
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table className="min-w-[880px]">
-                        <TableHeader className="bg-muted/50">
-                            <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+                    <Table className="min-w-[960px]">
+                        <TableHeader className="bg-muted/40">
+                            <TableRow className="border-b border-border text-left text-xs text-muted-foreground hover:bg-transparent">
                                 <TableHead
                                     scope="col"
-                                    className="h-auto px-3 py-2.5 font-semibold"
+                                    className="w-[28%] min-w-[260px] px-3.5 py-3 text-xs font-semibold"
                                 >
                                     Peserta &amp; Penempatan
                                 </TableHead>
@@ -535,7 +545,7 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                     <TableHead
                                         key={doc.value}
                                         scope="col"
-                                        className="h-auto px-3 py-2.5 font-semibold"
+                                        className="w-[24%] min-w-[220px] px-3.5 py-3 text-xs font-semibold"
                                     >
                                         {doc.label}
                                     </TableHead>
@@ -596,9 +606,9 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                 filteredRows.map((row) => (
                                     <TableRow
                                         key={row.placement_id}
-                                        className="hover:bg-muted/40"
+                                        className="transition-colors hover:bg-muted/30"
                                     >
-                                        <TableCell className="px-3 py-3.5 align-top whitespace-normal">
+                                        <TableCell className="w-[28%] min-w-[260px] px-3.5 py-4 align-top whitespace-normal">
                                             <div className="flex items-start gap-3">
                                                 <UserAvatar
                                                     photoOnly
@@ -610,8 +620,8 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                     className="size-9 shrink-0"
                                                 />
                                                 <div className="min-w-0 flex-1">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <p className="min-w-0 font-semibold">
+                                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                                        <p className="font-semibold text-foreground text-sm" title={row.student.name}>
                                                             {row.student.name}
                                                         </p>
                                                         <Badge
@@ -620,25 +630,26 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                                     ? 'outline'
                                                                     : 'secondary'
                                                             }
-                                                            className="rounded-full text-[11px]"
+                                                            className="rounded-full text-[11px] font-normal"
                                                         >
                                                             {row.archived
                                                                 ? 'Arsip'
                                                                 : row.status_label}
                                                         </Badge>
                                                     </div>
-                                                    <p className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                                                        <span className="tabular-nums">
                                                             NISN{' '}
                                                             {row.student.nisn}
                                                         </span>
+                                                        <span>·</span>
                                                         <Badge
                                                             variant="outline"
                                                             title={
                                                                 row.student
                                                                     .major
                                                             }
-                                                            className="rounded-full text-[11px]"
+                                                            className="rounded-full text-[11px] font-normal"
                                                         >
                                                             {
                                                                 row.student
@@ -651,7 +662,7 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                             aria-hidden
                                                             className="size-3.5 shrink-0 text-muted-foreground"
                                                         />
-                                                        <p className="text-sm text-muted-foreground">
+                                                        <p className="text-xs text-muted-foreground">
                                                             {row.place}
                                                         </p>
                                                     </div>
@@ -669,7 +680,7 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                             return (
                                                 <TableCell
                                                     key={doc.value}
-                                                    className="px-3 py-3.5 align-top whitespace-normal"
+                                                    className="w-[24%] min-w-[220px] px-3.5 py-4 align-top whitespace-normal"
                                                 >
                                                     <div className="flex flex-col gap-2">
                                                         {latestVersion ? (
@@ -709,8 +720,8 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                                     }
                                                                 />
                                                             )}
-                                                        {!eligible && (
-                                                            <p className="text-xs text-muted-foreground">
+                                                        {!latestVersion && !eligible && (
+                                                            <p className="text-xs text-muted-foreground leading-relaxed">
                                                                 {row.archived
                                                                     ? 'Tahun ajaran diarsipkan — penerbitan ditutup.'
                                                                     : doc.hint}
@@ -718,7 +729,7 @@ export default function DocumentsIndex({ rows, canManage }: Props) {
                                                         )}
                                                         {latestVersion && (
                                                             <>
-                                                                <ul className="flex flex-col gap-1">
+                                                                <ul className="flex flex-col gap-1.5">
                                                                     <VersionItem
                                                                         docLabel={
                                                                             doc.label

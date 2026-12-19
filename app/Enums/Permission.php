@@ -22,7 +22,9 @@ enum Permission: string
     case StudentsView = 'students.view';
     case StudentsManage = 'students.manage';
 
+    case ClassesView = 'classes.view';
     case ClassesManage = 'classes.manage';
+    case MajorsView = 'majors.view';
     case MajorsManage = 'majors.manage';
 
     case PlacesView = 'places.view';
@@ -58,6 +60,8 @@ enum Permission: string
     case DocumentsView = 'documents.view';
     case DocumentsManage = 'documents.manage';
 
+    case AuditLogsView = 'audit_logs.view';
+
     public function label(): string
     {
         return match ($this) {
@@ -73,7 +77,9 @@ enum Permission: string
             self::AcademicYearsManage => 'Kelola tahun ajaran',
             self::StudentsView => 'Lihat data peserta',
             self::StudentsManage => 'Kelola data peserta',
+            self::ClassesView => 'Lihat master kelas',
             self::ClassesManage => 'Kelola master kelas',
+            self::MajorsView => 'Lihat master jurusan',
             self::MajorsManage => 'Kelola master jurusan',
             self::PlacesView => 'Lihat tempat magang',
             self::PlacesManage => 'Kelola tempat magang',
@@ -97,6 +103,7 @@ enum Permission: string
             self::AssessmentsSchool => 'Beri nilai komponen sekolah',
             self::DocumentsView => 'Lihat dan unduh dokumen PKL',
             self::DocumentsManage => 'Terbitkan dokumen PKL',
+            self::AuditLogsView => 'Lihat log aktivitas sistem',
         };
     }
 
@@ -110,12 +117,15 @@ enum Permission: string
             self::UsersManage => 'Pengguna',
             self::RolesView,
             self::RolesManage => 'Peran & Hak Akses',
-            self::SecurityTwoFactor => 'Keamanan',
+            self::SecurityTwoFactor,
+            self::AuditLogsView => 'Keamanan',
             self::AcademicYearsView,
             self::AcademicYearsManage => 'Tahun Ajaran',
             self::StudentsView,
             self::StudentsManage => 'Peserta',
+            self::ClassesView,
             self::ClassesManage,
+            self::MajorsView,
             self::MajorsManage => 'Data Master',
             self::PlacesView,
             self::PlacesManage => 'Tempat Magang',

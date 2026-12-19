@@ -259,7 +259,7 @@ class ReportArchiveTest extends TestCase
             );
 
         $this->actingAs($admin)
-            ->patch("/academic-years/{$year->id}/reopen")
+            ->patch("/academic-years/{$year->id}/reopen", ['reason' => 'Dibuka kembali untuk koreksi data.'])
             ->assertRedirect();
 
         $this->assertNull($year->fresh()->archived_at);

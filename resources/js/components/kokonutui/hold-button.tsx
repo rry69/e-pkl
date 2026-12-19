@@ -40,7 +40,7 @@ const holdButtonVariants = cva(
     "group/hold relative inline-flex touch-none select-none items-center justify-center overflow-hidden rounded-lg font-medium",
     "border [-webkit-touch-callout:none]",
     "transition-[background-color,border-color,color] duration-150 ease-out",
-    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950",
+    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-background",
     "disabled:pointer-events-none disabled:opacity-50",
   ],
   {
@@ -71,10 +71,10 @@ const holdButtonVariants = cva(
           "dark:data-complete:border-orange-500 dark:data-complete:bg-orange-500 dark:data-complete:text-white",
         ],
         grey: [
-          "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100/70",
-          "dark:border-white/10 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/8",
-          "data-complete:border-zinc-900 data-complete:bg-zinc-900 data-complete:text-white",
-          "dark:data-complete:border-zinc-100 dark:data-complete:bg-zinc-100 dark:data-complete:text-zinc-900",
+          "border-border bg-muted/50 text-foreground hover:bg-muted",
+          "dark:border-border dark:bg-muted/50 dark:text-foreground dark:hover:bg-muted",
+          "data-complete:border-foreground data-complete:bg-foreground data-complete:text-background",
+          "dark:data-complete:border-foreground dark:data-complete:bg-foreground dark:data-complete:text-background",
         ],
       },
       size: {

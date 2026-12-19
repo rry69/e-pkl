@@ -3,15 +3,24 @@
 namespace App\Http\Requests\Classrooms;
 
 use App\Models\Classroom;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateClassroomRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return $this->user()?->can('classes.manage') ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('name');
+
+        if (is_string($name)) {
+            $this->merge(['name' => trim(preg_replace('/\s+/u', ' ', $name) ?? '')]);
+        }
     }
 
     /**
@@ -27,7 +36,16 @@ class UpdateClassroomRequest extends FormRequest
                 'required',
                 'string',
                 'max:50',
-                Rule::unique(Classroom::class, 'name')->ignore($classroom->id),
+                function (string $attribute, mixed $value, Closure $fail) use ($classroom): void {
+                    $exists = Classroom::query()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim((string) $value))])
+                        ->whereKeyNot($classroom->id)
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('Nama kelas sudah terdaftar.');
+                    }
+                },
             ],
             'is_active' => ['boolean'],
         ];
@@ -40,7 +58,6 @@ class UpdateClassroomRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama kelas wajib diisi.',
-            'name.unique' => 'Nama kelas sudah terdaftar.',
         ];
     }
 }

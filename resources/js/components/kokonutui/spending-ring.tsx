@@ -427,12 +427,12 @@ export default function SpendingRing({
   return (
     <div
       className={cn(
-        "w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-5 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100",
+        "w-full max-w-sm rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm",
         className
       )}
     >
       <div className="flex items-baseline justify-between gap-4">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{title}</p>
+        <p className="text-sm font-medium text-foreground">{title}</p>
         <p className="font-medium text-sm tabular-nums">
           {formatAmount(total, true)}
         </p>
@@ -447,7 +447,7 @@ export default function SpendingRing({
           current ? `${current.name}, ${formatAmount(current.amount)}` : ""
         }
         className={cn(
-          "relative mx-auto mt-3 aspect-square w-full max-w-[240px] touch-none select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-4 dark:focus-visible:ring-offset-zinc-950",
+          "relative mx-auto mt-3 aspect-square w-full max-w-[240px] touch-none select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           dragging ? "cursor-grabbing" : "cursor-grab"
         )}
         onKeyDown={handleKeyDown}
@@ -485,7 +485,7 @@ export default function SpendingRing({
           </g>
           {/* The marker the ring turns slices to. */}
           <path
-            className="fill-zinc-900 dark:fill-zinc-100"
+            className="fill-foreground"
             d={`M${C - 5} 2 L${C + 5} 2 L${C} 8 Z`}
           />
         </svg>
@@ -495,14 +495,14 @@ export default function SpendingRing({
             className="starting:translate-y-1 starting:opacity-0 transition-[opacity,translate] duration-200 ease-out"
             key={current?.name}
           >
-            <p className="flex items-center justify-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
               <span className={cn("size-1.5 rounded-full", current?.dot)} />
               {current?.name}
             </p>
-            <p className="mt-0.5 font-semibold text-2xl tabular-nums tracking-tight">
+            <p className="mt-0.5 font-semibold text-2xl text-foreground tabular-nums tracking-tight">
               {current ? formatAmount(current.amount) : ""}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
               {share.toFixed(0)}% of total
             </p>
             {!hideChange && (
@@ -511,7 +511,7 @@ export default function SpendingRing({
                   "mt-0.5 text-xs tabular-nums",
                   change > 0 && "text-rose-600 dark:text-rose-400",
                   change < 0 && "text-emerald-600 dark:text-emerald-400",
-                  change === 0 && "text-zinc-400 dark:text-zinc-500"
+                  change === 0 && "text-muted-foreground"
                 )}
               >
                 {change === 0
@@ -531,8 +531,8 @@ export default function SpendingRing({
               className={cn(
                 "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-zinc-400",
                 i === selected
-                  ? "bg-zinc-100 dark:bg-zinc-900"
-                  : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900/60 dark:hover:text-zinc-100"
+                  ? "bg-muted text-foreground font-medium"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               )}
               onClick={() => turnTo(i)}
               type="button"

@@ -4,9 +4,9 @@ namespace App\Http\Requests\AcademicYears;
 
 use App\Models\AcademicYear;
 use App\Models\Setting;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreAcademicYearRequest extends FormRequest
@@ -16,13 +16,35 @@ class StoreAcademicYearRequest extends FormRequest
         return $this->user()?->can('academic_years.manage') ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('name');
+
+        if (is_string($name)) {
+            $this->merge(['name' => trim(preg_replace('/\s+/u', ' ', $name) ?? '')]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:50', Rule::unique(AcademicYear::class, 'name')],
+            'name' => [
+                'required',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $exists = AcademicYear::query()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim((string) $value))])
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('Nama tahun ajaran sudah ada.');
+                    }
+                },
+            ],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after:start_date'],
             'is_active' => ['boolean'],
@@ -36,7 +58,6 @@ class StoreAcademicYearRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama tahun ajaran wajib diisi.',
-            'name.unique' => 'Nama tahun ajaran sudah ada.',
             'start_date.required' => 'Tanggal mulai wajib diisi.',
             'end_date.required' => 'Tanggal selesai wajib diisi.',
             'end_date.after' => 'Tanggal selesai harus setelah tanggal mulai.',

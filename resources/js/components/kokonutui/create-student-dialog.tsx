@@ -227,7 +227,7 @@ export function CreateStudentDialog({
                         </div>
 
                         {/* Status Akun */}
-                        <div className="flex items-center justify-between rounded-xl border p-3.5 bg-muted/20">
+                        <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-3.5">
                             <div className="space-y-0.5">
                                 <Label htmlFor="student-active" className="cursor-pointer text-xs font-medium">
                                     Status Akun Aktif

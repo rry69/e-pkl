@@ -35,8 +35,9 @@ export default function Security(props: Props) {
                     <Alert>
                         <AlertTitle>Ganti password awal</AlertTitle>
                         <AlertDescription>
-                            Akun ini memakai password sementara dari admin.
-                            Ganti password sebelum melanjutkan.
+                            Akun ini masih memakai password sementara dari
+                            admin. Ganti dengan password pribadi agar akun
+                            tetap aman.
                         </AlertDescription>
                     </Alert>
                 )}

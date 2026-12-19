@@ -45,7 +45,7 @@ class Journal extends Model
     protected function casts(): array
     {
         return [
-            'date' => 'date',
+            'date' => 'date:Y-m-d',
             'photos' => 'array',
             'status' => JournalStatus::class,
             'reviewed_at' => 'datetime',

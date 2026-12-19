@@ -9,9 +9,17 @@ type Props = {
     role: RoleDetail;
     permissionGroups: PermissionGroups;
     locked: boolean;
+    canManageSensitive?: boolean;
+    sensitivePermissions?: string[];
 };
 
-export default function RolesEdit({ role, permissionGroups, locked }: Props) {
+export default function RolesEdit({
+    role,
+    permissionGroups,
+    locked,
+    canManageSensitive = true,
+    sensitivePermissions = [],
+}: Props) {
     return (
         <>
             <Head title="Ubah peran" />
@@ -30,6 +38,8 @@ export default function RolesEdit({ role, permissionGroups, locked }: Props) {
                     role={role}
                     permissionGroups={permissionGroups}
                     locked={locked}
+                    canManageSensitive={canManageSensitive}
+                    sensitivePermissions={sensitivePermissions}
                 />
             </div>
         </>

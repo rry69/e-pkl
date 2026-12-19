@@ -9,16 +9,17 @@ use App\Models\Classroom;
 use App\Models\Journal;
 use App\Models\Leave;
 use App\Models\Major;
+use App\Models\NotificationOutbox;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Notifier;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -383,7 +384,7 @@ class NotificationManagementTest extends TestCase
         $this->assertNotified($placement->teacher, 'academic_year_archived');
         $this->assertNotified($placement->supervisor, 'academic_year_archived');
 
-        $this->actingAs($admin)->patch("/academic-years/{$year->id}/reopen")->assertRedirect();
+        $this->actingAs($admin)->patch("/academic-years/{$year->id}/reopen", ['reason' => 'Dibuka kembali untuk koreksi data.'])->assertRedirect();
         $this->assertNotified($studentUser, 'academic_year_reopened');
 
         // Account created & password reset
@@ -430,7 +431,6 @@ class NotificationManagementTest extends TestCase
     }
 
     /** @param array<string, mixed> $overrides */
-
     public function test_inactive_recipient_is_not_notified(): void
     {
         $placement = $this->makePlacement();
@@ -479,7 +479,7 @@ class NotificationManagementTest extends TestCase
 
         $this->assertSame(0, Artisan::call('pkl:retry-failed-notifications'));
         $this->assertSame(1, $studentUser->fresh()->notifications()->count());
-        $this->assertNotNull(\App\Models\NotificationOutbox::first()->sent_at);
+        $this->assertNotNull(NotificationOutbox::first()->sent_at);
 
         // Terkirim sekali saja: menjalankan ulang perintah tidak menduplikasi.
         $this->assertSame(0, Artisan::call('pkl:retry-failed-notifications'));

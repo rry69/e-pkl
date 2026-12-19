@@ -320,7 +320,7 @@ export function ImportStudentsDialog({
                 </DialogHeader>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex gap-1 rounded-lg border bg-muted/30 p-1">
+                    <div className="flex gap-1 rounded-lg border border-border bg-muted/30 p-1">
                         <Button
                             type="button"
                             size="sm"
@@ -451,7 +451,7 @@ export function ImportStudentsDialog({
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center space-y-3">
-                                        <div className="flex size-14 items-center justify-center rounded-2xl border bg-muted/60 text-muted-foreground">
+                                        <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-muted/60 text-muted-foreground">
                                             <FileSpreadsheet className="size-7 text-primary" />
                                         </div>
                                         <div className="space-y-1">
@@ -513,7 +513,7 @@ export function ImportStudentsDialog({
                                 </p>
                             </div>
 
-                            <div className="max-h-[45vh] overflow-auto rounded-lg border">
+                            <div className="max-h-[45vh] overflow-auto rounded-lg border border-border">
                                 <Table>
                                     <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
                                         <TableRow>
@@ -636,7 +636,7 @@ export function ImportStudentsDialog({
                                 ))}
                             </datalist>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                                 <span>
                                     Terisi:{' '}
                                     <span className="font-semibold text-foreground">
@@ -688,7 +688,7 @@ export function ImportStudentsDialog({
                     </div>
                 </form>
 
-                <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
+                <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
                     <div className="flex items-start gap-2">
                         <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
                         <span>
@@ -710,10 +710,10 @@ export function ImportStudentsDialog({
 
 function ImportResultSummary({ result }: { result: ImportResult }) {
     return (
-        <div className="space-y-4 rounded-lg border bg-card p-4 shadow-xs">
+        <div className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-xs">
             <h3 className="text-sm font-semibold">Hasil Import Terakhir</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border bg-muted/20 p-3">
+                <div className="rounded-lg border border-border bg-muted/20 p-3">
                     <span className="text-xs text-muted-foreground">
                         Total Baris
                     </span>
@@ -742,7 +742,7 @@ function ImportResultSummary({ result }: { result: ImportResult }) {
             </div>
 
             {result.failures.length > 0 && (
-                <div className="overflow-hidden rounded-lg border">
+                <div className="overflow-hidden rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>

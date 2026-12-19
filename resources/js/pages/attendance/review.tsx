@@ -13,9 +13,9 @@ import {
     X,
     XCircle,
 } from 'lucide-react';
-import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
-import SmoothTab from '@/components/kokonutui/smooth-tab';
+import { AnimatePresence, motion } from 'motion/react';
+import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { Badge } from '@/components/ui/badge';
@@ -342,35 +342,37 @@ export default function AttendanceReview({
                                 : 'Daftar pengajuan koreksi kehadiran dan izin siswa tempat PKL Anda (Mode Tinjauan).'}
                         </p>
                     </div>
-                    <SmoothTab
-                        label="Jenis pengajuan absensi"
-                        className="w-full max-w-none sm:w-auto [&>div]:justify-center sm:[&>div]:justify-end"
-                        activeColor="bg-background"
-                        activeTextColor="text-foreground"
-                        trackClassName="bg-muted dark:bg-muted rounded-xl"
-                        indicatorRadius={8}
-                        showPanel={false}
+                    <DashboardSegmentedToggle<'corrections' | 'leaves'>
+                        ariaLabel="Jenis pengajuan absensi"
+                        className="w-full max-w-none justify-center sm:w-auto sm:justify-end"
                         value={activeTab}
-                        onChange={(id) =>
-                            setActiveTab(id as 'corrections' | 'leaves')
-                        }
+                        onChange={setActiveTab}
+                        layoutId="attendance-review-tab-toggle"
                         items={[
                             {
                                 id: 'corrections',
-                                title: `Koreksi Absensi (${pendingCounts.corrections})`,
+                                label: `Koreksi Absensi (${pendingCounts.corrections})`,
                                 icon: ClipboardCheck,
                             },
                             {
                                 id: 'leaves',
-                                title: `Izin & Sakit (${pendingCounts.leaves})`,
+                                label: `Izin & Sakit (${pendingCounts.leaves})`,
                                 icon: CalendarCheck,
                             },
                         ]}
                     />
                 </div>
 
-                {activeTab === 'corrections' ? (
-                    <Card className="gap-0 overflow-hidden py-0">
+                <AnimatePresence mode="wait">
+                    {activeTab === 'corrections' ? (
+                        <motion.div
+                            key="corrections"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.15 }}
+                        >
+                            <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
                         <CardHeader className="py-5">
                             <CardTitle>
                                 Daftar Pengajuan Koreksi Absensi
@@ -399,8 +401,8 @@ export default function AttendanceReview({
                                 </div>
                             ) : (
                                 <Table className="min-w-[680px]">
-                                    <TableHeader className="bg-muted/50">
-                                        <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                    <TableHeader className="bg-muted/40">
+                                        <TableRow className="border-b border-border text-left text-xs text-muted-foreground hover:bg-transparent">
                                             <TableHead
                                                 scope="col"
                                                 className="h-auto px-4 py-2.5 pl-6 font-semibold"
@@ -443,7 +445,7 @@ export default function AttendanceReview({
                                     </TableHeader>
                                     <TableBody>
                                         {corrections.data.map((item) => (
-                                            <TableRow key={item.id}>
+                                            <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
                                                 <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
                                                     <div className="flex items-center gap-3">
                                                         <UserAvatar
@@ -637,9 +639,17 @@ export default function AttendanceReview({
                                 />
                             </div>
                         </CardContent>
-                    </Card>
-                ) : (
-                    <Card className="gap-0 overflow-hidden py-0">
+                            </Card>
+                        </motion.div>
+                    ) : (
+                        <motion.div
+                            key="leaves"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.15 }}
+                        >
+                            <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
                         <CardHeader className="py-5">
                             <CardTitle>
                                 Daftar Permohonan Izin / Sakit
@@ -668,8 +678,8 @@ export default function AttendanceReview({
                                 </div>
                             ) : (
                                 <Table className="min-w-[760px]">
-                                    <TableHeader className="bg-muted/50">
-                                        <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                    <TableHeader className="bg-muted/40">
+                                        <TableRow className="border-b border-border text-left text-xs text-muted-foreground hover:bg-transparent">
                                             <TableHead
                                                 scope="col"
                                                 className="h-auto px-4 py-2.5 pl-6 font-semibold"
@@ -718,7 +728,7 @@ export default function AttendanceReview({
                                     </TableHeader>
                                     <TableBody>
                                         {leaves.data.map((item) => (
-                                            <TableRow key={item.id}>
+                                            <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
                                                 <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
                                                     <div className="flex items-center gap-3">
                                                         <UserAvatar
@@ -944,7 +954,9 @@ export default function AttendanceReview({
                             </div>
                         </CardContent>
                     </Card>
-                )}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
 
             {/* Modal Konfirmasi Persetujuan / Penolakan */}
@@ -1038,11 +1050,6 @@ export default function AttendanceReview({
                                         ? 'destructive'
                                         : 'default'
                                 }
-                                className={
-                                    actionModal?.action === 'reject'
-                                        ? undefined
-                                        : 'group relative overflow-hidden'
-                                }
                                 disabled={
                                     form.processing ||
                                     (actionModal?.action === 'reject' &&
@@ -1053,9 +1060,6 @@ export default function AttendanceReview({
                                 {actionModal?.action === 'approve'
                                     ? 'Konfirmasi Setujui'
                                     : 'Konfirmasi Tolak'}
-                                {actionModal?.action === 'approve' && (
-                                    <ShineSweep />
-                                )}
                             </Button>
                         </DialogFooter>
                     </form>

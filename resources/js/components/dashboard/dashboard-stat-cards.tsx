@@ -85,7 +85,7 @@ export default function DashboardStatCards({
                     className="w-full max-w-none"
                 />
                 {isWeekend && (
-                    <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    <p className="mt-2 text-xs text-muted-foreground">
                         Hari ini libur akhir pekan.
                     </p>
                 )}
@@ -103,8 +103,8 @@ export default function DashboardStatCards({
                         className="h-full min-h-[22.5rem] w-full"
                     />
 
-                    <div className="flex h-full flex-col rounded-3xl border border-zinc-200 bg-white p-5 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100">
-                        <p className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                    <div className="flex h-full flex-col rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm">
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
                             <BookOpen className="size-4" />
                             Jurnal &amp; Penilaian
                         </p>
@@ -112,25 +112,25 @@ export default function DashboardStatCards({
                             <span className="text-4xl font-semibold tracking-tight text-sky-600 tabular-nums dark:text-sky-400">
                                 {cumulative?.validated_journals ?? 0}
                             </span>
-                            <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                            <span className="text-sm text-muted-foreground">
                                 / {cumulative?.total_journals ?? 0} jurnal valid
                             </span>
                         </div>
-                        <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-1.5 text-sm text-muted-foreground">
                             {cumulative?.pending_journals ?? 0} jurnal menunggu
                             verifikasi pembimbing.
                         </p>
-                        <div className="mt-auto border-t border-zinc-100 pt-4 dark:border-zinc-900">
-                            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                        <div className="mt-auto border-t border-border pt-4">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
                                 <span>
                                     Nilai Masuk:{' '}
-                                    <span className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100">
+                                    <span className="font-medium text-foreground tabular-nums">
                                         {cumulative?.finalized_assessments ?? 0}
                                     </span>
                                 </span>
                                 <span>
                                     Peserta Aktif:{' '}
-                                    <span className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100">
+                                    <span className="font-medium text-foreground tabular-nums">
                                         {cumulative?.active_placements ?? 0}
                                     </span>
                                 </span>

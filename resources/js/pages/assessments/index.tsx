@@ -18,11 +18,10 @@ import {
     Save,
     Search,
 } from 'lucide-react';
-import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
-import { KpiStatCell } from '@/components/kpi-stat-strip';
+import { KpiStatCard } from '@/components/kpi-stat-strip';
 import { UserAvatar } from '@/components/user-avatar';
 import {
     AlertDialog,
@@ -521,18 +520,36 @@ export default function AssessmentsIndex({
         hint: string;
         valueClass?: string;
         tip: string;
+        variant: 'sparkline' | 'donut' | 'bars' | 'share';
+        percent?: number;
+        bars?: number[];
+        tone?: 'good' | 'warn' | 'danger' | 'muted';
     }> = [
         {
             label: 'Total penempatan',
             value: effectiveSummary.total,
             hint: `${effectiveSummary.aktif} aktif dan ${effectiveSummary.selesai} selesai`,
-            tip: 'Seluruh penempatan yang cocok dengan filter saat ini.',
+            variant: 'bars',
+            bars: [
+                effectiveSummary.belum,
+                effectiveSummary.sebagian,
+                effectiveSummary.lengkap,
+            ],
+            tip: 'Seluruh penempatan yang cocok dengan filter saat ini. Grafik bar di kanan: jumlah penempatan per kategori kelengkapan penilaian (belum final, sebagian final, lengkap).',
         },
         {
             label: 'Belum ada final',
             value: effectiveSummary.belum,
             hint: 'Belum satu pun komponen dikunci',
-            tip: 'Penempatan yang belum punya komponen penilaian final.',
+            variant: 'share',
+            percent:
+                effectiveSummary.total > 0
+                    ? Math.round(
+                          (effectiveSummary.belum / effectiveSummary.total) *
+                              100,
+                      )
+                    : 0,
+            tip: 'Penempatan yang belum punya komponen penilaian final. Bar proporsi di bawah menunjukkan bagian penempatan yang belum ada final dari seluruh penempatan pada filter ini.',
         },
         {
             label: 'Sebagian final',
@@ -542,20 +559,39 @@ export default function AssessmentsIndex({
                 effectiveSummary.sebagian > 0
                     ? 'text-amber-700 dark:text-amber-400'
                     : undefined,
-            tip: 'Satu komponen sudah final, komponen lainnya belum.',
+            variant: 'donut',
+            percent:
+                effectiveSummary.total > 0
+                    ? Math.round(
+                          (effectiveSummary.sebagian / effectiveSummary.total) *
+                              100,
+                      )
+                    : 0,
+            tone: effectiveSummary.sebagian > 0 ? 'warn' : 'muted',
+            tip: 'Satu komponen sudah final, komponen lainnya belum. Cincin di kanan menunjukkan proporsi penempatan sebagian final dari seluruh penempatan.',
         },
         myPending !== null
             ? {
                   label: `Menunggu ${shortLabel[primary as ComponentKey]} Anda`,
                   value: myPending,
                   hint: 'Belum final pada binaan Anda',
-                  tip: 'Penilaian pada penempatan binaan Anda yang belum final.',
+                  variant: 'share',
+                  percent:
+                      effectiveSummary.total > 0
+                          ? Math.round(
+                                (myPending / effectiveSummary.total) * 100,
+                            )
+                          : 0,
+                  tip: 'Penilaian pada penempatan binaan Anda yang belum final. Bar proporsi di bawah menunjukkan bagian dari seluruh penempatan pada filter ini.',
               }
             : {
                   label: 'Kedua komponen final',
                   value: effectiveSummary.lengkap,
                   hint: `${completePercent}% dari total penempatan`,
-                  tip: 'Nilai akhir sudah dapat dihitung untuk penempatan ini.',
+                  variant: 'donut',
+                  percent: completePercent,
+                  tone: effectiveSummary.lengkap > 0 ? 'good' : 'muted',
+                  tip: 'Nilai akhir sudah dapat dihitung untuk penempatan ini. Cincin di kanan menunjukkan proporsi penempatan dengan kedua komponen final dari seluruh penempatan.',
               },
     ];
     const panelProps = {
@@ -630,15 +666,11 @@ export default function AssessmentsIndex({
             <Button
                 type="button"
                 size="sm"
-                className={cn(
-                    'group relative overflow-hidden',
-                    fullWidth && 'w-full',
-                )}
+                className={fullWidth ? 'w-full' : undefined}
                 aria-haspopup="dialog"
                 onClick={() => setExpandedId(row.placement_id)}
             >
                 {mine ? 'Nilai' : 'Buka'}
-                <ShineSweep />
             </Button>
         );
     };
@@ -660,18 +692,23 @@ export default function AssessmentsIndex({
                     className="gap-0 overflow-hidden py-0 shadow-xs"
                     aria-label="Ringkasan penilaian"
                 >
-                    <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
                         {stats.map((stat) => (
-                            <KpiStatCell
+                            <KpiStatCard
                                 key={stat.label}
                                 label={stat.label}
-                                value={stat.value}
-                                note={stat.hint}
-                                valueClass={stat.valueClass}
                                 tip={stat.tip}
+                                value={stat.value}
+                                variant={stat.variant}
+                                percent={stat.percent}
+                                bars={stat.bars}
+                                valueClass={stat.valueClass}
+                                footerNote={stat.hint}
+                                footerTone={stat.tone}
+                                chartTone={stat.tone}
                             />
                         ))}
-                    </dl>
+                    </div>
                 </Card>
                 {myPending !== null && myPending > 0 && actionableRow && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
@@ -688,17 +725,15 @@ export default function AssessmentsIndex({
                         <Button
                             type="button"
                             size="sm"
-                            className="group relative overflow-hidden"
                             onClick={() =>
                                 setExpandedId(actionableRow.placement_id)
                             }
                         >
                             Buka tugas pertama
-                            <ShineSweep />
                         </Button>
                     </div>
                 )}
-                <Card className="gap-0 py-0 shadow-xs">
+                <Card className="gap-0 rounded-xl border border-border bg-card py-0 shadow-xs">
                     <CardContent className="p-4">
                         <div className="grid gap-3">
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -908,7 +943,7 @@ export default function AssessmentsIndex({
                     </CardContent>
                 </Card>
                 {filteredRows.length === 0 ? (
-                    <Empty className="rounded-xl border bg-card">
+                    <Empty className="rounded-xl border border-border bg-card">
                         <EmptyHeader>
                             <EmptyMedia variant="icon">
                                 <ClipboardCheck className="size-8" />
@@ -945,7 +980,7 @@ export default function AssessmentsIndex({
                             return (
                                 <Card
                                     key={row.placement_id}
-                                    className="gap-0 py-0 shadow-xs"
+                                    className="gap-0 rounded-xl border border-border bg-card py-0 shadow-xs"
                                 >
                                     <CardContent className="p-4">
                                         <div className="grid gap-3">
@@ -1017,11 +1052,11 @@ export default function AssessmentsIndex({
                 ) : (
                     <Card
                         key={renderCurrentPage}
-                        className={`overflow-hidden shadow-xs [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
+                        className={`overflow-hidden rounded-xl border border-border bg-card shadow-xs [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
                     >
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
                                     <TableHead className="pl-4">
                                         Siswa
                                     </TableHead>
@@ -1037,7 +1072,7 @@ export default function AssessmentsIndex({
                             <TableBody>
                                 {visibleRows.map((row) => {
                                     return (
-                                        <TableRow key={row.placement_id}>
+                                        <TableRow key={row.placement_id} className="transition-colors hover:bg-muted/30">
                                             <TableCell className="pl-4">
                                                 <StudentIdentity
                                                     student={row.student}
@@ -1866,19 +1901,18 @@ function AssessmentGrid({
                                             form={controller.formId}
                                             size="sm"
                                             variant="outline"
-                                            className="group relative flex-1 overflow-hidden"
+                                            className="flex-1"
                                             disabled={
                                                 controller.form.processing
                                             }
                                         >
                                             <Save className="mr-2 size-4" />{' '}
                                             Draft
-                                            <ShineSweep />
                                         </Button>
                                         <Button
                                             type="button"
                                             size="sm"
-                                            className="group relative flex-1 overflow-hidden"
+                                            className="flex-1"
                                             disabled={
                                                 controller.form.processing
                                             }
@@ -1887,7 +1921,6 @@ function AssessmentGrid({
                                             }
                                         >
                                             Finalkan
-                                            <ShineSweep />
                                         </Button>
                                     </div>
                                 </>
@@ -2140,11 +2173,9 @@ function ComponentDialogs({
                                 </AlertDialogCancel>
                                 <Button
                                     type="submit"
-                                    className="group relative overflow-hidden"
                                     disabled={correctionForm.processing}
                                 >
                                     Simpan Koreksi
-                                    <ShineSweep />
                                 </Button>
                             </AlertDialogFooter>
                         </form>
@@ -2246,11 +2277,9 @@ function WeightsForm({
                 <Button
                     type="submit"
                     variant="outline"
-                    className="group relative overflow-hidden"
                     disabled={form.processing}
                 >
                     Simpan bobot
-                    <ShineSweep />
                 </Button>
             </div>
             <div className="border-t pt-3">

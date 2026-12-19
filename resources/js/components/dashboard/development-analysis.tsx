@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Counter from '@/components/animata/text/counter';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/tooltip';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
 import { UserAvatar } from '@/components/user-avatar';
-import SmoothTab from '@/components/kokonutui/smooth-tab';
+import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import AppleActivityCard, {
     type ActivityData,
 } from '@/components/kokonutui/apple-activity-card';
@@ -575,7 +575,7 @@ function OwnDevelopment({
                         title="Kehadiran mingguan"
                         titleAs="h3"
                         activities={rings}
-                        className="w-full max-w-none p-4 sm:p-6"
+                        className="w-full max-w-none border-0 bg-transparent shadow-none p-4 sm:p-6"
                     />
                 </div>
             )}
@@ -1253,44 +1253,47 @@ export default function DevelopmentAnalysis({
             </CardHeader>
             <CardContent className="space-y-5">
                 {showTabs && (
-                    <SmoothTab
-                        label="Bagian Analisis Perkembangan Peserta"
-                        className="max-w-none [&>div]:justify-start"
-                        activeColor="bg-primary"
-                        activeTextColor="text-primary-foreground"
-                        showPanel={false}
-                        value={activeTab}
-                        onChange={(id) =>
-                            setActiveTab(id as 'ringkasan' | 'daftar')
-                        }
-                        items={[
-                            { id: 'ringkasan', title: 'Ringkasan' },
-                            { id: 'daftar', title: 'Daftar peserta' },
-                        ]}
-                    />
+                    <div className="mb-4">
+                        <DashboardSegmentedToggle<'ringkasan' | 'daftar'>
+                            ariaLabel="Bagian Analisis Perkembangan Peserta"
+                            value={activeTab}
+                            onChange={(id) => setActiveTab(id)}
+                            layoutId="development-analysis-subtab-indicator"
+                            items={[
+                                { id: 'ringkasan', label: 'Ringkasan' },
+                                { id: 'daftar', label: 'Daftar peserta' },
+                            ]}
+                        />
+                    </div>
                 )}
 
-                {showTabs && activeTab === 'ringkasan' ? (
-                    <div
-                        key="ringkasan"
-                        role="tabpanel"
-                        id="analysis-panel-ringkasan"
-                        className={`${tabPanelClass} space-y-5`}
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                        key={showTabs ? activeTab : 'static'}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
                     >
-                        {chartPanel}
-                        {summaryLists}
-                    </div>
-                ) : (
-                    <div
-                        key={showTabs ? 'daftar' : 'form-tabel'}
-                        role={showTabs ? 'tabpanel' : undefined}
-                        id={showTabs ? 'analysis-panel-daftar' : undefined}
-                        className={
-                            showTabs
-                                ? `${tabPanelClass} space-y-5`
-                                : 'space-y-5'
-                        }
-                    >
+                        {showTabs && activeTab === 'ringkasan' ? (
+                            <div
+                                role="tabpanel"
+                                id="analysis-panel-ringkasan"
+                                className={`${tabPanelClass} space-y-5`}
+                            >
+                                {chartPanel}
+                                {summaryLists}
+                            </div>
+                        ) : (
+                            <div
+                                role={showTabs ? 'tabpanel' : undefined}
+                                id={showTabs ? 'analysis-panel-daftar' : undefined}
+                                className={
+                                    showTabs
+                                        ? `${tabPanelClass} space-y-5`
+                                        : 'space-y-5'
+                                }
+                            >
                         {own && chartPanel}
 
                         {!own && (
@@ -1846,8 +1849,10 @@ export default function DevelopmentAnalysis({
                                 )}
                             </>
                         )}
-                    </div>
-                )}
+                            </div>
+                        )}
+                    </motion.div>
+                </AnimatePresence>
             </CardContent>
 
             <ParticipantDetailDialog

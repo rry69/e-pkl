@@ -10,6 +10,7 @@ use App\Http\Requests\Placements\SubmitPlacementRequest;
 use App\Http\Requests\Placements\UpdatePlacementRequest;
 use App\Models\AcademicYear;
 use App\Models\JournalTarget;
+use App\Models\MasterDataAudit;
 use App\Models\Place;
 use App\Models\Placement;
 use App\Models\Student;
@@ -19,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,24 +36,109 @@ class PlacementController extends Controller
             ? Placement::query()
             : Placement::query()->where(fn ($query) => $query
                 ->where('status', 'diajukan')->orWhere('teacher_id', $user->id));
-        $activeYear = AcademicYear::query()->where('is_active', true)->first();
-        $placements = $placementQuery->with(['student', 'place', 'teacher', 'supervisor', 'academicYear'])->latest()->get();
+        if ($search = $request->input('search')) {
+            $placementQuery->where(function ($q) use ($search) {
+                $q->whereHas('student', fn ($s) => $s->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('place', fn ($p) => $p->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if (in_array($request->input('status'), ['diajukan', 'aktif', 'ditolak', 'ditarik', 'selesai'], true)) {
+            $placementQuery->where('status', $request->input('status'));
+        }
+
+        if ($academicYearId = $request->input('academic_year_id')) {
+            $placementQuery->where('academic_year_id', $academicYearId);
+        }
+
+        $activeYearId = AcademicYear::query()->where('is_active', true)->value('id');
+        $placements = $placementQuery
+            ->select(['id', 'student_id', 'place_id', 'teacher_id', 'supervisor_id', 'academic_year_id', 'status', 'start_date', 'end_date', 'note', 'decision_note', 'created_at', 'updated_at'])
+            ->with([
+                'student:id,name,user_id',
+                'student.user:id,profile_photo_path',
+                'place:id,name,quota',
+                'teacher:id,name',
+                'supervisor:id,name',
+                'academicYear:id,name',
+            ])
+            ->latest()->latest('id')->paginate(15)->withQueryString();
+
+        $placements->through(function ($placement) {
+            $student = $placement->student;
+            if ($student !== null) {
+                $student->setAttribute('avatar', $student->user?->profile_photo_path ? Storage::disk('public')->url($student->user->profile_photo_path) : null);
+            }
+
+            return $placement;
+        });
+
+        // One grouped count instead of four separate COUNT queries. Kept in a closure
+        // (below) so partial reloads that don't ask for stats skip it entirely.
 
         return Inertia::render('placements/index', [
             'placements' => $placements,
-            'journalTargets' => JournalTarget::whereIn('placement_id', $placements->pluck('id'))->pluck('target', 'placement_id'),
-            'students' => Student::with('academicYear')->orderBy('name')->get(['id', 'name', 'academic_year_id']),
-            'places' => Place::query()->where('is_active', true)->orderBy('name')->get()
+            'stats' => function () use ($activeYearId) {
+                $counts = Placement::query()
+                    ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
+                    ->selectRaw('status, COUNT(*) as aggregate')
+                    ->groupBy('status')
+                    ->pluck('aggregate', 'status');
+
+                // Real monthly counts (last 6 months incl. current) for the KPI sparklines.
+                $months = collect(range(0, 5))->map(fn ($i) => now()->subMonths(5 - $i)->format('Y-m'));
+
+                $recent = Placement::query()
+                    ->when($activeYearId, fn ($q) => $q->where('academic_year_id', $activeYearId))
+                    ->where('created_at', '>=', now()->subMonths(5)->startOfMonth())
+                    ->get(['status', 'created_at']);
+
+                $trend = fn (array $statuses) => $months
+                    ->map(fn ($month) => $recent
+                        ->whereIn('status', $statuses)
+                        ->filter(fn ($row) => $row->created_at->format('Y-m') === $month)
+                        ->count())
+                    ->all();
+
+                return [
+                    'diajukan' => (int) ($counts['diajukan'] ?? 0),
+                    'aktif' => (int) ($counts['aktif'] ?? 0),
+                    'selesai' => (int) ($counts['selesai'] ?? 0),
+                    'ditolak' => (int) ($counts['ditolak'] ?? 0) + (int) ($counts['ditarik'] ?? 0),
+                    'trends' => [
+                        'diajukan' => $trend(['diajukan']),
+                        'aktif' => $trend(['aktif']),
+                        'selesai' => $trend(['selesai']),
+                        'ditolak' => $trend(['ditolak', 'ditarik']),
+                    ],
+                ];
+            },
+            'filters' => [
+                'search' => $request->input('search', ''),
+                'status' => $request->input('status', ''),
+                'academic_year_id' => $request->input('academic_year_id', ''),
+            ],
+            // Dialog option lists are closures: partial reloads (search/filter/pagination)
+            // skip them entirely instead of re-querying unrelated data on every keystroke.
+            'academicYears' => fn () => AcademicYear::query()->orderByDesc('id')->get(['id', 'name']),
+            'journalTargets' => fn () => JournalTarget::whereIn('placement_id', $placements->getCollection()->pluck('id'))->pluck('target', 'placement_id'),
+            'students' => fn () => Student::query()->orderBy('name')->get(['id', 'name', 'academic_year_id']),
+            'places' => fn () => Place::query()
+                ->where('is_active', true)
+                ->select(['id', 'name', 'quota'])
+                ->withCount(['placements as taken_count' => fn ($q) => $q
+                    ->when($activeYearId, fn ($sub) => $sub->where('academic_year_id', $activeYearId))
+                    ->whereIn('status', ['aktif', 'selesai'])])
+                ->orderBy('name')
+                ->get()
                 ->map(fn (Place $place) => [
                     'id' => $place->id,
                     'name' => $place->name,
                     'quota' => $place->quota,
-                    'remaining_quota' => max(0, $place->quota - $place->placements()
-                        ->when($activeYear, fn ($query) => $query->where('academic_year_id', $activeYear->id))
-                        ->whereIn('status', ['aktif', 'selesai'])->count()),
+                    'remaining_quota' => max(0, $place->quota - (int) $place->taken_count),
                 ])->values(),
-            'teachers' => User::role('guru')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'supervisors' => User::role('pembimbing_lapangan')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'place_id']),
+            'teachers' => fn () => User::role('guru')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'supervisors' => fn () => User::role('pembimbing_lapangan')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'place_id']),
             'canApprove' => (bool) $user->can('placements.approve'),
             'canManage' => (bool) $user->can('placements.manage'),
             'canManageTarget' => (bool) $user->can('journal_targets.manage'),
@@ -96,7 +183,7 @@ class PlacementController extends Controller
     {
         $data = $request->validated();
         $student = Student::findOrFail((int) $data['student_id']);
-        $placement = $this->createPlacement($student, $data);
+        $placement = $this->createPlacement($student, $data, $request->user()?->id);
         $placement->loadMissing(['student.user', 'place']);
 
         $approvers = User::permission('placements.approve')->where('is_active', true)->get();
@@ -129,7 +216,7 @@ class PlacementController extends Controller
     {
         $student = $request->user()->student;
         abort_if($student === null, 404);
-        $placement = $this->createPlacement($student, $request->validated());
+        $placement = $this->createPlacement($student, $request->validated(), $request->user()?->id);
         $placement->loadMissing('place');
 
         $approvers = User::permission('placements.approve')->where('is_active', true)->get();
@@ -157,6 +244,7 @@ class PlacementController extends Controller
             'decided_at' => now(),
             'decision_note' => 'Ditarik oleh peserta.',
         ]);
+        MasterDataAudit::record('placement', $placement->id, $request->user()->id, 'withdraw', ['status' => 'diajukan'], ['status' => 'ditarik']);
 
         $placement->loadMissing(['student', 'place']);
         $approvers = User::permission('placements.approve')->where('is_active', true)->get();
@@ -192,10 +280,12 @@ class PlacementController extends Controller
                 throw ValidationException::withMessages(['place_id' => 'Kuota tempat magang sudah penuh.']);
             }
 
+            $before = ['status' => $placement->status->value, 'teacher_id' => $placement->teacher_id, 'supervisor_id' => $placement->supervisor_id];
             $placement->update([
                 ...$request->safe()->only(['teacher_id', 'supervisor_id', 'decision_note']),
                 'status' => 'aktif', 'decided_by' => $request->user()->id, 'decided_at' => now(),
             ]);
+            MasterDataAudit::record('placement', $placement->id, $request->user()->id, 'approve', $before, ['status' => $placement->status->value, 'teacher_id' => $placement->teacher_id, 'supervisor_id' => $placement->supervisor_id]);
         });
 
         $placement->refresh()->load(['student.user', 'place', 'teacher', 'supervisor']);
@@ -244,6 +334,7 @@ class PlacementController extends Controller
             'status' => 'ditolak', 'decision_note' => $request->validated('decision_note'),
             'decided_by' => $request->user()->id, 'decided_at' => now(),
         ]);
+        MasterDataAudit::record('placement', $placement->id, $request->user()->id, 'reject', ['status' => 'diajukan'], ['status' => 'ditolak', 'decision_note' => $placement->decision_note]);
 
         $placement->loadMissing(['student.user', 'place']);
         $note = $placement->decision_note ? " Catatan: {$placement->decision_note}" : '';
@@ -266,6 +357,7 @@ class PlacementController extends Controller
         abort_unless($request->user()->can('placements.manage') || $placement->teacher_id === $request->user()->id, 403);
         abort_unless($placement->status === PlacementStatus::Aktif, 422);
         $placement->update(['status' => 'selesai']);
+        MasterDataAudit::record('placement', $placement->id, $request->user()->id, 'complete', ['status' => 'aktif'], ['status' => 'selesai']);
 
         $placement->loadMissing(['student.user', 'place', 'teacher', 'supervisor']);
         $actor = $request->user();
@@ -327,6 +419,7 @@ class PlacementController extends Controller
         if ($changed) {
             $actor = $request->user();
             $stamp = now()->format('YmdHisu');
+            MasterDataAudit::record('placement', $placement->id, $actor->id, 'update', $before, ['start_date' => $placement->start_date->toDateString(), 'end_date' => $placement->end_date->toDateString(), 'teacher_id' => $placement->teacher_id, 'supervisor_id' => $placement->supervisor_id]);
             $body = "Detail penempatan PKL {$placement->student->name} di {$placement->place->name} telah diperbarui.";
 
             Notifier::sendMany(
@@ -365,9 +458,9 @@ class PlacementController extends Controller
     }
 
     /** @param array<string, mixed> $data */
-    private function createPlacement(Student $student, array $data): Placement
+    private function createPlacement(Student $student, array $data, ?int $userId = null): Placement
     {
-        return DB::transaction(function () use ($student, $data): Placement {
+        return DB::transaction(function () use ($student, $data, $userId): Placement {
             $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
             $year = $student->academicYear;
             $place = Place::whereKey($data['place_id'])->lockForUpdate()->firstOrFail();
@@ -387,7 +480,7 @@ class PlacementController extends Controller
                 throw ValidationException::withMessages(['place_id' => 'Kuota tempat magang sudah penuh.']);
             }
 
-            return $student->placements()->create([
+            $placement = $student->placements()->create([
                 'place_id' => $place->id,
                 'academic_year_id' => $year->id,
                 'status' => 'diajukan',
@@ -395,6 +488,9 @@ class PlacementController extends Controller
                 'end_date' => $data['end_date'],
                 'note' => $data['note'] ?? null,
             ]);
+            MasterDataAudit::record('placement', $placement->id, $userId, 'create', [], ['student_id' => $placement->student_id, 'place_id' => $placement->place_id, 'academic_year_id' => $placement->academic_year_id, 'status' => $placement->status->value, 'start_date' => $placement->start_date->toDateString(), 'end_date' => $placement->end_date->toDateString()]);
+
+            return $placement;
         });
     }
 }

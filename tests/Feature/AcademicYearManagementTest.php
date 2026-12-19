@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Major;
+use App\Models\MasterDataAudit;
 use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
@@ -271,6 +272,82 @@ class AcademicYearManagementTest extends TestCase
         $this->assertSame('2026-06-30', $year->start_date->format('Y-m-d'));
         $this->assertSame('2027-06-29', $year->end_date->format('Y-m-d'));
         $this->assertFalse($active->fresh()->is_active);
+    }
+
+    public function test_reopen_requires_reason_and_records_it(): void
+    {
+        $admin = $this->admin();
+        $year = AcademicYear::factory()->create([
+            'name' => '2025/2026',
+            'archived_at' => now(),
+            'archived_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('academic-years.reopen', $year), [])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertNotNull($year->fresh()->archived_at);
+
+        $this->actingAs($admin)
+            ->patch(route('academic-years.reopen', $year), ['reason' => 'Koreksi tanggal periode.'])
+            ->assertRedirect(route('academic-years.index'));
+
+        $this->assertNull($year->fresh()->archived_at);
+
+        $audit = MasterDataAudit::where('entity_type', 'academic_year')
+            ->where('entity_id', $year->id)
+            ->where('action', 'reopen')
+            ->first();
+
+        $this->assertNotNull($audit);
+        $this->assertSame('Koreksi tanggal periode.', $audit->reason);
+    }
+
+    public function test_archived_year_cannot_be_deleted(): void
+    {
+        $admin = $this->admin();
+        $year = AcademicYear::factory()->create([
+            'name' => '2024/2025',
+            'archived_at' => now(),
+            'archived_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('academic-years.destroy', $year))
+            ->assertRedirect(route('academic-years.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('academic_years', ['id' => $year->id]);
+    }
+
+    public function test_year_update_writes_audit_with_old_and_new_values(): void
+    {
+        $admin = $this->admin();
+        $year = AcademicYear::factory()->create([
+            'name' => '2026/2027',
+            'start_date' => '2026-07-01',
+            'end_date' => '2027-06-30',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('academic-years.update', $year), [
+                'name' => '2026/2027',
+                'start_date' => '2026-07-15',
+                'end_date' => '2027-06-30',
+                'is_active' => false,
+            ])
+            ->assertRedirect(route('academic-years.index'));
+
+        $audit = MasterDataAudit::where('entity_type', 'academic_year')
+            ->where('entity_id', $year->id)
+            ->where('action', 'update')
+            ->first();
+
+        $this->assertNotNull($audit);
+        $this->assertSame('2026-07-01', $audit->old_values['start_date']);
+        $this->assertSame('2026-07-15', $audit->new_values['start_date']);
     }
 
     private function admin(): User

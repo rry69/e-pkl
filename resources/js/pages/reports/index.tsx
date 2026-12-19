@@ -9,11 +9,10 @@ import {
     Download,
     X,
 } from 'lucide-react';
-import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
-import { KpiStatCell } from '@/components/kpi-stat-strip';
+import { KpiStatCard } from '@/components/kpi-stat-strip';
 import { UserAvatar } from '@/components/user-avatar';
 import {
     AlertDialog,
@@ -224,6 +223,22 @@ export default function ReportsIndex({
         filterState.end_date !== '' ||
         filterState.attendance_status !== '' ||
         filterState.journal_status !== '';
+    const finalizedPct =
+        summary.placements > 0
+            ? Math.round((summary.finalized / summary.placements) * 100)
+            : 0;
+    const needsAttentionPct =
+        summary.placements > 0
+            ? Math.round((summary.needs_attention / summary.placements) * 100)
+            : 0;
+    const withValidatedPct =
+        summary.placements > 0
+            ? Math.round(
+                  (rows.filter((row) => row.validated_journals > 0).length /
+                      summary.placements) *
+                      100,
+              )
+            : 0;
 
     const setField = (key: keyof FilterState) => (value: string) =>
         setFilterState((current) => ({ ...current, [key]: value }));
@@ -367,7 +382,7 @@ export default function ReportsIndex({
 
                 <form
                     onSubmit={submit}
-                    className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+                    className="grid gap-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5"
                 >
                     <h2 className="text-base font-semibold">
                         Filter &amp; ekspor
@@ -548,7 +563,7 @@ export default function ReportsIndex({
                                             duration: 0.25,
                                             delay: index * 0.04,
                                         }}
-                                        className="flex items-center gap-1 rounded-md border px-1 py-0.5"
+                                        className="flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1 py-0.5 text-foreground transition-colors hover:bg-muted/70"
                                     >
                                         <button
                                             type="button"
@@ -780,26 +795,24 @@ export default function ReportsIndex({
                                 <Button
                                     type="button"
                                     variant="default"
-                                    className="group relative gap-2 overflow-hidden"
+                                    className="gap-2"
                                     disabled={types.length === 0}
                                     onClick={() =>
                                         window.location.assign(downloadHref)
                                     }
                                 >
                                     <Download className="size-4" /> Unduh Excel
-                                    <ShineSweep />
                                 </Button>
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="group relative gap-2 overflow-hidden"
+                                    className="gap-2"
                                     disabled={types.length === 0}
                                     onClick={() =>
                                         window.location.assign(downloadPdfHref)
                                     }
                                 >
                                     <Download className="size-4" /> Unduh PDF
-                                    <ShineSweep />
                                 </Button>
                             </>
                         )}
@@ -809,7 +822,7 @@ export default function ReportsIndex({
                 {permissions.viewReport && (
                     <section
                         aria-label="Ringkasan hasil filter"
-                        className="overflow-hidden rounded-xl border bg-card shadow-xs"
+                        className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
                     >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 py-3 sm:px-6">
                             <h2 className="text-base font-semibold">
@@ -824,83 +837,149 @@ export default function ReportsIndex({
                                 <h3 className="px-4 pt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-6">
                                     Statistik &amp; capaian
                                 </h3>
-                                <dl className="mt-3 grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-                                    <KpiStatCell
+                                <div className="mt-3 grid grid-cols-2 gap-3 px-4 sm:px-6">
+                                    <KpiStatCard
                                         label="Penempatan"
+                                        tip={`Jumlah penempatan yang cocok dengan filter aktif (${summary.placements} penempatan). Grafik garis di bawah: nilai final setiap penempatan sesuai urutan tabel Ringkasan per penempatan; penempatan tanpa nilai final dihitung 0.`}
                                         value={summary.placements}
-                                        note="penempatan"
-                                        tip="Jumlah penempatan yang cocok dengan filter aktif."
+                                        unit="penempatan"
+                                        variant="sparkline"
+                                        bars={rows.map(
+                                            (row) => row.final?.display ?? 0,
+                                        )}
+                                        footerNote="sesuai filter aktif"
+                                        footerValue={`${finalizedPct}% nilai final`}
+                                        footerTone={
+                                            finalizedPct > 0 ? 'good' : 'muted'
+                                        }
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Hadir"
+                                        tip={`Total kehadiran tercatat pada penempatan yang difilter (${summary.hadir} check-in). Grafik bar di kanan: total kehadiran pada setiap penempatan sesuai urutan tabel.`}
                                         value={summary.hadir}
-                                        note="kehadiran"
-                                        tip="Total kehadiran tercatat pada penempatan yang difilter."
+                                        unit="kehadiran"
+                                        variant="bars"
+                                        bars={rows.map(
+                                            (row) => row.attendance.hadir,
+                                        )}
+                                        footerNote="check-in tercatat"
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Jurnal tervalidasi"
+                                        tip={`Jurnal yang sudah divalidasi pembimbing (${summary.validated_journals} jurnal). Bar proporsi di bawah menunjukkan ${withValidatedPct}% penempatan memiliki minimal satu jurnal tervalidasi.`}
                                         value={summary.validated_journals}
-                                        note="jurnal"
-                                        tip="Jurnal yang sudah divalidasi pembimbing."
+                                        unit="jurnal"
+                                        variant="share"
+                                        percent={withValidatedPct}
+                                        chartTone="good"
+                                        footerNote="punya jurnal tervalidasi"
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Nilai final"
+                                        tip={`Penempatan yang kedua komponen nilainya sudah final (${summary.finalized} penempatan). Cincin di kanan menunjukkan ${finalizedPct}% dari seluruh penempatan pada filter ini.`}
                                         value={summary.finalized}
-                                        note="penempatan"
-                                        tip="Penempatan yang kedua komponen nilainya sudah final."
+                                        unit="penempatan"
+                                        variant="donut"
+                                        percent={finalizedPct}
+                                        chartTone="good"
+                                        footerNote="kedua komponen final"
                                     />
-                                </dl>
+                                </div>
                             </div>
                             <div className="border-t pb-4 lg:border-t-0 lg:border-l">
                                 <h3 className="px-4 pt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-6">
                                     Perlu tindak lanjut
                                 </h3>
-                                <dl className="mt-3 grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-                                    <KpiStatCell
+                                <div className="mt-3 grid grid-cols-2 gap-3 px-4 sm:px-6">
+                                    <KpiStatCard
                                         label="Perlu perhatian"
+                                        tip={`Penempatan dengan setidaknya satu alasan perlu perhatian (${summary.needs_attention} penempatan). Bar proporsi di bawah menunjukkan ${needsAttentionPct}% dari seluruh penempatan pada filter ini.`}
                                         value={summary.needs_attention}
-                                        note="penempatan"
+                                        unit="penempatan"
+                                        variant="share"
+                                        percent={needsAttentionPct}
+                                        chartTone={
+                                            summary.needs_attention > 0
+                                                ? 'danger'
+                                                : 'muted'
+                                        }
                                         valueClass={
                                             summary.needs_attention > 0
                                                 ? 'text-rose-700 dark:text-rose-400'
                                                 : undefined
                                         }
-                                        tip="Penempatan dengan setidaknya satu alasan perlu perhatian."
+                                        footerNote="perlu tindak lanjut"
+                                        footerTone={
+                                            summary.needs_attention > 0
+                                                ? 'danger'
+                                                : 'muted'
+                                        }
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Terlambat"
+                                        tip={`Presensi masuk setelah jam yang ditentukan (${summary.terlambat} presensi). Grafik bar di kanan: presensi terlambat pada setiap penempatan sesuai urutan tabel.`}
                                         value={summary.terlambat}
-                                        note="presensi"
+                                        unit="presensi"
+                                        variant="bars"
+                                        bars={rows.map(
+                                            (row) => row.attendance.terlambat,
+                                        )}
                                         valueClass={
                                             summary.terlambat > 0
                                                 ? 'text-amber-700 dark:text-amber-400'
                                                 : undefined
                                         }
-                                        tip="Presensi masuk setelah jam yang ditentukan."
+                                        footerNote="check-in lewat jam masuk"
+                                        footerTone={
+                                            summary.terlambat > 0
+                                                ? 'warn'
+                                                : 'muted'
+                                        }
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Luar radius"
+                                        tip={`Presensi terdeteksi di luar radius lokasi PKL (${summary.luar_radius} presensi). Grafik garis di bawah: presensi luar radius pada setiap penempatan sesuai urutan tabel.`}
                                         value={summary.luar_radius}
-                                        note="presensi"
+                                        unit="presensi"
+                                        variant="sparkline"
+                                        bars={rows.map(
+                                            (row) => row.attendance.luar_radius,
+                                        )}
                                         valueClass={
                                             summary.luar_radius > 0
                                                 ? 'text-orange-700 dark:text-orange-400'
                                                 : undefined
                                         }
-                                        tip="Presensi terdeteksi di luar radius lokasi PKL."
+                                        footerNote="di luar radius PKL"
+                                        footerTone={
+                                            summary.luar_radius > 0
+                                                ? 'warn'
+                                                : 'muted'
+                                        }
                                     />
-                                    <KpiStatCell
+                                    <KpiStatCard
                                         label="Perlu koreksi"
+                                        tip={`Presensi yang menunggu koreksi (${summary.perlu_koreksi} presensi). Grafik bar di kanan: presensi perlu koreksi pada setiap penempatan sesuai urutan tabel.`}
                                         value={summary.perlu_koreksi}
-                                        note="presensi"
+                                        unit="presensi"
+                                        variant="bars"
+                                        bars={rows.map(
+                                            (row) =>
+                                                row.attendance.perlu_koreksi,
+                                        )}
                                         valueClass={
                                             summary.perlu_koreksi > 0
                                                 ? 'text-rose-700 dark:text-rose-400'
                                                 : undefined
                                         }
-                                        tip="Presensi yang menunggu koreksi."
+                                        footerNote="menunggu koreksi"
+                                        footerTone={
+                                            summary.perlu_koreksi > 0
+                                                ? 'danger'
+                                                : 'muted'
+                                        }
                                     />
-                                </dl>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -909,7 +988,7 @@ export default function ReportsIndex({
                 {permissions.viewReport && (
                     <section
                         aria-labelledby="reports-table-title"
-                        className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs"
+                        className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs"
                     >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 py-3 sm:px-6">
                             <h2
@@ -922,9 +1001,9 @@ export default function ReportsIndex({
                                 {rows.length} penempatan
                             </p>
                         </div>
-                        <div className="mx-4 my-4 overflow-x-auto rounded-lg border sm:mx-6">
+                        <div className="mx-4 my-4 overflow-x-auto rounded-lg border border-border sm:mx-6">
                             <Table className="min-w-[720px]">
-                                <TableHeader className="bg-muted/50">
+                                <TableHeader className="bg-muted/40">
                                     <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
                                         <TableHead
                                             scope="col"

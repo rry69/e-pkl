@@ -1,11 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import Counter from '@/components/animata/text/counter';
 import AppleActivityCard, {
     type ActivityData,
 } from '@/components/kokonutui/apple-activity-card';
-import SmoothTab from '@/components/kokonutui/smooth-tab';
+import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { Button } from '@/components/ui/button';
 import {
     Empty,
@@ -229,21 +229,18 @@ export default function ActionCenter({
             </CardHeader>
             <CardContent className="px-4 sm:px-6">
                 {showTabs && (
-                    <SmoothTab
-                        label={`Bagian ${own ? 'Kewajiban Saya' : 'Pusat Tindakan'}`}
-                        className="max-w-none [&>div]:justify-start"
-                        activeColor="bg-primary"
-                        activeTextColor="text-primary-foreground"
-                        showPanel={false}
-                        value={activeTab}
-                        onChange={(id) =>
-                            setActiveTab(id as 'ringkasan' | 'daftar')
-                        }
-                        items={[
-                            { id: 'ringkasan', title: 'Ringkasan' },
-                            { id: 'daftar', title: 'Daftar tindakan' },
-                        ]}
-                    />
+                    <div className="mb-4">
+                        <DashboardSegmentedToggle<'ringkasan' | 'daftar'>
+                            ariaLabel={`Bagian ${own ? 'Kewajiban Saya' : 'Pusat Tindakan'}`}
+                            value={activeTab}
+                            onChange={(id) => setActiveTab(id)}
+                            layoutId="action-center-subtab-indicator"
+                            items={[
+                                { id: 'ringkasan', label: 'Ringkasan' },
+                                { id: 'daftar', label: 'Daftar tindakan' },
+                            ]}
+                        />
+                    </div>
                 )}
 
                 {!hasItems ? (
@@ -259,31 +256,38 @@ export default function ActionCenter({
                             </EmptyDescription>
                         </EmptyHeader>
                     </Empty>
-                ) : activeTab === 'ringkasan' ? (
-                    <div
-                        key="ringkasan"
-                        role="tabpanel"
-                        id="action-center-panel-ringkasan"
-                        className={tabPanelClass}
-                    >
-                        {rings.length > 0 && (
-                            <div className="mt-2">
-                                <AppleActivityCard
-                                    title="Komposisi prioritas"
-                                    titleAs="h3"
-                                    activities={rings}
-                                    className="w-full max-w-none p-4 sm:p-6"
-                                />
-                            </div>
-                        )}
-                    </div>
                 ) : (
-                    <div
-                        key="daftar"
-                        role="tabpanel"
-                        id="action-center-panel-daftar"
-                        className={tabPanelClass}
-                    >
+                    <AnimatePresence mode="wait" initial={false}>
+                        <motion.div
+                            key={activeTab}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.18, ease: 'easeOut' }}
+                        >
+                            {activeTab === 'ringkasan' ? (
+                                <div
+                                    role="tabpanel"
+                                    id="action-center-panel-ringkasan"
+                                    className={tabPanelClass}
+                                >
+                                    {rings.length > 0 && (
+                                        <div className="mt-2">
+                                            <AppleActivityCard
+                                                title="Komposisi prioritas"
+                                                titleAs="h3"
+                                                activities={rings}
+                                                className="w-full max-w-none border-0 bg-transparent p-4 shadow-none sm:p-6"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div
+                                    role="tabpanel"
+                                    id="action-center-panel-daftar"
+                                    className={tabPanelClass}
+                                >
                         {groups.map((group) => {
                             const meta = priorityMeta[group.priority];
                             const groupTotal = group.items.reduce(
@@ -363,7 +367,10 @@ export default function ActionCenter({
                                 </section>
                             );
                         })}
-                    </div>
+                                </div>
+                            )}
+                        </motion.div>
+                    </AnimatePresence>
                 )}
             </CardContent>
         </Card>

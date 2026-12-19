@@ -104,12 +104,13 @@ class PlaceManagementTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('places/index')
-                ->has('places', 3)
-                ->where('places.0.name', 'Alpha')
-                ->where('places.0.is_active', true)
-                ->where('places.1.name', 'Zeta')
-                ->where('places.2.name', 'Beta')
-                ->where('places.2.is_active', false)
+                ->has('places.data', 3)
+                ->where('places.data.0.name', 'Alpha')
+                ->where('places.data.0.is_active', true)
+                ->where('places.data.1.name', 'Zeta')
+                ->where('places.data.2.name', 'Beta')
+                ->where('places.data.2.is_active', false)
+                ->where('places.data.0.supervisors_count', 0)
                 ->where('canManage', true)
             );
     }
@@ -183,8 +184,8 @@ class PlaceManagementTest extends TestCase
         $this->actingAs($admin)
             ->get(route('places.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('places.0.name', 'PT Nonaktif')
-                ->where('places.0.is_active', false)
+                ->where('places.data.0.name', 'PT Nonaktif')
+                ->where('places.data.0.is_active', false)
             );
     }
 
@@ -234,7 +235,7 @@ class PlaceManagementTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('places/index')
-                ->has('places', 1)
+                ->has('places.data', 1)
                 ->where('canManage', false)
             );
 
@@ -265,6 +266,32 @@ class PlaceManagementTest extends TestCase
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
+    public function test_active_place_with_active_placements_cannot_be_deactivated(): void
+    {
+        $admin = $this->admin();
+        $place = $this->createPlace(['name' => 'PT Ada Siswa', 'is_active' => true]);
+        $year = AcademicYear::factory()->create();
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+
+        Placement::create([
+            'student_id' => $student->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => 'aktif',
+            'start_date' => $year->start_date,
+            'end_date' => $year->end_date,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('places.update', $place), $this->payload([
+                'name' => 'PT Ada Siswa',
+                'is_active' => false,
+            ]))
+            ->assertSessionHas('error');
+
+        $this->assertTrue($place->fresh()->is_active);
+    }
+
     private function payload(array $overrides = []): array
     {
         return array_merge([

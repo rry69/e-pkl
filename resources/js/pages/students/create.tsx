@@ -71,8 +71,8 @@ export default function StudentsCreate({
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="rounded-xl border bg-card p-6 shadow-xs space-y-6">
-                        <div className="border-b pb-4">
+                    <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-xs">
+                        <div className="border-b border-border pb-4">
                             <h2 className="text-lg font-semibold flex items-center gap-2">
                                 <UserPlus className="size-5 text-primary" />
                                 Informasi Pribadi & Akun
@@ -147,7 +147,7 @@ export default function StudentsCreate({
                             </div>
                         </div>
 
-                        <div className="border-b pt-4 pb-2">
+                        <div className="border-b border-border pt-4 pb-2">
                             <h2 className="text-base font-semibold">Penempatan Akademik</h2>
                         </div>
 
@@ -213,7 +213,7 @@ export default function StudentsCreate({
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between rounded-lg border p-4 bg-muted/20">
+                        <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-4">
                             <div>
                                 <Label htmlFor="is_active" className="cursor-pointer font-medium">
                                     Status Akun Aktif

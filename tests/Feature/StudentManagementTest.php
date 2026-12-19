@@ -296,6 +296,73 @@ class StudentManagementTest extends TestCase
             );
     }
 
+    public function test_students_can_be_filtered_by_placement_status(): void
+    {
+        $admin = $this->admin();
+        $year = AcademicYear::factory()->create(['name' => '2026/2027', 'is_active' => true]);
+        $class = Classroom::create(['name' => 'XII RPL 1']);
+        $major = Major::create(['name' => 'RPL']);
+
+        $u1 = User::factory()->create(['username' => '101', 'name' => 'Siswa Unplaced']);
+        $s1 = Student::create([
+            'user_id' => $u1->id,
+            'academic_year_id' => $year->id,
+            'classroom_id' => $class->id,
+            'major_id' => $major->id,
+            'nisn' => '101',
+            'name' => 'Siswa Unplaced',
+            'gender' => 'L',
+        ]);
+
+        $u2 = User::factory()->create(['username' => '102', 'name' => 'Siswa Placed']);
+        $s2 = Student::create([
+            'user_id' => $u2->id,
+            'academic_year_id' => $year->id,
+            'classroom_id' => $class->id,
+            'major_id' => $major->id,
+            'nisn' => '102',
+            'name' => 'Siswa Placed',
+            'gender' => 'P',
+        ]);
+
+        $place = \App\Models\Place::create([
+            'name' => 'PT Mitra Sejahtera',
+            'address' => 'Jl. Mitra',
+            'quota' => 5,
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'radius_m' => 100,
+            'is_active' => true,
+        ]);
+
+        \App\Models\Placement::create([
+            'student_id' => $s2->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => 'aktif',
+            'start_date' => '2026-07-01',
+            'end_date' => '2026-12-31',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('students.index', ['placement_status' => 'belum_ditempatkan']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('students/index')
+                ->has('students.data', 1)
+                ->where('students.data.0.nisn', '101')
+            );
+
+        $this->actingAs($admin)
+            ->get(route('students.index', ['placement_status' => 'aktif']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('students/index')
+                ->has('students.data', 1)
+                ->where('students.data.0.nisn', '102')
+            );
+    }
+
     private function admin(): User
     {
         $admin = User::factory()->create();

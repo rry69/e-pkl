@@ -3,9 +3,15 @@ import { RoleForm, type PermissionGroups } from '@/components/role-form';
 
 type Props = {
     permissionGroups: PermissionGroups;
+    canManageSensitive?: boolean;
+    sensitivePermissions?: string[];
 };
 
-export default function RolesCreate({ permissionGroups }: Props) {
+export default function RolesCreate({
+    permissionGroups,
+    canManageSensitive = true,
+    sensitivePermissions = [],
+}: Props) {
     return (
         <>
             <Head title="Tambah peran" />
@@ -20,7 +26,11 @@ export default function RolesCreate({ permissionGroups }: Props) {
                     </p>
                 </div>
 
-                <RoleForm permissionGroups={permissionGroups} />
+                <RoleForm
+                    permissionGroups={permissionGroups}
+                    canManageSensitive={canManageSensitive}
+                    sensitivePermissions={sensitivePermissions}
+                />
             </div>
         </>
     );

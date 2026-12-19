@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Place;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -241,6 +243,175 @@ class UserManagementTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseHas('users', ['id' => $target->id]);
+    }
+
+    public function test_last_active_admin_can_not_be_deleted()
+    {
+        $admin = $this->admin();
+
+        $manager = User::factory()->create();
+        $managerRole = Role::create(['name' => 'user_manager', 'label' => 'User Manager', 'guard_name' => 'web']);
+        $managerRole->syncPermissions(['users.view', 'users.manage']);
+        $manager->assignRole($managerRole);
+
+        $this->actingAs($manager)
+            ->delete(route('users.destroy', $admin))
+            ->assertRedirect();
+
+        $this->actingAs($manager)
+            ->get(route('users.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->hasFlash('toast', ['type' => 'error', 'message' => 'Tidak dapat menghapus admin aktif terakhir.'])
+            );
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+
+        $inactiveAdmin = User::factory()->create(['is_active' => false]);
+        $inactiveAdmin->assignRole('admin');
+
+        $this->actingAs($manager)
+            ->delete(route('users.destroy', $admin))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_non_admin_can_not_assign_admin_role_when_creating_or_updating_user()
+    {
+        $manager = User::factory()->create();
+        $managerRole = Role::create(['name' => 'user_manager', 'label' => 'User Manager', 'guard_name' => 'web']);
+        $managerRole->syncPermissions(['users.view', 'users.manage']);
+        $manager->assignRole($managerRole);
+
+        $this->actingAs($manager)
+            ->post(route('users.store'), [
+                'name' => 'Admin Baru',
+                'username' => 'admin.baru',
+                'email' => 'adminbaru@example.com',
+                'role' => 'admin',
+                'is_active' => true,
+                'password_mode' => 'manual',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['username' => 'admin.baru']);
+
+        $targetUser = User::factory()->create();
+        $targetUser->assignRole('guru');
+
+        $this->actingAs($manager)
+            ->patch(route('users.update', $targetUser), [
+                'name' => $targetUser->name,
+                'username' => $targetUser->username,
+                'email' => $targetUser->email,
+                'role' => 'admin',
+                'is_active' => true,
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertFalse($targetUser->fresh()->hasRole('admin'));
+    }
+
+    public function test_admins_can_toggle_user_status_successfully(): void
+    {
+        $admin = $this->admin();
+        $target = User::factory()->create(['is_active' => true]);
+        $target->assignRole('guru');
+
+        $this->actingAs($admin)
+            ->patch(route('users.toggle-status', $target))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertFalse($target->fresh()->is_active);
+        $this->assertDatabaseHas('master_data_audits', [
+            'entity_type' => 'user',
+            'entity_id' => $target->id,
+            'action' => 'update',
+            'reason' => 'Akun dinonaktifkan',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('users.toggle-status', $target))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertTrue($target->fresh()->is_active);
+        $this->assertDatabaseHas('master_data_audits', [
+            'entity_type' => 'user',
+            'entity_id' => $target->id,
+            'action' => 'update',
+            'reason' => 'Akun diaktifkan',
+        ]);
+    }
+
+    public function test_admins_cannot_deactivate_themselves(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->patch(route('users.toggle-status', $admin))
+            ->assertSessionHasErrors('is_active');
+
+        $this->assertTrue($admin->fresh()->is_active);
+    }
+
+    public function test_last_active_admin_cannot_be_deactivated(): void
+    {
+        $admin = $this->admin();
+
+        $manager = User::factory()->create();
+        $managerRole = Role::create(['name' => 'user_manager', 'label' => 'User Manager', 'guard_name' => 'web']);
+        $managerRole->syncPermissions(['users.view', 'users.manage']);
+        $manager->assignRole($managerRole);
+
+        $this->actingAs($manager)
+            ->patch(route('users.toggle-status', $admin))
+            ->assertSessionHasErrors('is_active');
+
+        $this->assertTrue($admin->fresh()->is_active);
+
+        $otherAdmin = User::factory()->create(['is_active' => true]);
+        $otherAdmin->assignRole('admin');
+
+        $this->actingAs($manager)
+            ->patch(route('users.toggle-status', $admin))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertFalse($admin->fresh()->is_active);
+    }
+
+    public function test_sessions_and_tokens_are_revoked_when_user_is_deactivated(): void
+    {
+        $admin = $this->admin();
+        $target = User::factory()->create([
+            'is_active' => true,
+            'remember_token' => 'secret_token_123',
+        ]);
+        $target->assignRole('guru');
+
+        DB::table('sessions')->insert([
+            'id' => 'dummy_session_id',
+            'user_id' => $target->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => base64_encode('data'),
+            'last_activity' => time(),
+        ]);
+
+        $this->assertDatabaseHas('sessions', ['user_id' => $target->id]);
+
+        $this->actingAs($admin)
+            ->patch(route('users.toggle-status', $target))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertFalse($target->fresh()->is_active);
+        $this->assertNull($target->fresh()->remember_token);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $target->id]);
     }
 
     private function admin(): User

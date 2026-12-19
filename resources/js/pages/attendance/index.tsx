@@ -246,7 +246,7 @@ export default function AttendanceIndex({
         return (
             <>
                 <Head title="Absensi Magang" />
-                <div className="mx-auto max-w-4xl p-6">
+                <div className="w-full p-4 sm:p-6">
                     <Card>
                         <CardHeader>
                             <CardTitle>Absensi Peserta PKL</CardTitle>
@@ -264,7 +264,7 @@ export default function AttendanceIndex({
     return (
         <>
             <Head title="Absensi Magang" />
-            <div className="mx-auto max-w-5xl space-y-6 p-6">
+            <div className="w-full flex-1 space-y-6 p-4 sm:p-6">
                 {/* Header Info Tempat & Jendela */}
                 <div className="grid gap-4 md:grid-cols-3">
                     <Card className="md:col-span-2">

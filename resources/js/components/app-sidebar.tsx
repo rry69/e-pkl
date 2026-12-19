@@ -36,7 +36,7 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can('majors.manage')
+        ...(can('majors.view') || can('majors.manage')
             ? [
                   {
                       title: 'Master Jurusan',
@@ -44,7 +44,7 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can('classes.manage')
+        ...(can('classes.view') || can('classes.manage')
             ? [
                   {
                       title: 'Master Kelas',
@@ -107,7 +107,7 @@ export function AppSidebar() {
               ]
             : []),
         ...((can('journals.review') || can('journals.comment')) &&
-            (roleName === 'guru' || roleName === 'pembimbing_lapangan')
+        (roleName === 'guru' || roleName === 'pembimbing_lapangan')
             ? [
                   {
                       title: 'Review Jurnal',
@@ -149,6 +149,14 @@ export function AppSidebar() {
                   {
                       title: 'Peran & Hak Akses',
                       href: '/roles',
+                  },
+              ]
+            : []),
+        ...(can('audit_logs.view')
+            ? [
+                  {
+                      title: 'Log Aktivitas',
+                      href: '/audit-logs',
                   },
               ]
             : []),

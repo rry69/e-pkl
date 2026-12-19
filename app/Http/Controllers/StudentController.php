@@ -9,12 +9,14 @@ use App\Http\Requests\Students\UpdateStudentRequest;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Major;
+use App\Models\Placement;
 use App\Models\Student;
 use App\Support\Notifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,7 +28,16 @@ class StudentController extends Controller
         abort_unless($request->user()?->can('students.view'), 403);
 
         $query = Student::query()
-            ->with(['academicYear:id,name,is_active', 'classroom:id,name', 'major:id,name', 'user:id,username,email,is_active,must_change_password'])
+            ->select(['id', 'user_id', 'academic_year_id', 'classroom_id', 'major_id', 'nisn', 'nis', 'name', 'gender', 'phone'])
+            ->with([
+                'academicYear:id,name,is_active',
+                'classroom:id,name',
+                'major:id,name',
+                'user:id,username,email,is_active,must_change_password,profile_photo_path',
+                'placements' => fn ($q) => $q->select('id', 'student_id', 'place_id', 'teacher_id', 'supervisor_id', 'status', 'start_date', 'end_date')
+                    ->with(['place:id,name', 'teacher:id,name', 'supervisor:id,name'])
+                    ->latest('id'),
+            ])
             ->latest('id');
 
         if ($search = $request->input('search')) {
@@ -49,20 +60,99 @@ class StudentController extends Controller
             $query->where('major_id', $majorId);
         }
 
+        if ($placementStatus = $request->input('placement_status')) {
+            if ($placementStatus === 'belum_ditempatkan') {
+                $query->whereDoesntHave('placements', fn ($q) => $q->whereIn('status', ['diajukan', 'aktif', 'selesai']));
+            } elseif (in_array($placementStatus, ['aktif', 'diajukan', 'selesai'], true)) {
+                $query->whereHas('placements', fn ($q) => $q->where('status', $placementStatus));
+            } elseif ($placementStatus === 'ditolak') {
+                $query->whereHas('placements', fn ($q) => $q->whereIn('status', ['ditolak', 'ditarik']));
+            }
+        }
+
         $students = $query->paginate(15)->withQueryString();
+
+        $students->through(function ($student) {
+            $student->setAttribute('avatar', $student->user?->profile_photo_path ? Storage::disk('public')->url($student->user->profile_photo_path) : null);
+
+            return $student;
+        });
+
+        $activeYearId = AcademicYear::where('is_active', true)->value('id');
+        $targetYearId = $academicYearId ?: $activeYearId;
 
         return Inertia::render('students/index', [
             'students' => $students,
+            'stats' => function () use ($targetYearId) {
+                $counts = [
+                    'diajukan' => Student::query()
+                        ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                        ->whereHas('placements', fn ($q) => $q->where('status', 'diajukan'))
+                        ->count(),
+                    'aktif' => Student::query()
+                        ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                        ->whereHas('placements', fn ($q) => $q->where('status', 'aktif'))
+                        ->count(),
+                    'selesai' => Student::query()
+                        ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                        ->whereHas('placements', fn ($q) => $q->where('status', 'selesai'))
+                        ->count(),
+                    'belum_ditempatkan' => Student::query()
+                        ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                        ->whereDoesntHave('placements', fn ($q) => $q->whereIn('status', ['diajukan', 'aktif', 'selesai']))
+                        ->count(),
+                ];
+
+                $months = collect(range(0, 5))->map(fn ($i) => now()->subMonths(5 - $i)->format('Y-m'));
+
+                $recentPlacements = Placement::query()
+                    ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                    ->where('created_at', '>=', now()->subMonths(5)->startOfMonth())
+                    ->get(['status', 'created_at']);
+
+                $trendPlacement = fn (string $status) => $months
+                    ->map(fn ($month) => $recentPlacements
+                        ->filter(fn ($row) => ($row->status instanceof \BackedEnum ? $row->status->value : (string) $row->status) === $status && $row->created_at?->format('Y-m') === $month)
+                        ->count())
+                    ->all();
+
+                $recentStudents = Student::query()
+                    ->when($targetYearId, fn ($q) => $q->where('academic_year_id', $targetYearId))
+                    ->where('created_at', '>=', now()->subMonths(5)->startOfMonth())
+                    ->get(['created_at']);
+
+                $trendBelum = $months
+                    ->map(fn ($month) => $recentStudents
+                        ->filter(fn ($row) => $row->created_at?->format('Y-m') === $month)
+                        ->count())
+                    ->all();
+
+                return [
+                    'belum_ditempatkan' => (int) $counts['belum_ditempatkan'],
+                    'diajukan' => (int) $counts['diajukan'],
+                    'aktif' => (int) $counts['aktif'],
+                    'selesai' => (int) $counts['selesai'],
+                    'trends' => [
+                        'belum_ditempatkan' => $trendBelum,
+                        'diajukan' => $trendPlacement('diajukan'),
+                        'aktif' => $trendPlacement('aktif'),
+                        'selesai' => $trendPlacement('selesai'),
+                    ],
+                ];
+            },
             'filters' => [
                 'search' => $request->input('search', ''),
                 'academic_year_id' => $request->input('academic_year_id', ''),
                 'classroom_id' => $request->input('classroom_id', ''),
                 'major_id' => $request->input('major_id', ''),
+                'placement_status' => $request->input('placement_status', ''),
             ],
-            'academicYears' => AcademicYear::select('id', 'name', 'is_active')->orderBy('name')->get(),
-            'classrooms' => Classroom::select('id', 'name', 'is_active')->orderBy('name')->get(),
-            'majors' => Major::select('id', 'name', 'is_active')->orderBy('name')->get(),
-            'defaultAcademicYearId' => $academicYearId ?: AcademicYear::where('is_active', true)->value('id'),
+            // Filter option lists are closures: partial reloads skip them (the client
+            // keeps the copies from the initial load) instead of re-querying per keystroke.
+            'academicYears' => fn () => AcademicYear::select('id', 'name', 'is_active')->orderBy('name')->get(),
+            'classrooms' => fn () => Classroom::select('id', 'name', 'is_active')->orderBy('name')->get(),
+            'majors' => fn () => Major::select('id', 'name', 'is_active')->orderBy('name')->get(),
+            'defaultAcademicYearId' => fn () => $academicYearId ?: AcademicYear::where('is_active', true)->value('id'),
             'importResult' => $request->session()->get('import_result'),
             'can' => [
                 'manage' => (bool) $request->user()->can('students.manage'),

@@ -191,7 +191,7 @@ export function StudentForm({
                 </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-4">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-4">
                 <div>
                     <Label htmlFor="is_active" className="cursor-pointer font-medium">
                         Status Akun Aktif

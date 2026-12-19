@@ -3,9 +3,9 @@
 namespace App\Http\Requests\Majors;
 
 use App\Models\Major;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreMajorRequest extends FormRequest
 {
@@ -14,13 +14,35 @@ class StoreMajorRequest extends FormRequest
         return $this->user()?->can('majors.manage') ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('name');
+
+        if (is_string($name)) {
+            $this->merge(['name' => trim(preg_replace('/\s+/u', ' ', $name) ?? '')]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100', Rule::unique(Major::class, 'name')],
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $exists = Major::query()
+                        ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim((string) $value))])
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('Nama jurusan sudah terdaftar.');
+                    }
+                },
+            ],
             'is_active' => ['boolean'],
         ];
     }
@@ -32,7 +54,6 @@ class StoreMajorRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama jurusan wajib diisi.',
-            'name.unique' => 'Nama jurusan sudah terdaftar.',
         ];
     }
 }

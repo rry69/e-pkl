@@ -35,8 +35,8 @@ export default function StudentsEdit({
                     </div>
                 </div>
 
-                <div className="space-y-6 rounded-xl border bg-card p-6 shadow-xs">
-                    <div className="flex items-center gap-2 border-b pb-4">
+                <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-xs">
+                    <div className="flex items-center gap-2 border-b border-border pb-4">
                         <UserCheck className="size-5 text-primary" />
                         <div>
                             <h2 className="text-lg font-semibold">Informasi Pribadi & Akun</h2>

@@ -267,6 +267,7 @@ export default function SmoothTab({
     const [uncontrolled, setUncontrolled] = useState(() =>
         indexOf(defaultTabId),
     );
+    const [activeHeight, setActiveHeight] = useState<number | null>(null);
     const selected =
         value === undefined
             ? clamp(uncontrolled, 0, Math.max(count - 1, 0))
@@ -367,6 +368,26 @@ export default function SmoothTab({
             observer.disconnect();
         };
     }, [count, paint, progress]);
+
+    // Only the selected panel may set the wrapper height. Every panel stays
+    // mounted for the slide, so in normal flow the tallest hidden panel
+    // stretched every tab and leaked scroll space below short content.
+    useLayoutEffect(() => {
+        if (!showPanel) {
+            return;
+        }
+        const panel = panelRefs.current[selected];
+        if (!panel) {
+            return;
+        }
+        const measure = () => {
+            setActiveHeight(panel.getBoundingClientRect().height);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(panel);
+        return () => observer.disconnect();
+    }, [count, selected, showPanel]);
 
     useEffect(() => {
         const unsubscribe = progress.on('change', paint);
@@ -529,9 +550,16 @@ export default function SmoothTab({
             </div>
 
             {showPanel && (
-                <div className="relative touch-pan-y overflow-hidden">
+                <div
+                    className="relative touch-pan-y overflow-hidden"
+                    style={
+                        activeHeight === null
+                            ? undefined
+                            : { height: activeHeight }
+                    }
+                >
                     <div
-                        className="flex will-change-transform"
+                        className="absolute inset-x-0 top-0 flex items-start will-change-transform"
                         ref={trackRef}
                         style={{
                             width: `${count * 100}%`,

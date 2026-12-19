@@ -628,8 +628,8 @@ export default function LiquidGauge({
             aria-valuenow={Math.round(value)}
             aria-valuetext={`${Math.round(value)}%, ${used} dari ${total} ${unit} tercatat`}
             className={cn(
-                'relative h-[22.5rem] w-72 touch-none overflow-hidden rounded-3xl border border-zinc-200 bg-white text-zinc-900 outline-none select-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100',
-                'focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950',
+                'relative h-[22.5rem] w-72 touch-none overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-sm outline-none select-none',
+                'focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background',
                 !readOnly &&
                     (dragging ? 'cursor-grabbing' : 'cursor-ns-resize'),
                 className,

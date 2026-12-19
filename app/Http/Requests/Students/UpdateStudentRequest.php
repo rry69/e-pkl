@@ -34,8 +34,8 @@ class UpdateStudentRequest extends FormRequest
             ],
             'nis' => ['nullable', 'string', 'max:20'],
             'academic_year_id' => ['required', Rule::exists('academic_years', 'id')],
-            'classroom_id' => ['required', Rule::exists('classrooms', 'id')],
-            'major_id' => ['required', Rule::exists('majors', 'id')],
+            'classroom_id' => ['required', Rule::exists('classrooms', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $student->classroom_id))],
+            'major_id' => ['required', Rule::exists('majors', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $student->major_id))],
             'gender' => ['required', Rule::in(['L', 'P'])],
             'phone' => ['nullable', 'string', 'max:25'],
             'is_active' => ['nullable', 'boolean'],
@@ -54,7 +54,9 @@ class UpdateStudentRequest extends FormRequest
             'nisn.regex' => 'NISN hanya boleh berisi angka.',
             'academic_year_id.required' => 'Tahun ajaran wajib dipilih.',
             'classroom_id.required' => 'Kelas wajib dipilih.',
+            'classroom_id.exists' => 'Kelas tidak valid atau nonaktif.',
             'major_id.required' => 'Jurusan wajib dipilih.',
+            'major_id.exists' => 'Jurusan tidak valid atau nonaktif.',
             'gender.required' => 'Jenis kelamin wajib dipilih.',
         ];
     }

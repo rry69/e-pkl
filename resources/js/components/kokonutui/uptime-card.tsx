@@ -253,7 +253,7 @@ const BAR_COLOR: Record<DayStatus, string> = {
   up: "bg-emerald-500 dark:bg-emerald-400",
   degraded: "bg-amber-400 dark:bg-amber-300",
   down: "bg-rose-500 dark:bg-rose-400",
-  none: "bg-zinc-200 dark:bg-zinc-800",
+  none: "bg-muted",
 };
 
 const STATUS_TEXT: Record<DayStatus, string> = {
@@ -549,7 +549,7 @@ export default function UptimeCard({
   return (
     <div
       className={cn(
-        "w-full max-w-xl select-none rounded-3xl border border-zinc-200 bg-white p-5 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100",
+        "w-full max-w-xl select-none rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm",
         className
       )}
     >
@@ -569,12 +569,12 @@ export default function UptimeCard({
       </div>
       <p
         aria-live="polite"
-        className="mt-1 truncate text-sm text-zinc-500 tabular-nums dark:text-zinc-400"
+        className="mt-1 truncate text-sm text-muted-foreground tabular-nums"
       >
         {summary}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className={cn("size-2.5 rounded-[2px]", BAR_COLOR.up)} />
           Tidak ada keterlambatan / anomali tercatat
@@ -595,7 +595,7 @@ export default function UptimeCard({
         aria-valuemin={1}
         aria-valuenow={(shown?.day ?? days - 1) + 1}
         aria-valuetext={summary}
-        className="mt-4 cursor-pointer touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-4 dark:focus-visible:ring-offset-zinc-950"
+        className="mt-4 cursor-pointer touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onBlur={() => {
           if (active !== null) {
             leave();
@@ -625,7 +625,7 @@ export default function UptimeCard({
           <div className={cn(row > 0 && "mt-3")} key={service.name}>
             <div className="mb-1.5 flex justify-between text-xs">
               <span className="font-medium">{service.name}</span>
-              <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
+              <span className="text-muted-foreground tabular-nums">
                 {uptimes[row].toFixed(2)}%
               </span>
             </div>
@@ -650,7 +650,7 @@ export default function UptimeCard({
             </div>
           </div>
         ))}
-        <div className="mt-2 flex justify-between text-xs text-zinc-400 dark:text-zinc-500">
+        <div className="mt-2 flex justify-between text-xs text-muted-foreground">
           <span>{days} hari lalu</span>
           <span>Hari ini</span>
         </div>
@@ -668,14 +668,14 @@ export default function UptimeCard({
       >
         <div className="overflow-hidden">
           {logTarget !== null && logService && (
-            <div className="mt-4 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-900">
+            <div className="mt-4 rounded-2xl border border-border bg-muted/40 p-4">
               <div className="flex items-center justify-between">
                 <p className="font-medium text-sm">
                   {formatDay(dateOf(logTarget.day))} · {logService.name}
                 </p>
                 <button
                   aria-label="Tutup detail"
-                  className="rounded-full p-1 text-zinc-500 outline-none transition-colors duration-150 ease-out hover:bg-zinc-200 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="rounded-full p-1 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => {
                     setPinned(null);
                     focusOn(null);
@@ -686,7 +686,7 @@ export default function UptimeCard({
                 </button>
               </div>
               {!logIncident ? (
-                <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Tidak ada keterlambatan atau anomali presensi yang tercatat
                   untuk {logService.name} pada tanggal ini.
                 </p>
@@ -704,17 +704,17 @@ export default function UptimeCard({
                       {STATUS_TEXT[logIncident.status]}
                     </span>
                     <span className="font-medium">{logService.name}</span>
-                    <span className="text-zinc-500 dark:text-zinc-400">
+                    <span className="text-muted-foreground">
                       {logIncident.title}
                     </span>
                   </p>
-                  <ol className="mt-2.5 ml-1 border-zinc-200 border-l dark:border-zinc-800">
+                  <ol className="mt-2.5 ml-1 border-border border-l">
                     {logIncident.updates.map((update) => (
                       <li
                         className="relative pb-2.5 pl-4 text-sm last:pb-0"
                         key={`${update.time}-${update.label}`}
                       >
-                        <span className="absolute top-[7px] -left-[3.5px] size-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500" />
+                        <span className="absolute top-[7px] -left-[3.5px] size-1.5 rounded-full bg-muted-foreground" />
                         <span className="font-medium">{update.label}</span>
                         {update.note && (
                           <span className="text-zinc-500 dark:text-zinc-400">

@@ -352,7 +352,7 @@ class PlacementManagementTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('placements/index')
-                ->has('placements', 1)
+                ->has('placements.data', 1)
                 ->has('students')
                 ->has('places')
                 ->has('teachers', 1)
@@ -378,6 +378,36 @@ class PlacementManagementTest extends TestCase
                 ->has('places', 1)
                 ->where('places.0.remaining_quota', 2)
                 ->where('canSubmit', true)
+            );
+    }
+
+    public function test_my_placement_dates_serialize_as_date_only(): void
+    {
+        $year = AcademicYear::factory()->active()->create([
+            'start_date' => '2026-06-30',
+            'end_date' => '2027-06-29',
+        ]);
+        $student = Student::factory()->create(['academic_year_id' => $year->id]);
+        $student->user->givePermissionTo('placements.apply');
+        $place = Place::factory()->create();
+
+        Placement::create([
+            'student_id' => $student->id,
+            'place_id' => $place->id,
+            'academic_year_id' => $year->id,
+            'status' => PlacementStatus::Diajukan,
+            'start_date' => '2026-07-01',
+            'end_date' => '2026-12-31',
+        ]);
+
+        $this->actingAs($student->user)->get(route('placements.mine'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('placements/my')
+                ->where('placement.start_date', '2026-07-01')
+                ->where('placement.end_date', '2026-12-31')
+                ->where('history.0.start_date', '2026-07-01')
+                ->where('history.0.end_date', '2026-12-31')
             );
     }
 

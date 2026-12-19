@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
@@ -42,6 +43,7 @@ Route::middleware('auth')->group(function () {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
         Route::patch('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
     });
@@ -58,6 +60,10 @@ Route::middleware('auth')->group(function () {
         Route::delete('roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
     });
 
+    Route::get('audit-logs', [AuditLogController::class, 'index'])
+        ->middleware('permission:audit_logs.view')
+        ->name('audit-logs.index');
+
     Route::get('academic-years', [AcademicYearController::class, 'index'])
         ->middleware('permission:academic_years.view')
         ->name('academic-years.index');
@@ -71,15 +77,21 @@ Route::middleware('auth')->group(function () {
         Route::delete('academic-years/{academicYear}', [AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
     });
 
+    Route::get('classrooms', [ClassroomController::class, 'index'])
+        ->middleware('permission:classes.view|classes.manage')
+        ->name('classrooms.index');
+
     Route::middleware('permission:classes.manage')->group(function () {
-        Route::get('classrooms', [ClassroomController::class, 'index'])->name('classrooms.index');
         Route::post('classrooms', [ClassroomController::class, 'store'])->name('classrooms.store');
         Route::patch('classrooms/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
         Route::delete('classrooms/{classroom}', [ClassroomController::class, 'destroy'])->name('classrooms.destroy');
     });
 
+    Route::get('majors', [MajorController::class, 'index'])
+        ->middleware('permission:majors.view|majors.manage')
+        ->name('majors.index');
+
     Route::middleware('permission:majors.manage')->group(function () {
-        Route::get('majors', [MajorController::class, 'index'])->name('majors.index');
         Route::post('majors', [MajorController::class, 'store'])->name('majors.store');
         Route::patch('majors/{major}', [MajorController::class, 'update'])->name('majors.update');
         Route::delete('majors/{major}', [MajorController::class, 'destroy'])->name('majors.destroy');
@@ -175,7 +187,7 @@ Route::middleware('auth')->group(function () {
     Route::post('journals/{journal}/comments', [JournalCommentController::class, 'store'])
         ->middleware('permission:journals.comment')->name('journals.comments.store');
     Route::patch('journals/{journal}/comments/{comment}', [JournalCommentController::class, 'update'])
-    ->middleware('permission:journals.comment')->name('journals.comments.update');
+        ->middleware('permission:journals.comment')->name('journals.comments.update');
     Route::get('journals/{journal}/photos/{index}', [JournalController::class, 'photo'])
         ->whereNumber('index')->name('journals.photo');
 

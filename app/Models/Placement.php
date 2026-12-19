@@ -58,8 +58,8 @@ class Placement extends Model
     {
         return [
             'status' => PlacementStatus::class,
-            'start_date' => 'date',
-            'end_date' => 'date',
+            'start_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
             'decided_at' => 'datetime',
         ];
     }

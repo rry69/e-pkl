@@ -261,7 +261,7 @@ function CircleProgress({
         {/* The track is the ring's hover target, so each ring only reacts
             over its own band. */}
         <circle
-          className="text-zinc-200/60 dark:text-zinc-800/60"
+          className="text-muted/60"
           cx={center}
           cy={center}
           fill="none"
@@ -386,7 +386,7 @@ function DetailedActivityInfo({
           }}
           onPointerLeave={() => onActive(null)}
         >
-          <span className="font-medium text-sm text-zinc-600 dark:text-zinc-400">
+          <span className="font-medium text-sm text-muted-foreground">
             {activity.label}
           </span>
           {/* The ring hues are too light for text on white, so light mode
@@ -411,7 +411,7 @@ function DetailedActivityInfo({
                 {activity.current}
               </span>
               /{activity.target}
-              <span className="ml-1 text-base text-zinc-600 dark:text-zinc-400">
+              <span className="ml-1 text-base text-muted-foreground">
                 {activity.unit}
               </span>
             </span>
@@ -452,8 +452,7 @@ export default function AppleActivityCard({
   return (
     <div
       className={cn(
-        "@container relative mx-auto w-full max-w-3xl rounded-3xl p-8",
-        "text-zinc-900 dark:text-white",
+        "@container relative mx-auto w-full max-w-3xl rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-sm",
         className
       )}
       ref={ref}
@@ -465,7 +464,7 @@ export default function AppleActivityCard({
             animate={
               inView ? { opacity: 1, transform: "translateY(0px)" } : undefined
             }
-            className="font-medium text-2xl text-zinc-900 dark:text-white"
+            className="font-semibold text-lg text-foreground tracking-tight sm:text-xl"
             initial={{ opacity: 0, transform: "translateY(-12px)" }}
             transition={{ duration: 0.5, ease: EASE_OUT }}
           >

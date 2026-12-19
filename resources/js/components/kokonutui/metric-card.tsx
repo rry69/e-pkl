@@ -37,10 +37,10 @@ const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 // Swatches for the breakdown, darkest first.
 const SWATCHES = [
-  "bg-zinc-900 dark:bg-zinc-100",
-  "bg-zinc-400 dark:bg-zinc-500",
-  "bg-zinc-200 dark:bg-zinc-700",
-  "bg-zinc-300 dark:bg-zinc-600",
+  "bg-foreground",
+  "bg-muted-foreground",
+  "bg-muted-foreground/60",
+  "bg-muted-foreground/30",
 ];
 
 export interface MetricPoint {
@@ -364,7 +364,7 @@ function Breakdown({
   // The charted segment takes the ink, so its swatch matches the line.
   const swatch = (i: number) => SWATCHES[focus === i ? 0 : i % SWATCHES.length];
   return (
-    <div className="mt-4 border-zinc-100 border-t pt-4 dark:border-zinc-900">
+    <div className="mt-4 border-t border-border pt-4">
       <div aria-hidden className="flex h-1.5 gap-0.5">
         {segments.map((name, i) => (
           <span
@@ -400,13 +400,13 @@ function Breakdown({
                 <span
                   className={cn("size-2 shrink-0 rounded-full", swatch(i))}
                 />
-                <span className="flex-1 truncate text-zinc-600 dark:text-zinc-300">
+                <span className="flex-1 truncate text-foreground">
                   {name}
                 </span>
                 <span className="font-medium tabular-nums">
                   {format(parts[i] ?? 0)}
                 </span>
-                <span className="w-10 text-right text-zinc-400 tabular-nums dark:text-zinc-500">
+                <span className="w-10 text-right text-muted-foreground tabular-nums">
                   {share.toFixed(0)}%
                 </span>
               </button>
@@ -650,26 +650,26 @@ export default function MetricCard({
   return (
     <div
       className={cn(
-        "w-full max-w-md select-none rounded-3xl border border-zinc-200 bg-white p-5 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100",
+        "w-full max-w-md select-none rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm",
         className
       )}
     >
       <div className="flex items-center justify-between gap-4">
-        <p className="truncate text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="truncate text-sm text-muted-foreground">
           {label}
           {focus !== null && (
-            <span className="text-zinc-900 dark:text-zinc-100">
+            <span className="text-foreground">
               {" "}
               · {segments[focus]}
             </span>
           )}
         </p>
         {periods.length > 1 && (
-        <div className="relative flex shrink-0 rounded-full bg-zinc-100 p-0.5 text-xs dark:bg-zinc-900">
+        <div className="relative flex shrink-0 rounded-full bg-muted p-0.5 text-xs">
           {/* One pill slides between the periods. */}
           <span
             aria-hidden
-            className="absolute top-0.5 bottom-0.5 left-0.5 w-10 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none dark:bg-zinc-700"
+            className="absolute top-0.5 bottom-0.5 left-0.5 w-10 rounded-full bg-background shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
             style={{ transform: `translateX(${periodIndex * 100}%)` }}
           />
           {periods.map((days) => (
@@ -678,8 +678,8 @@ export default function MetricCard({
               className={cn(
                 "relative w-10 rounded-full py-1 font-medium tabular-nums outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-zinc-400",
                 days === period
-                  ? "text-zinc-900 dark:text-zinc-50"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
               )}
               key={days}
               onClick={() => choosePeriod(days)}
@@ -711,7 +711,7 @@ export default function MetricCard({
         )}
         <span
           aria-live="polite"
-          className="truncate text-zinc-500 dark:text-zinc-400"
+          className="truncate text-muted-foreground"
         >
           {caption}
           {event && (
@@ -723,7 +723,7 @@ export default function MetricCard({
         </span>
         {ranged && (
           <button
-            className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs text-zinc-500 outline-none transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+            className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs text-zinc-500 outline-none transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground"
             onClick={clearRead}
             type="button"
           >
@@ -738,7 +738,7 @@ export default function MetricCard({
         aria-valuemin={1}
         aria-valuenow={span ? span.hi + 1 : info.current.length}
         aria-valuetext={valueText}
-        className="relative mt-5 h-32 cursor-crosshair touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-4 dark:focus-visible:ring-offset-zinc-950"
+        className="relative mt-5 h-32 cursor-crosshair touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onBlur={() => setCursor(null)}
         onKeyDown={handleKeyDown}
         onLostPointerCapture={release}
@@ -772,7 +772,7 @@ export default function MetricCard({
             </clipPath>
           </defs>
           <line
-            className="stroke-zinc-200 dark:stroke-zinc-800"
+            className="stroke-border"
             vectorEffect="non-scaling-stroke"
             x1={0}
             x2={W}
@@ -781,7 +781,7 @@ export default function MetricCard({
           />
           {info.before.length > 0 && (
             <path
-              className="fill-none stroke-zinc-300 dark:stroke-zinc-700"
+              className="fill-none stroke-border"
               d={info.paths.previous}
               ref={previousRef}
               strokeDasharray="3 4"
@@ -791,13 +791,13 @@ export default function MetricCard({
           )}
           {/* The area only fills the part being read. */}
           <path
-            className="fill-zinc-900/[0.05] dark:fill-zinc-100/[0.06]"
+            className="fill-foreground/[0.05]"
             clipPath={`url(#${clipId})`}
             d={toArea(info.paths.current)}
             ref={areaRef}
           />
           <path
-            className="fill-none stroke-zinc-900/25 dark:stroke-zinc-100/25"
+            className="fill-none stroke-foreground/25"
             d={info.paths.current}
             ref={currentDimRef}
             strokeLinecap="round"
@@ -805,7 +805,7 @@ export default function MetricCard({
             vectorEffect="non-scaling-stroke"
           />
           <path
-            className="fill-none stroke-zinc-900 dark:stroke-zinc-100"
+            className="fill-none stroke-foreground"
             clipPath={`url(#${clipId})`}
             d={info.paths.current}
             ref={currentRef}
@@ -823,7 +823,7 @@ export default function MetricCard({
             style={{ left: `${pct(e.at)}%` }}
           >
             <div className="absolute inset-y-0 left-0 border-orange-500/30 border-l border-dashed dark:border-orange-400/30" />
-            <div className="absolute bottom-0 left-1/2 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-orange-500 ring-2 ring-white dark:bg-orange-400 dark:ring-zinc-950" />
+            <div className="absolute bottom-0 left-1/2 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-orange-500 ring-2 ring-card dark:bg-orange-400 dark:ring-card" />
           </div>
         ))}
 
@@ -832,7 +832,7 @@ export default function MetricCard({
           [span.lo, span.hi].map((i) => (
             <div
               aria-hidden
-              className="pointer-events-none absolute top-0 bottom-0 w-px bg-zinc-300 dark:bg-zinc-700"
+              className="pointer-events-none absolute top-0 bottom-0 w-px bg-border"
               key={i}
               style={{ left: `${pct(i)}%` }}
             />
@@ -842,13 +842,13 @@ export default function MetricCard({
           <>
             <div
               aria-hidden
-              className="pointer-events-none absolute top-0 bottom-0 w-px bg-zinc-200 dark:bg-zinc-800"
+              className="pointer-events-none absolute top-0 bottom-0 w-px bg-border"
               style={{ left: `${pct(span.lo)}%` }}
             />
             {twin && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-zinc-300 bg-white dark:border-zinc-600 dark:bg-zinc-950"
+                className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-card"
                 style={{
                   left: `${pct(span.lo)}%`,
                   top: `${(yOf(info.norm(info.before[span.lo])) / H) * 100}%`,
@@ -857,7 +857,7 @@ export default function MetricCard({
             )}
             <div
               aria-hidden
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-900 ring-4 ring-white dark:bg-zinc-100 dark:ring-zinc-950"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-4 ring-card"
               style={{
                 left: `${pct(span.lo)}%`,
                 top: `${(yOf(info.norm(info.now[span.lo])) / H) * 100}%`,
@@ -870,18 +870,18 @@ export default function MetricCard({
         <div
           aria-hidden
           className={cn(
-            "pointer-events-none absolute right-0 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-900 ring-4 ring-white transition-[top,opacity] duration-[420ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none dark:bg-zinc-100 dark:ring-zinc-950",
+            "pointer-events-none absolute right-0 size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-4 ring-card transition-[top,opacity] duration-[420ms] ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none",
             span ? "opacity-0" : "opacity-100"
           )}
           style={{ top: `${(endY / H) * 100}%` }}
         />
       </div>
 
-      <div className="mt-2 flex justify-between text-xs text-zinc-400 tabular-nums dark:text-zinc-500">
+      <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
         <span>{firstDay ? formatShort(firstDay.date) : ""}</span>
         {info.before.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="h-px w-3 border-zinc-300 border-t border-dashed dark:border-zinc-700" />
+            <span className="h-px w-3 border-border border-t border-dashed" />
             Previous period
           </span>
         )}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Models\MasterDataAudit;
 use App\Models\Place;
 use App\Models\Role;
 use App\Models\User;
@@ -61,6 +62,13 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): RedirectResponse
     {
         $data = $request->validated();
+
+        if ($data['role'] === 'admin' && ! $request->user()?->hasRole('admin')) {
+            throw ValidationException::withMessages([
+                'role' => __('Hanya admin yang dapat menetapkan peran admin.'),
+            ]);
+        }
+
         $password = $data['password_mode'] === 'generate' ? Str::password(12) : $data['password'];
 
         $user = DB::transaction(function () use ($data, $password): User {
@@ -78,6 +86,15 @@ class UserController extends Controller
 
             return $user;
         });
+
+        $actorId = $request->user()?->id;
+        MasterDataAudit::record('user', $user->id, $actorId, 'create', [], [
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'role' => $data['role'],
+            'is_active' => $user->is_active,
+        ]);
 
         if ($user->is_active && $user->id !== $request->user()?->id) {
             Notifier::send(
@@ -144,6 +161,12 @@ class UserController extends Controller
             ]);
         }
 
+        if ($data['role'] === 'admin' && ! $request->user()?->hasRole('admin')) {
+            throw ValidationException::withMessages([
+                'role' => __('Hanya admin yang dapat menetapkan peran admin.'),
+            ]);
+        }
+
         $removesActiveAdmin = $user->is_active
             && $currentRole === 'admin'
             && ($data['role'] !== 'admin' || ! $data['is_active']);
@@ -153,6 +176,21 @@ class UserController extends Controller
                 'role' => __('Minimal harus ada satu admin aktif.'),
             ]);
         }
+
+        $oldValues = [
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'role' => $currentRole,
+            'is_active' => $user->is_active,
+        ];
+        $newValues = [
+            'name' => $data['name'],
+            'username' => $data['username'],
+            'email' => $data['email'] ?? null,
+            'role' => $data['role'],
+            'is_active' => (bool) $data['is_active'],
+        ];
 
         DB::transaction(function () use ($user, $data): void {
             $user->update([
@@ -170,9 +208,62 @@ class UserController extends Controller
             }
         });
 
+        $actorId = $request->user()?->id;
+        MasterDataAudit::record('user', $user->id, $actorId, 'update', $oldValues, $newValues);
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Akun diperbarui.')]);
 
         return to_route('users.index');
+    }
+
+    /**
+     * Quick toggle active status of a user.
+     */
+    public function toggleStatus(Request $request, User $user): RedirectResponse
+    {
+        if ($user->is($request->user())) {
+            session()->flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menonaktifkan akun sendiri.')]);
+            throw ValidationException::withMessages([
+                'is_active' => __('Tidak dapat menonaktifkan akun sendiri.'),
+            ]);
+        }
+
+        $newStatus = $request->has('is_active') ? $request->boolean('is_active') : ! $user->is_active;
+
+        if (! $newStatus && $user->hasRole('admin') && ! $this->hasOtherActiveAdmin($user)) {
+            session()->flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menonaktifkan admin aktif terakhir.')]);
+            throw ValidationException::withMessages([
+                'is_active' => __('Tidak dapat menonaktifkan admin aktif terakhir.'),
+            ]);
+        }
+
+        $oldStatus = $user->is_active;
+
+        DB::transaction(function () use ($user, $newStatus): void {
+            $user->update(['is_active' => $newStatus]);
+
+            if (! $newStatus) {
+                $this->revokeAccess($user);
+            }
+        });
+
+        $actorId = $request->user()?->id;
+        MasterDataAudit::record(
+            'user',
+            $user->id,
+            $actorId,
+            'update',
+            ['is_active' => $oldStatus],
+            ['is_active' => $newStatus],
+            $newStatus ? 'Akun diaktifkan' : 'Akun dinonaktifkan',
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $newStatus ? __('Akun berhasil diaktifkan.') : __('Akun berhasil dinonaktifkan.'),
+        ]);
+
+        return back(fallback: route('users.index'));
     }
 
     /**
@@ -196,6 +287,9 @@ class UserController extends Controller
 
             $this->revokeAccess($user);
         });
+
+        $actorId = $request->user()?->id;
+        MasterDataAudit::record('user', $user->id, $actorId, 'password_reset', [], ['must_change_password' => true], 'Password direset oleh admin');
 
         if ($user->is_active) {
             Notifier::send(
@@ -238,6 +332,12 @@ class UserController extends Controller
             return back();
         }
 
+        if ($user->hasRole('admin') && $user->is_active && ! $this->hasOtherActiveAdmin($user)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Tidak dapat menghapus admin aktif terakhir.')]);
+
+            return back();
+        }
+
         // Akun peserta yang berpenempatan tidak boleh dihapus: relasi
         // penempatan restriktif akan gagal di tengah jalan (FK 500).
         // Nonaktifkan akunnya sebagai gantinya.
@@ -247,7 +347,19 @@ class UserController extends Controller
             return back();
         }
 
+        $oldValues = [
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'role' => $user->getRoleNames()->first(),
+            'is_active' => $user->is_active,
+        ];
+        $userId = $user->id;
+        $actorId = $request->user()?->id;
+
         $user->delete();
+
+        MasterDataAudit::record('user', $userId, $actorId, 'delete', $oldValues, []);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pengguna berhasil dihapus.')]);
 

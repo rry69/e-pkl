@@ -18,17 +18,29 @@ export type RoleDetail = {
     name: string;
     label: string;
     permissions: string[];
+    is_system?: boolean;
+    users_count?: number;
 };
 
 type Props = {
     role?: RoleDetail;
     permissionGroups: PermissionGroups;
     locked?: boolean;
+    canManageSensitive?: boolean;
+    sensitivePermissions?: string[];
     onSuccess?: () => void;
     onCancel?: () => void;
 };
 
-export function RoleForm({ role, permissionGroups, locked = false, onSuccess, onCancel }: Props) {
+export function RoleForm({
+    role,
+    permissionGroups,
+    locked = false,
+    canManageSensitive = true,
+    sensitivePermissions = [],
+    onSuccess,
+    onCancel,
+}: Props) {
     const isEdit = role !== undefined;
 
     const form = useForm({
@@ -68,6 +80,24 @@ export function RoleForm({ role, permissionGroups, locked = false, onSuccess, on
                 </Alert>
             )}
 
+            {!locked && role?.is_system && (
+                <Alert>
+                    <AlertTitle>Peran sistem</AlertTitle>
+                    <AlertDescription>
+                        Perubahan hak akses langsung berlaku untuk semua
+                        pengguna peran ini dan dapat memengaruhi alur utama
+                        aplikasi.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {!locked && !canManageSensitive && (
+                <p className="text-xs text-muted-foreground">
+                    Izin sensitif (bertanda khusus admin) hanya dapat diubah
+                    oleh admin.
+                </p>
+            )}
+
             <div className="grid gap-2">
                 <Label htmlFor="label">Nama peran</Label>
                 <Input
@@ -100,35 +130,52 @@ export function RoleForm({ role, permissionGroups, locked = false, onSuccess, on
 
                 {Object.entries(permissionGroups).map(
                     ([group, permissions]) => (
-                        <div key={group} className="rounded-lg border p-4">
+                        <div key={group} className="rounded-lg border border-border bg-card p-4">
                             <p className="mb-3 text-sm font-medium">{group}</p>
                             <div className="grid gap-3 sm:grid-cols-2">
-                                {permissions.map((permission) => (
-                                    <div
-                                        key={permission.value}
-                                        className="flex items-start gap-3"
-                                    >
-                                        <Checkbox
-                                            id={permission.value}
-                                            checked={form.data.permissions.includes(
-                                                permission.value,
-                                            )}
-                                            onCheckedChange={(checked) =>
-                                                togglePermission(
-                                                    permission.value,
-                                                    checked === true,
-                                                )
-                                            }
-                                            disabled={locked}
-                                        />
-                                        <Label
-                                            htmlFor={permission.value}
-                                            className="font-normal"
+                                {permissions.map((permission) => {
+                                    const adminOnly =
+                                        !canManageSensitive &&
+                                        sensitivePermissions.includes(
+                                            permission.value,
+                                        );
+
+                                    return (
+                                        <div
+                                            key={permission.value}
+                                            className="flex items-start gap-3"
                                         >
-                                            {permission.label}
-                                        </Label>
-                                    </div>
-                                ))}
+                                            <Checkbox
+                                                id={permission.value}
+                                                checked={form.data.permissions.includes(
+                                                    permission.value,
+                                                )}
+                                                onCheckedChange={(checked) =>
+                                                    togglePermission(
+                                                        permission.value,
+                                                        checked === true,
+                                                    )
+                                                }
+                                                disabled={locked || adminOnly}
+                                            />
+                                            <Label
+                                                htmlFor={permission.value}
+                                                className={
+                                                    adminOnly
+                                                        ? 'font-normal text-muted-foreground'
+                                                        : 'font-normal'
+                                                }
+                                            >
+                                                {permission.label}
+                                                {adminOnly && (
+                                                    <span className="ml-1 text-xs text-muted-foreground">
+                                                        (khusus admin)
+                                                    </span>
+                                                )}
+                                            </Label>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     ),
@@ -154,16 +201,25 @@ export function RoleForm({ role, permissionGroups, locked = false, onSuccess, on
                             </Button>
                         )
                     )}
-                    {!locked && isEdit && role && role.name !== 'admin' && (
-                        <HoldButton
-                            variant="red"
-                            holdingLabel="Tahan..."
-                            completeLabel="Dihapus"
-                            onHoldComplete={() => router.delete(`/roles/${role.id}`)}
-                        >
-                            Hapus peran
-                        </HoldButton>
-                    )}
+                    {!locked &&
+                        isEdit &&
+                        role &&
+                        role.name !== 'admin' &&
+                        !role.is_system && (
+                            <HoldButton
+                                variant="red"
+                                holdingLabel="Tahan..."
+                                completeLabel="Dihapus"
+                                onHoldComplete={() =>
+                                    router.delete(`/roles/${role.id}`, {
+                                        preserveState: false,
+                                        onSuccess: () => onSuccess?.(),
+                                    })
+                                }
+                            >
+                                Hapus peran
+                            </HoldButton>
+                        )}
                 </div>
             )}
         </form>

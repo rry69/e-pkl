@@ -83,7 +83,7 @@ export function CreateUserDialog({
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
                         <div className="space-y-2">
-                            <Label htmlFor="create-user-name">Nama Lengkap *</Label>
+                            <Label htmlFor="create-user-name">Nama lengkap *</Label>
                             <Input
                                 id="create-user-name"
                                 placeholder="Contoh: Budi Santoso, M.Kom"
@@ -94,18 +94,7 @@ export function CreateUserDialog({
                             <InputError message={form.errors.name} />
                         </div>
 
-                        {form.data.role === "pembimbing_lapangan" && (
-                            <div className="space-y-2">
-                                <Label>Tempat Magang</Label>
-                                <Select value={form.data.place_id} onValueChange={(val) => form.setData("place_id", val)}>
-                                    <SelectTrigger><SelectValue placeholder="Pilih tempat magang" /></SelectTrigger>
-                                    <SelectContent>{places.filter((place) => place.is_active).map((place) => <SelectItem key={place.id} value={String(place.id)}>{place.name}</SelectItem>)}</SelectContent>
-                                </Select>
-                                <InputError message={form.errors.place_id} />
-                            </div>
-                        )}
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="create-user-username">Username *</Label>
                                 <Input
@@ -119,13 +108,13 @@ export function CreateUserDialog({
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="create-user-role">Peran Akun *</Label>
+                                <Label htmlFor="create-user-role">Peran akun *</Label>
                                 <Select
                                     value={form.data.role}
                                     onValueChange={(val) => form.setData("role", val)}
                                 >
                                     <SelectTrigger id="create-user-role">
-                                        <SelectValue placeholder="Pilih Peran" />
+                                        <SelectValue placeholder="Pilih peran" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {roles.map((r) => (
@@ -139,6 +128,17 @@ export function CreateUserDialog({
                             </div>
                         </div>
 
+                        {form.data.role === "pembimbing_lapangan" && (
+                            <div className="space-y-2">
+                                <Label htmlFor="create-user-place">Tempat magang</Label>
+                                <Select value={form.data.place_id} onValueChange={(val) => form.setData("place_id", val)}>
+                                    <SelectTrigger id="create-user-place"><SelectValue placeholder="Pilih tempat magang" /></SelectTrigger>
+                                    <SelectContent>{places.filter((place) => place.is_active).map((place) => <SelectItem key={place.id} value={String(place.id)}>{place.name}</SelectItem>)}</SelectContent>
+                                </Select>
+                                <InputError message={form.errors.place_id} />
+                            </div>
+                        )}
+
                         <div className="space-y-2">
                             <Label htmlFor="create-user-email">Email (Opsional)</Label>
                             <Input
@@ -151,7 +151,7 @@ export function CreateUserDialog({
                             <InputError message={form.errors.email} />
                         </div>
 
-                        <div className="rounded-lg border bg-muted/20 divide-y">
+                        <div className="rounded-lg border border-border bg-muted/20 divide-y divide-border">
                             <div className="flex items-center justify-between gap-4 p-4">
                                 <div className="space-y-0.5">
                                     <Label className="text-sm font-medium">

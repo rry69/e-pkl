@@ -257,7 +257,8 @@ class JournalManagementTest extends TestCase
             ->component('journals/index')
             ->where('isReadOnly', true)
             ->where('placement.id', $placement->id)
-            ->where('journals.data.0.id', $journal->id));
+            ->where('journals.data.0.id', $journal->id)
+            ->where('journals.data.0.date', $journal->date->toDateString()));
 
         $this->actingAs($user)->post('/journals', [
             'date' => today()->toDateString(), 'title' => 'Baru', 'description' => 'Deskripsi.',

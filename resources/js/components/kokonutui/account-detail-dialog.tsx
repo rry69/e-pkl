@@ -1,35 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import {
-    User,
-    KeyRound,
-    Copy,
-    Check,
-    Mail,
-    Shield,
-    Calendar,
-    School,
-    GraduationCap,
-    Phone,
-    IdCard,
-    CheckCircle2,
-    XCircle,
-} from "lucide-react";
 import {
     Dialog,
     DialogContent,
     DialogHeader,
     DialogTitle,
     DialogDescription,
+    DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/kokonutui/status-badge";
-import { cn } from "@/lib/utils";
+import { UserAvatar } from "@/components/user-avatar";
 
 export interface AccountDetailData {
     name: string;
+    avatar?: string | null;
     username: string;
     email?: string | null;
     role?: string | null;
@@ -45,6 +31,15 @@ export interface AccountDetailData {
     classroom?: string;
     major?: string;
     academic_year?: string;
+    placements?: Array<{
+        id: number;
+        status: string;
+        start_date?: string;
+        end_date?: string;
+        place?: { id: number; name: string };
+        teacher?: { id: number; name: string } | null;
+        supervisor?: { id: number; name: string } | null;
+    }>;
 }
 
 interface AccountDetailDialogProps {
@@ -72,55 +67,48 @@ export function AccountDetailDialog({
         }
     };
 
-    const initials = account.name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase();
-
     const isStudent = Boolean(account.nisn || account.classroom || account.major);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md p-0 overflow-hidden border-border/80 shadow-2xl rounded-2xl">
-                {/* Header dengan subtle gradient Kokonut UI */}
-                <div className="relative px-6 pt-6 pb-5 bg-gradient-to-b from-muted/60 via-muted/20 to-transparent border-b">
-                    <DialogHeader className="space-y-1">
-                        <div className="flex items-center gap-3.5">
-                            <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold text-base shadow-md shadow-emerald-500/20 ring-2 ring-emerald-500/20">
-                                {initials || <User className="size-6" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                                <DialogTitle className="text-lg font-bold tracking-tight truncate">
+            <DialogContent className="max-w-md p-0 overflow-hidden">
+                <DialogHeader className="p-5 pb-4 pr-12 border-b">
+                    <div className="flex items-center gap-3">
+                        <UserAvatar
+                            photoOnly
+                            user={{ name: account.name, avatar: account.avatar }}
+                            className="size-11 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                                <DialogTitle className="text-base font-semibold tracking-tight truncate">
                                     {account.name}
                                 </DialogTitle>
-                                <DialogDescription className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                                    <span className="font-mono">@{account.username}</span>
-                                    <span>•</span>
-                                    <span>{account.role || (isStudent ? "Peserta Magang" : "Pengguna")}</span>
-                                </DialogDescription>
+                                <StatusBadge
+                                    status={account.is_active ? "active" : "inactive"}
+                                    label={account.is_active ? "Aktif" : "Nonaktif"}
+                                    showDot={false}
+                                    className="shrink-0"
+                                />
                             </div>
-                            <StatusBadge
-                                status={account.is_active ? "active" : "inactive"}
-                                label={account.is_active ? "Aktif" : "Nonaktif"}
-                                showDot={false}
-                            />
+                            <DialogDescription className="text-xs text-muted-foreground flex items-center gap-2 mt-1">
+                                <span className="font-mono">@{account.username}</span>
+                                <span>•</span>
+                                <span>{account.role || (isStudent ? "Peserta PKL" : "Pengguna")}</span>
+                            </DialogDescription>
                         </div>
-                    </DialogHeader>
-                </div>
+                    </div>
+                </DialogHeader>
 
-                <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+                <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
                     {account.place && (
-                        <div className="text-sm text-muted-foreground">Tempat magang: {account.place}</div>
+                        <div className="text-xs text-muted-foreground">Tempat PKL: {account.place}</div>
                     )}
-                    {/* Kartu Kredensial Akun */}
-                    <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+
+                    {/* Kredensial Login */}
+                    <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-3">
                         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            <span className="flex items-center gap-1.5">
-                                <KeyRound className="size-3.5 text-primary" />
-                                Kredensial Login
-                            </span>
+                            <span>Kredensial Login</span>
                             {account.must_change_password ? (
                                 <span className="text-[11px] font-normal text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
                                     Wajib Ubah Password
@@ -132,116 +120,93 @@ export function AccountDetailDialog({
                             )}
                         </div>
 
-                        {/* Username Row */}
-                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-background border shadow-2xs">
-                            <div className="min-w-0">
-                                <p className="text-[11px] text-muted-foreground">Username / Akun</p>
-                                <p className="font-mono text-sm font-semibold truncate select-all">
-                                    {account.username}
-                                </p>
-                            </div>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => copyToClipboard(account.username, "username")}
-                                className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground shrink-0"
-                            >
-                                {copiedField === "username" ? (
-                                    <>
-                                        <Check className="size-3.5 text-emerald-500" />
-                                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">Tersalin</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Copy className="size-3.5" />
-                                        <span>Salin</span>
-                                    </>
-                                )}
-                            </Button>
-                        </div>
-
-                        {/* Email Row jika ada */}
-                        {account.email && (
-                            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-background border shadow-2xs">
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-background border border-border">
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-muted-foreground">Email</p>
-                                    <p className="text-xs font-medium truncate select-all">{account.email}</p>
+                                    <p className="text-[11px] text-muted-foreground">Username / Akun</p>
+                                    <p className="font-mono text-sm font-semibold truncate select-all text-foreground">
+                                        {account.username}
+                                    </p>
                                 </div>
                                 <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
-                                    onClick={() => copyToClipboard(account.email!, "email")}
-                                    className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground shrink-0"
+                                    onClick={() => copyToClipboard(account.username, "username")}
+                                    className="h-7 px-2.5 text-xs shrink-0"
                                 >
-                                    {copiedField === "email" ? (
-                                        <>
-                                            <Check className="size-3.5 text-emerald-500" />
-                                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Tersalin</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Copy className="size-3.5" />
-                                            <span>Salin</span>
-                                        </>
-                                    )}
+                                    {copiedField === "username" ? "Tersalin" : "Salin"}
                                 </Button>
                             </div>
-                        )}
+
+                            {account.email && (
+                                <div className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-background border border-border">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] text-muted-foreground">Email</p>
+                                        <p className="text-xs font-medium truncate select-all text-foreground">
+                                            {account.email}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => copyToClipboard(account.email!, "email")}
+                                        className="h-7 px-2.5 text-xs shrink-0"
+                                    >
+                                        {copiedField === "email" ? "Tersalin" : "Salin"}
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Jika Data Siswa, tampilkan profil akademik & identitas */}
+                    {/* Profil Peserta */}
                     {isStudent && (
-                        <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
-                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                                <IdCard className="size-3.5 text-primary" />
+                        <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-3">
+                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                 Profil Peserta
-                            </span>
+                            </div>
 
-                            <div className="grid grid-cols-2 gap-2.5 text-xs">
-                                <div className="p-2.5 rounded-lg bg-background border">
-                                    <span className="text-muted-foreground block text-[11px]">NISN</span>
-                                    <span className="font-mono font-semibold">{account.nisn || "-"}</span>
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">NISN</span>
+                                    <span className="font-mono font-medium text-foreground">{account.nisn || "-"}</span>
                                 </div>
-                                <div className="p-2.5 rounded-lg bg-background border">
-                                    <span className="text-muted-foreground block text-[11px]">NIS</span>
-                                    <span className="font-mono font-semibold">{account.nis || "-"}</span>
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">NIS</span>
+                                    <span className="font-mono font-medium text-foreground">{account.nis || "-"}</span>
                                 </div>
-                                <div className="p-2.5 rounded-lg bg-background border">
-                                    <span className="text-muted-foreground block text-[11px]">Kelas</span>
-                                    <span className="font-semibold">{account.classroom || "-"}</span>
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">Kelas</span>
+                                    <span className="font-medium text-foreground">{account.classroom || "-"}</span>
                                 </div>
-                                <div className="p-2.5 rounded-lg bg-background border">
-                                    <span className="text-muted-foreground block text-[11px]">Jurusan</span>
-                                    <span className="font-semibold">{account.major || "-"}</span>
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">Jurusan</span>
+                                    <span className="font-medium text-foreground">{account.major || "-"}</span>
                                 </div>
-                                <div className="p-2.5 rounded-lg bg-background border col-span-2 flex items-center justify-between">
-                                    <div>
-                                        <span className="text-muted-foreground block text-[11px]">Tahun Ajaran</span>
-                                        <span className="font-medium">{account.academic_year || "-"}</span>
-                                    </div>
-                                    {account.gender && (
-                                        <div className="text-right">
-                                            <span className="text-muted-foreground block text-[11px]">Jenis Kelamin</span>
-                                            <span className="font-medium">
-                                                {account.gender === "L" ? "Laki-laki" : "Perempuan"}
-                                            </span>
-                                        </div>
-                                    )}
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">Tahun Ajaran</span>
+                                    <span className="font-medium text-foreground">{account.academic_year || "-"}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[11px] font-medium text-muted-foreground">Jenis Kelamin</span>
+                                    <span className="font-medium text-foreground">
+                                        {account.gender ? (account.gender === "L" ? "Laki-laki" : "Perempuan") : "-"}
+                                    </span>
                                 </div>
                                 {account.phone && (
-                                    <div className="p-2.5 rounded-lg bg-background border col-span-2 flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <Phone className="size-3.5 text-muted-foreground" />
-                                            <span className="font-mono">{account.phone}</span>
+                                    <div className="col-span-2 pt-2 border-t flex items-center justify-between">
+                                        <div>
+                                            <span className="block text-[11px] font-medium text-muted-foreground">Nomor Telepon</span>
+                                            <span className="font-mono font-medium text-foreground">{account.phone}</span>
                                         </div>
                                         <Button
                                             type="button"
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
                                             onClick={() => copyToClipboard(account.phone!, "phone")}
-                                            className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                            className="h-7 px-2.5 text-xs shrink-0"
                                         >
                                             {copiedField === "phone" ? "Tersalin" : "Salin"}
                                         </Button>
@@ -250,20 +215,59 @@ export function AccountDetailDialog({
                             </div>
                         </div>
                     )}
+
+                    {/* Riwayat Penempatan PKL */}
+                    {isStudent && (
+                        <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-3">
+                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                Riwayat Penempatan PKL
+                            </div>
+
+                            {account.placements && account.placements.length > 0 ? (
+                                <div className="space-y-2">
+                                    {account.placements.map((plc) => (
+                                        <div key={plc.id} className="rounded-md border border-border bg-background p-2.5 text-xs space-y-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-semibold text-foreground truncate">{plc.place?.name ?? 'Tempat PKL'}</span>
+                                                <StatusBadge
+                                                    status={plc.status === 'aktif' ? 'active' : plc.status === 'diajukan' ? 'warning' : plc.status === 'selesai' ? 'inactive' : 'danger'}
+                                                    label={plc.status === 'aktif' ? 'Aktif' : plc.status === 'diajukan' ? 'Diajukan' : plc.status === 'selesai' ? 'Selesai' : 'Ditolak'}
+                                                    showDot={false}
+                                                />
+                                            </div>
+                                            {plc.start_date && plc.end_date && (
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    Periode: {plc.start_date} s/d {plc.end_date}
+                                                </div>
+                                            )}
+                                            {(plc.teacher?.name || plc.supervisor?.name) && (
+                                                <div className="text-[11px] text-muted-foreground flex flex-wrap gap-x-3">
+                                                    {plc.teacher?.name && <span>Guru: {plc.teacher.name}</span>}
+                                                    {plc.supervisor?.name && <span>Pembimbing: {plc.supervisor.name}</span>}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="rounded-md border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                                    Belum memiliki riwayat penempatan magang
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
-                {/* Footer Modal */}
-                <div className="px-6 py-3.5 border-t bg-muted/10 flex items-center justify-end">
+                <DialogFooter className="p-4 border-t bg-muted/20">
                     <Button
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                         size="sm"
                         onClick={() => onOpenChange(false)}
-                        className="rounded-lg px-4"
                     >
                         Tutup
                     </Button>
-                </div>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

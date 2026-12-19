@@ -113,11 +113,122 @@ class RoleManagementTest extends TestCase
 
     public function test_unused_roles_can_be_deleted()
     {
+        $customRole = Role::create([
+            'name' => 'staf_tu',
+            'label' => 'Staf Tata Usaha',
+            'guard_name' => 'web',
+        ]);
+
         $this->actingAs($this->admin())
-            ->delete(route('roles.destroy', $this->roleId('pembimbing_lapangan')))
+            ->delete(route('roles.destroy', $customRole->id))
             ->assertRedirect(route('roles.index'));
 
-        $this->assertDatabaseMissing('roles', ['name' => 'pembimbing_lapangan']);
+        $this->assertDatabaseMissing('roles', ['name' => 'staf_tu']);
+    }
+
+    public function test_system_roles_can_not_be_deleted()
+    {
+        $admin = $this->admin();
+
+        foreach (['guru', 'pembimbing_lapangan', 'peserta'] as $roleName) {
+            $this->actingAs($admin)
+                ->delete(route('roles.destroy', $this->roleId($roleName)))
+                ->assertRedirect();
+
+            $this->assertDatabaseHas('roles', ['name' => $roleName]);
+        }
+
+        $guruPembimbing = Role::create(['name' => 'guru_pembimbing', 'label' => 'Guru Pembimbing', 'guard_name' => 'web']);
+        $siswa = Role::create(['name' => 'siswa', 'label' => 'Siswa', 'guard_name' => 'web']);
+
+        $this->actingAs($admin)
+            ->delete(route('roles.destroy', $guruPembimbing->id))
+            ->assertRedirect();
+        $this->assertDatabaseHas('roles', ['name' => 'guru_pembimbing']);
+
+        $this->actingAs($admin)
+            ->delete(route('roles.destroy', $siswa->id))
+            ->assertRedirect();
+        $this->assertDatabaseHas('roles', ['name' => 'siswa']);
+    }
+
+    public function test_non_admin_can_not_update_role_with_sensitive_permissions()
+    {
+        $manager = $this->roleManager();
+
+        $customRole = Role::create(['name' => 'operator', 'label' => 'Operator', 'guard_name' => 'web']);
+
+        $this->actingAs($manager)
+            ->patch(route('roles.update', $customRole), [
+                'label' => 'Operator Baru',
+                'permissions' => ['users.manage'],
+            ])
+            ->assertSessionHasErrors('permissions');
+
+        $customRole->syncPermissions(['audit_logs.view']);
+
+        $this->actingAs($manager)
+            ->patch(route('roles.update', $customRole), [
+                'label' => 'Operator Super',
+                'permissions' => [],
+            ])
+            ->assertSessionHasErrors('permissions');
+    }
+
+    public function test_non_admin_can_not_create_role_with_sensitive_permissions()
+    {
+        $this->actingAs($this->roleManager())
+            ->post(route('roles.store'), [
+                'name' => 'operator_super',
+                'label' => 'Operator Super',
+                'permissions' => ['settings.manage'],
+            ])
+            ->assertSessionHasErrors('permissions');
+
+        $this->assertDatabaseMissing('roles', ['name' => 'operator_super']);
+    }
+
+    public function test_non_admin_can_create_role_without_sensitive_permissions()
+    {
+        $this->actingAs($this->roleManager())
+            ->post(route('roles.store'), [
+                'name' => 'wali_kelas',
+                'label' => 'Wali Kelas',
+                'permissions' => ['dashboard.view_assigned', 'attendance.view'],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('roles.index'));
+
+        $this->assertDatabaseHas('roles', ['name' => 'wali_kelas']);
+    }
+
+    public function test_non_admin_can_not_update_a_system_role()
+    {
+        $guruId = $this->roleId('guru');
+        $before = Role::findOrFail($guruId)->permissions()->pluck('name')->all();
+
+        $this->actingAs($this->roleManager())
+            ->patch(route('roles.update', $guruId), [
+                'label' => 'Guru Diubah',
+                'permissions' => [],
+            ])
+            ->assertSessionHasErrors('permissions');
+
+        $guru = Role::findOrFail($guruId);
+        $this->assertSame('Guru Pembimbing', $guru->label);
+        $this->assertEqualsCanonicalizing($before, $guru->permissions()->pluck('name')->all());
+    }
+
+    public function test_non_admin_can_not_delete_a_role_with_sensitive_permissions()
+    {
+        $role = Role::create(['name' => 'operator_super', 'label' => 'Operator Super', 'guard_name' => 'web']);
+        $role->syncPermissions(['settings.manage']);
+
+        $this->actingAs($this->roleManager())
+            ->delete(route('roles.destroy', $role))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('roles', ['name' => 'operator_super']);
     }
 
     public function test_the_admin_role_can_not_be_deleted()
@@ -140,5 +251,15 @@ class RoleManagementTest extends TestCase
         $admin->assignRole('admin');
 
         return $admin;
+    }
+
+    private function roleManager(): User
+    {
+        $manager = User::factory()->create();
+        $managerRole = Role::create(['name' => 'role_manager', 'label' => 'Role Manager', 'guard_name' => 'web']);
+        $managerRole->syncPermissions(['roles.view', 'roles.manage']);
+        $manager->assignRole($managerRole);
+
+        return $manager;
     }
 }

@@ -148,8 +148,9 @@ export function ProfileSettingsDialog({
                                   <>
                                       {securityProps.mustChangePassword && (
                                           <p className="text-sm text-destructive">
-                                              Ganti password sementara sebelum
-                                              melanjutkan.
+                                              Akun ini masih memakai password
+                                              sementara dari admin. Segera ganti
+                                              password agar akun tetap aman.
                                           </p>
                                       )}
                                       <InertiaForm

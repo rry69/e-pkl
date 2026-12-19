@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PlacementStatus;
 use App\Http\Requests\AcademicYears\StoreAcademicYearRequest;
 use App\Http\Requests\AcademicYears\UpdateAcademicYearRequest;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearAudit;
+use App\Models\MasterDataAudit;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Notifier;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,7 +26,10 @@ class AcademicYearController extends Controller
         abort_unless($request->user()?->can('academic_years.view'), 403);
 
         $academicYears = AcademicYear::query()
-            ->withCount('students')
+            ->withCount([
+                'students',
+                'placements as active_placements_count' => fn ($query) => $query->whereIn('status', [PlacementStatus::Diajukan->value, PlacementStatus::Aktif->value]),
+            ])
             ->orderByDesc('start_date')
             ->get();
 
@@ -44,13 +51,18 @@ class AcademicYearController extends Controller
         $data = $request->validated();
         $isActive = (bool) ($data['is_active'] ?? false);
 
-        DB::transaction(function () use ($data, $isActive) {
+        $academicYear = DB::transaction(function () use ($data, $isActive) {
+            $this->lockAllAcademicYears();
+            $this->assertCanActivate(null, $isActive);
+
             if ($isActive) {
                 AcademicYear::where('is_active', true)->update(['is_active' => false]);
             }
 
-            AcademicYear::create($data);
+            return AcademicYear::create($data);
         });
+
+        MasterDataAudit::record('academic_year', $academicYear->id, $request->user()?->id, 'create', [], $this->auditValues($academicYear));
 
         return redirect()->route('academic-years.index')
             ->with('success', 'Tahun ajaran berhasil ditambahkan.');
@@ -77,8 +89,12 @@ class AcademicYearController extends Controller
         }
 
         $wasActive = $academicYear->is_active;
+        $old = $this->auditValues($academicYear);
 
         DB::transaction(function () use ($academicYear, $data, $isActive) {
+            $this->lockAllAcademicYears();
+            $this->assertCanActivate($academicYear->id, $isActive);
+
             if ($isActive) {
                 AcademicYear::where('id', '!=', $academicYear->id)
                     ->where('is_active', true)
@@ -87,6 +103,8 @@ class AcademicYearController extends Controller
 
             $academicYear->update($data);
         });
+
+        MasterDataAudit::record('academic_year', $academicYear->id, $request->user()?->id, 'update', $old, $this->auditValues($academicYear->fresh()));
 
         if (! $wasActive && $isActive) {
             $this->notifyYearParticipants(
@@ -107,12 +125,26 @@ class AcademicYearController extends Controller
     {
         abort_unless($request->user()?->can('academic_years.manage'), 403);
 
-        if ($academicYear->students()->exists()) {
+        if ($academicYear->isArchived()) {
             return redirect()->route('academic-years.index')
-                ->with('error', 'Tahun ajaran tidak dapat dihapus karena sudah memiliki data peserta.');
+                ->with('error', 'Tahun ajaran yang diarsipkan tidak dapat dihapus. Buka kembali arsip terlebih dahulu.');
         }
 
-        $academicYear->delete();
+        if ($academicYear->students()->exists() || $academicYear->placements()->exists()) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Tahun ajaran tidak dapat dihapus karena sudah memiliki data peserta atau penempatan.');
+        }
+
+        $old = $this->auditValues($academicYear);
+
+        try {
+            $academicYear->delete();
+        } catch (QueryException) {
+            return redirect()->route('academic-years.index')
+                ->with('error', 'Tahun ajaran tidak dapat dihapus karena masih direferensikan data lain.');
+        }
+
+        MasterDataAudit::record('academic_year', $academicYear->id, $request->user()?->id, 'delete', $old, []);
 
         return redirect()->route('academic-years.index')
             ->with('success', 'Tahun ajaran berhasil dihapus.');
@@ -132,6 +164,10 @@ class AcademicYearController extends Controller
                 ->with('error', 'Tahun ajaran sudah diarsipkan.');
         }
 
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
         $academicYear->update([
             'archived_at' => now(),
             'archived_by' => $request->user()->id,
@@ -142,6 +178,8 @@ class AcademicYearController extends Controller
             'user_id' => $request->user()->id,
             'action' => 'archive',
         ]);
+
+        MasterDataAudit::record('academic_year', $academicYear->id, $request->user()->id, 'archive', ['archived_at' => null], ['archived_at' => $academicYear->archived_at?->toDateTimeString()], $validated['reason'] ?? null);
 
         $this->notifyYearParticipants(
             $academicYear,
@@ -165,6 +203,14 @@ class AcademicYearController extends Controller
                 ->with('error', 'Tahun ajaran tidak sedang diarsipkan.');
         }
 
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:255'],
+        ], [
+            'reason.required' => 'Alasan membuka arsip wajib diisi.',
+        ]);
+
+        $oldArchivedAt = $academicYear->archived_at?->toDateTimeString();
+
         $academicYear->update([
             'archived_at' => null,
             'archived_by' => null,
@@ -175,6 +221,8 @@ class AcademicYearController extends Controller
             'user_id' => $request->user()->id,
             'action' => 'reopen',
         ]);
+
+        MasterDataAudit::record('academic_year', $academicYear->id, $request->user()->id, 'reopen', ['archived_at' => $oldArchivedAt], ['archived_at' => null], $validated['reason']);
 
         $this->notifyYearParticipants(
             $academicYear,
@@ -206,6 +254,44 @@ class AcademicYearController extends Controller
         Notifier::sendMany($recipients, $type, $title, $body, '/dashboard', $sourcePrefix, $academicYear->id, $actor);
     }
 
+    private function lockAllAcademicYears(): void
+    {
+        AcademicYear::query()->orderBy('id')->lockForUpdate()->pluck('id');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditValues(AcademicYear $academicYear): array
+    {
+        return [
+            'name' => $academicYear->name,
+            'start_date' => $academicYear->start_date->format('Y-m-d'),
+            'end_date' => $academicYear->end_date->format('Y-m-d'),
+            'is_active' => (bool) $academicYear->is_active,
+        ];
+    }
+
+    private function assertCanActivate(?int $exceptId, bool $isActive): void
+    {
+        if (! $isActive) {
+            return;
+        }
+
+        $autoDeactivate = (bool) Setting::get('auto_deactivate_previous_academic_year', true);
+
+        $hasOtherActive = AcademicYear::query()
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
+            ->where('is_active', true)
+            ->exists();
+
+        if (! $autoDeactivate && $hasOtherActive) {
+            throw ValidationException::withMessages([
+                'is_active' => 'Tahun ajaran lain masih aktif. Nonaktifkan tahun ajaran yang sedang aktif terlebih dahulu.',
+            ]);
+        }
+    }
+
     public function updateSettings(Request $request): RedirectResponse
     {
         abort_unless($request->user()?->can('academic_years.manage'), 403);
@@ -214,7 +300,11 @@ class AcademicYearController extends Controller
             'auto_deactivate' => ['required', 'boolean'],
         ]);
 
+        $old = (bool) Setting::get('auto_deactivate_previous_academic_year', true);
+
         Setting::set('auto_deactivate_previous_academic_year', (bool) $validated['auto_deactivate']);
+
+        MasterDataAudit::record('academic_year', null, $request->user()?->id, 'settings.update', ['auto_deactivate' => $old], ['auto_deactivate' => (bool) $validated['auto_deactivate']]);
 
         return redirect()->route('academic-years.index')
             ->with('success', 'Pengaturan tahun ajaran berhasil disimpan.');

@@ -9,10 +9,9 @@ import {
     RotateCcw,
     SearchX,
 } from 'lucide-react';
-import { ShineSweep } from '@/components/animata/button/shine-sweep';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
-import { KpiStatCell } from '@/components/kpi-stat-strip';
+import { KpiStatCard } from '@/components/kpi-stat-strip';
 import { UserAvatar } from '@/components/user-avatar';
 import { MonitoringDetailDialog } from '@/components/monitoring-detail-dialog';
 import { Button } from '@/components/ui/button';
@@ -232,13 +231,18 @@ export default function MonitoringIndex({
         valueClass?: string;
         bar: string;
         tip: string;
+        variant: 'sparkline' | 'donut' | 'bars' | 'share';
+        tone?: 'good' | 'warn' | 'danger' | 'muted';
+        bars?: number[];
     }> = [
         {
             key: 'hadir',
             label: 'Hadir tepat',
             value: summary.hadir,
             bar: 'bg-emerald-500',
-            tip: 'Check-in tepat waktu di dalam radius. Izin dan sakit tidak dihitung di sini.',
+            variant: 'donut',
+            tone: 'good',
+            tip: 'Check-in tepat waktu di dalam radius. Izin dan sakit tidak dihitung di sini. Cincin di kanan menunjukkan proporsi hadir tepat dari seluruh penempatan hari ini.',
         },
         {
             key: 'terlambat',
@@ -249,14 +253,18 @@ export default function MonitoringIndex({
                     ? 'text-amber-700 dark:text-amber-400'
                     : undefined,
             bar: 'bg-amber-500',
-            tip: 'Check-in setelah jam masuk, tetap dihitung hadir.',
+            variant: 'share',
+            tone: summary.terlambat > 0 ? 'warn' : 'muted',
+            tip: 'Check-in setelah jam masuk, tetap dihitung hadir. Bar proporsi di bawah menunjukkan bagian terlambat dari seluruh penempatan.',
         },
         {
             key: 'izin',
             label: 'Izin / sakit',
             value: summary.izin + summary.sakit,
             bar: 'bg-sky-500',
-            tip: 'Pengajuan izin atau sakit yang sudah disetujui.',
+            variant: 'sparkline',
+            bars: [summary.izin, summary.sakit],
+            tip: 'Pengajuan izin atau sakit yang sudah disetujui. Grafik garis: dua titik untuk izin dan sakit secara terpisah.',
         },
         {
             key: 'alpha',
@@ -267,14 +275,18 @@ export default function MonitoringIndex({
                     ? 'text-rose-700 dark:text-rose-400'
                     : undefined,
             bar: 'bg-rose-500',
-            tip: 'Tidak memenuhi kehadiran: Alpha + Luar Radius + Perlu Koreksi.',
+            variant: 'donut',
+            tone: summary.alpha > 0 ? 'danger' : 'muted',
+            tip: 'Tidak memenuhi kehadiran: Alpha + Luar Radius + Perlu Koreksi. Cincin di kanan menunjukkan proporsi alpha dari seluruh penempatan.',
         },
         {
             key: 'belum_checkin',
             label: 'Belum absen',
             value: summary.belum_checkin,
-            bar: 'bg-zinc-400 dark:bg-zinc-500',
-            tip: 'Belum check-in karena jam kerja belum berakhir, belum dihitung Alpha.',
+            bar: 'bg-muted-foreground/50',
+            variant: 'share',
+            tone: 'muted',
+            tip: 'Belum check-in karena jam kerja belum berakhir, belum dihitung Alpha. Bar proporsi di bawah menunjukkan bagian yang belum absen dari seluruh penempatan.',
         },
         ...(summary.libur > 0
             ? [
@@ -283,8 +295,10 @@ export default function MonitoringIndex({
                       label: 'Libur',
                       value: summary.libur,
                       valueClass: 'text-muted-foreground',
-                      bar: 'bg-zinc-300 dark:bg-zinc-600',
-                      tip: 'Akhir pekan atau tanggal libur yang diatur sekolah.',
+                      bar: 'bg-muted-foreground/30',
+                      variant: 'share' as const,
+                      tone: 'muted' as const,
+                      tip: 'Akhir pekan atau tanggal libur yang diatur sekolah. Bar proporsi di bawah menunjukkan bagian libur hari ini.',
                   },
               ]
             : []),
@@ -526,36 +540,41 @@ export default function MonitoringIndex({
                                 <Button
                                     type="submit"
                                     size="sm"
-                                    className="group relative overflow-hidden"
                                 >
                                     Terapkan
-                                    <ShineSweep />
                                 </Button>
                             </div>
                         </form>
                     </CardContent>
                 </Card>
 
-                <Card className="gap-0 overflow-hidden py-0">
-                    <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 xl:grid-cols-6">
-                        <KpiStatCell
+                <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
+                    <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 xl:grid-cols-3">
+                        <KpiStatCard
                             label="Total penempatan"
+                            tip="Jumlah penempatan siswa yang berlaku pada tanggal ini, setelah filter kelas dan tempat. Grafik bar di kanan: jumlah penempatan per kategori status hari ini sesuai urutan kartu ringkasan."
                             value={summary.total}
-                            note={`siswa pada ${formatDate(date)}`}
-                            tip="Jumlah penempatan siswa yang berlaku pada tanggal ini, setelah filter kelas dan tempat."
+                            variant="bars"
+                            bars={summaryItems.map((item) => item.value)}
+                            footerNote={`siswa pada ${formatDate(date)}`}
                         />
 
                         {summaryItems.map((item) => (
-                            <KpiStatCell
+                            <KpiStatCard
                                 key={item.key}
                                 label={item.label}
-                                value={item.value}
-                                note={`${shareOfTotal(item.value)}% dari total`}
-                                valueClass={item.valueClass}
                                 tip={item.tip}
+                                value={item.value}
+                                variant={item.variant}
+                                percent={shareOfTotal(item.value)}
+                                bars={item.bars}
+                                valueClass={item.valueClass}
+                                footerNote={`${shareOfTotal(item.value)}% dari total`}
+                                footerTone={item.tone}
+                                chartTone={item.tone}
                             />
                         ))}
-                    </dl>
+                    </div>
 
                     <div className="space-y-3 border-t p-4 sm:px-5">
                         <p className="text-xs font-medium text-muted-foreground">
@@ -588,7 +607,7 @@ export default function MonitoringIndex({
                     </div>
                 </Card>
 
-                <Card className="gap-0 pb-0">
+                <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card pb-0 shadow-xs">
                     <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-4">
                         <div className="space-y-1.5">
                             <CardTitle className="text-base">
@@ -662,13 +681,13 @@ export default function MonitoringIndex({
                                 )}
                             </Empty>
                         ) : (
-                            <div className="overflow-x-auto border-y">
+                            <div className="overflow-x-auto border-y border-border">
                                 <Table className="min-w-[880px]">
                                     <caption className="sr-only">
                                         Data monitoring harian siswa PKL
                                     </caption>
                                     <TableHeader className="bg-muted/40">
-                                        <TableRow className="hover:bg-transparent">
+                                        <TableRow className="border-b border-border hover:bg-transparent">
                                             <TableHead className="h-10 pr-3 pl-5 font-semibold">
                                                 Siswa
                                             </TableHead>
@@ -701,7 +720,7 @@ export default function MonitoringIndex({
                                         {rows.data.map((r) => (
                                             <TableRow
                                                 key={r.placement_id}
-                                                className="hover:bg-muted/40"
+                                                className="transition-colors hover:bg-muted/30"
                                             >
                                                 <TableCell className="py-3 pr-3 pl-5 whitespace-normal">
                                                     <div className="flex items-center gap-3">
