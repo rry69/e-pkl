@@ -9,6 +9,16 @@ Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola pesert
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
 
+## Tampilan Antarmuka
+
+| Dashboard Analitik & Monitoring | Manajemen Penempatan PKL |
+| :---: | :---: |
+| ![Dashboard PKL](docs/screenshots/dashboard.png) | ![Penempatan PKL](docs/screenshots/penempatan.png) |
+| **Review Absensi & Pengajuan Izin** | **Penilaian Rubrik Terpadu** |
+| ![Review Absensi](docs/screenshots/absensi.png) | ![Penilaian PKL](docs/screenshots/penilaian.png) |
+| **Penerbitan Dokumen Resmi & Sertifikat** | **Log Aktivitas & Audit Keamanan** |
+| ![Dokumen PKL](docs/screenshots/dokumen.png) | ![Audit Log](docs/screenshots/audit-logs.png) |
+
 ## Fitur
 
 - **Autentikasi & Hak Akses** — login berbasis username, passkey, verifikasi dua faktor, rate limiting dua lapis, security headers, dan manajemen peran dinamis dengan Spatie Permission.
