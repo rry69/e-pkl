@@ -40,6 +40,7 @@ yarn-error.log
 /.mcp.json
 /AGENTS.md
 /CLAUDE.md
+/anti-slop.md
 /boost.json
 /opencode.json
 /opencode.jsonc
