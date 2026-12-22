@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Check, LocateFixed, MapPin, Navigation, Search, TestTube2, X } from 'lucide-react';
+import {
+    Check,
+    LocateFixed,
+    MapPin,
+    Navigation,
+    Search,
+    TestTube2,
+    X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import 'leaflet/dist/leaflet.css';
@@ -41,7 +49,9 @@ export default function PlaceLocationMap({
     const testMarkerRef = useRef<L.Marker | null>(null);
 
     const onChangeRef = useRef(onChange);
-    const lastEmitted = useRef<{ latitude: number; longitude: number } | null>(null);
+    const lastEmitted = useRef<{ latitude: number; longitude: number } | null>(
+        null,
+    );
     const initial = useRef({ latitude, longitude });
     const userPicked = useRef(false);
 
@@ -87,8 +97,11 @@ export default function PlaceLocationMap({
     const runRadiusTestAt = useCallback(
         (testLat: number, testLng: number) => {
             if (!mapRef.current) return;
-            const currentCenter = markerRef.current?.getLatLng() ?? L.latLng(latitude, longitude);
-            const dist = Math.round(currentCenter.distanceTo(L.latLng(testLat, testLng)));
+            const currentCenter =
+                markerRef.current?.getLatLng() ?? L.latLng(latitude, longitude);
+            const dist = Math.round(
+                currentCenter.distanceTo(L.latLng(testLat, testLng)),
+            );
             const within = dist <= radius_m;
 
             if (!testMarkerRef.current) {
@@ -122,7 +135,10 @@ export default function PlaceLocationMap({
                 setStatus(null);
                 runRadiusTestAt(pos.coords.latitude, pos.coords.longitude);
             },
-            () => setStatus('Gagal membaca GPS perangkat untuk pengujian radius.'),
+            () =>
+                setStatus(
+                    'Gagal membaca GPS perangkat untuk pengujian radius.',
+                ),
             { enableHighAccuracy: true, timeout: 10000 },
         );
     }, [runRadiusTestAt]);
@@ -144,7 +160,10 @@ export default function PlaceLocationMap({
                     setStatus(null);
                 }
             },
-            () => setStatus('Lokasi tidak tersedia. Izinkan akses lokasi di browser atau cari manual.'),
+            () =>
+                setStatus(
+                    'Lokasi tidak tersedia. Izinkan akses lokasi di browser atau cari manual.',
+                ),
             { enableHighAccuracy: true, timeout: 10000 },
         );
     }, [goTo]);
@@ -194,7 +213,10 @@ export default function PlaceLocationMap({
             const response = await fetch(
                 `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=id&q=${encodeURIComponent(keyword)}`,
             );
-            const results = (await response.json()) as Array<{ lat: string; lon: string }>;
+            const results = (await response.json()) as Array<{
+                lat: string;
+                lon: string;
+            }>;
             if (!Array.isArray(results) || results.length === 0) {
                 setStatus('Lokasi tidak ditemukan. Coba kata kunci lain.');
                 return;
@@ -210,11 +232,15 @@ export default function PlaceLocationMap({
         if (!containerRef.current) return;
 
         const start = initial.current;
-        const map = L.map(containerRef.current).setView([start.latitude, start.longitude], 16);
+        const map = L.map(containerRef.current).setView(
+            [start.latitude, start.longitude],
+            16,
+        );
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(map);
 
         const circle = L.circle([start.latitude, start.longitude], {
@@ -405,11 +431,13 @@ export default function PlaceLocationMap({
             </div>
 
             {isTestingRadius && (
-                <div className="flex flex-col gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-900 dark:text-sky-200 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-900 sm:flex-row sm:items-center sm:justify-between dark:text-sky-200">
                     <div className="flex items-center gap-2">
                         <Navigation className="size-4 shrink-0 text-sky-600" />
                         <span>
-                            <strong>Mode Uji Radius Aktif:</strong> Klik sembarang titik di peta untuk menguji apakah absensi siswa akan valid.
+                            <strong>Mode Uji Radius Aktif:</strong> Klik
+                            sembarang titik di peta untuk menguji apakah absensi
+                            siswa akan valid.
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -446,7 +474,9 @@ export default function PlaceLocationMap({
                     <div className="flex items-center gap-2">
                         <div
                             className={`size-2.5 rounded-full ${
-                                testResult.inRadius ? 'bg-emerald-500' : 'bg-rose-500'
+                                testResult.inRadius
+                                    ? 'bg-emerald-500'
+                                    : 'bg-rose-500'
                             }`}
                         />
                         <span>

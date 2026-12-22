@@ -588,12 +588,12 @@ export function MonitoringDetailDialog({
 
                                 <CardContent className="px-0">
                                     <div className="overflow-x-auto border-t">
-                                        <Table className="min-w-[680px]">
+                                        <Table className="max-md:block md:min-w-[680px]">
                                             <caption className="sr-only">
                                                 Tabel histori presensi harian
                                                 siswa PKL
                                             </caption>
-                                            <TableHeader className="bg-muted/40">
+                                            <TableHeader className="bg-muted/40 max-md:hidden">
                                                 <TableRow className="hover:bg-transparent">
                                                     <TableHead className="h-9 pr-3 pl-4 text-xs font-semibold sm:pl-5">
                                                         Tanggal
@@ -614,13 +614,13 @@ export function MonitoringDetailDialog({
                                                     </TableHead>
                                                 </TableRow>
                                             </TableHeader>
-                                            <TableBody>
+                                            <TableBody className="max-md:block">
                                                 {activePayload.days.length ===
                                                 0 ? (
-                                                    <TableRow>
+                                                    <TableRow className="max-md:block">
                                                         <TableCell
                                                             colSpan={4}
-                                                            className="py-10 text-center text-sm text-muted-foreground"
+                                                            className="py-10 text-center text-sm text-muted-foreground max-md:block"
                                                         >
                                                             Tidak ada data
                                                             kehadiran untuk
@@ -645,15 +645,18 @@ export function MonitoringDetailDialog({
                                                                 <TableRow
                                                                     key={d.date}
                                                                     className={cn(
-                                                                        'hover:bg-muted/40',
+                                                                        'hover:bg-muted/40 max-md:block max-md:border-b max-md:border-border max-md:px-4 max-md:py-3',
                                                                         isCurrentDate &&
                                                                             'bg-primary/[0.03] dark:bg-primary/[0.05]',
                                                                         isWeekend &&
                                                                             'opacity-80',
                                                                     )}
                                                                 >
-                                                                    <TableCell className="py-2.5 pr-3 pl-4 text-sm tabular-nums sm:pl-5">
-                                                                        <div className="flex items-center gap-2">
+                                                                    <TableCell className="py-2.5 pr-3 pl-4 text-sm tabular-nums max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal sm:pl-5">
+                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
+                                                                            Tanggal
+                                                                        </span>
+                                                                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                                                                             <Badge
                                                                                 variant="outline"
                                                                                 className={cn(
@@ -680,63 +683,78 @@ export function MonitoringDetailDialog({
                                                                         </div>
                                                                     </TableCell>
 
-                                                                    <TableCell className="px-3 py-2.5">
-                                                                        <StatusBadge
-                                                                            status={
-                                                                                toneByStatus[
-                                                                                    d
-                                                                                        .status
-                                                                                ] ??
-                                                                                'inactive'
-                                                                            }
-                                                                            label={
-                                                                                d.status_label
-                                                                            }
-                                                                        />
-                                                                    </TableCell>
-
-                                                                    <TableCell className="px-3 py-2.5 text-sm tabular-nums">
-                                                                        {d.check_in_at ||
-                                                                        d.check_out_at ? (
-                                                                            <div className="flex items-center gap-1.5">
-                                                                                <span className="font-medium">
-                                                                                    {d.check_in_at ??
-                                                                                        '–'}
-                                                                                </span>
-                                                                                <ArrowRight
-                                                                                    className="size-3 text-muted-foreground/50"
-                                                                                    aria-hidden="true"
-                                                                                />
-                                                                                <span className="font-medium">
-                                                                                    {d.check_out_at ??
-                                                                                        '–'}
-                                                                                </span>
-                                                                            </div>
-                                                                        ) : (
-                                                                            <span className="text-muted-foreground">
-                                                                                —
-                                                                            </span>
-                                                                        )}
-                                                                    </TableCell>
-
-                                                                    <TableCell className="py-2.5 pr-4 pl-3 text-xs text-muted-foreground sm:pr-5">
-                                                                        {d.note ? (
-                                                                            <span className="text-foreground/90">
-                                                                                {
-                                                                                    d.note
+                                                                    <TableCell className="px-3 py-2.5 max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal">
+                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
+                                                                            Status
+                                                                        </span>
+                                                                        <div className="min-w-0">
+                                                                            <StatusBadge
+                                                                                status={
+                                                                                    toneByStatus[
+                                                                                        d
+                                                                                            .status
+                                                                                    ] ??
+                                                                                    'inactive'
                                                                                 }
-                                                                            </span>
-                                                                        ) : d.status ===
-                                                                          'libur' ? (
-                                                                            <span className="text-muted-foreground/60 italic">
-                                                                                Hari
-                                                                                libur
-                                                                            </span>
-                                                                        ) : (
-                                                                            <span>
-                                                                                —
-                                                                            </span>
-                                                                        )}
+                                                                                label={
+                                                                                    d.status_label
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    </TableCell>
+
+                                                                    <TableCell className="px-3 py-2.5 text-sm tabular-nums max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal">
+                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
+                                                                            Jam
+                                                                        </span>
+                                                                        <div className="min-w-0">
+                                                                            {d.check_in_at ||
+                                                                            d.check_out_at ? (
+                                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                                    <span className="font-medium">
+                                                                                        {d.check_in_at ??
+                                                                                            '–'}
+                                                                                    </span>
+                                                                                    <ArrowRight
+                                                                                        className="size-3 shrink-0 text-muted-foreground/50"
+                                                                                        aria-hidden="true"
+                                                                                    />
+                                                                                    <span className="font-medium">
+                                                                                        {d.check_out_at ??
+                                                                                            '–'}
+                                                                                    </span>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <span className="text-muted-foreground">
+                                                                                    —
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </TableCell>
+
+                                                                    <TableCell className="py-2.5 pr-4 pl-3 text-xs text-muted-foreground max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal sm:pr-5">
+                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
+                                                                            Catatan
+                                                                        </span>
+                                                                        <div className="min-w-0">
+                                                                            {d.note ? (
+                                                                                <span className="text-foreground/90">
+                                                                                    {
+                                                                                        d.note
+                                                                                    }
+                                                                                </span>
+                                                                            ) : d.status ===
+                                                                              'libur' ? (
+                                                                                <span className="text-muted-foreground/60 italic">
+                                                                                    Hari
+                                                                                    libur
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span>
+                                                                                    —
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
                                                                     </TableCell>
                                                                 </TableRow>
                                                             );

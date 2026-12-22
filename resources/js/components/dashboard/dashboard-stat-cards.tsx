@@ -74,15 +74,17 @@ export default function DashboardStatCards({
     ];
 
     return (
-        <div className="grid items-stretch gap-6 md:grid-cols-3">
-            <div className="flex flex-col">
+        <div className="grid grid-cols-2 items-stretch gap-2 sm:gap-3">
+            <div
+                className={`flex min-w-0 flex-col ${onlyToday ? 'col-span-2' : ''}`}
+            >
                 <SpendingRing
                     title="Presensi Hari Ini"
                     categories={presensiCategories}
                     format="number"
                     unit="peserta"
                     hideChange
-                    className="w-full max-w-none"
+                    className="w-full max-w-none flex-1 p-3 sm:p-5"
                 />
                 {isWeekend && (
                     <p className="mt-2 text-xs text-muted-foreground">
@@ -100,28 +102,28 @@ export default function DashboardStatCards({
                         total={cumulative?.total_presensi ?? 0}
                         unit="presensi"
                         warnAt={101}
-                        className="h-full min-h-[22.5rem] w-full"
+                        className="h-full min-h-[22.5rem] w-full min-w-0"
                     />
 
-                    <div className="flex h-full flex-col rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm">
-                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <BookOpen className="size-4" />
+                    <div className="col-span-2 flex h-full flex-col rounded-xl bg-muted/40 p-3 text-card-foreground sm:p-4">
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+                            <BookOpen className="size-3.5 shrink-0 sm:size-4" />
                             Jurnal &amp; Penilaian
                         </p>
-                        <div className="mt-3 flex items-baseline gap-1.5">
-                            <span className="text-4xl font-semibold tracking-tight text-sky-600 tabular-nums dark:text-sky-400">
+                        <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+                            <span className="text-2xl font-semibold tracking-tight text-sky-600 tabular-nums sm:text-3xl dark:text-sky-400">
                                 {cumulative?.validated_journals ?? 0}
                             </span>
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                                 / {cumulative?.total_journals ?? 0} jurnal valid
                             </span>
                         </div>
-                        <p className="mt-1.5 text-sm text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
                             {cumulative?.pending_journals ?? 0} jurnal menunggu
                             verifikasi pembimbing.
                         </p>
-                        <div className="mt-auto border-t border-border pt-4">
-                            <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <div className="mt-auto pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 <span>
                                     Nilai Masuk:{' '}
                                     <span className="font-medium text-foreground tabular-nums">

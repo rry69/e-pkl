@@ -8,11 +8,11 @@ Implementasi PDF baru dimulai setelah sekolah mengisi checklist dan menyerahkan 
 
 ## 1. Jenis dokumen
 
-| Kode | Dokumen | Pemicu | Penerima |
-|---|---|---|---|
-| `surat_pengantar` | Surat pengantar PKL | Penempatan disetujui | Instansi tempat magang |
-| `surat_selesai` | Surat keterangan selesai PKL | Penempatan berstatus selesai | Peserta / orang tua |
-| `sertifikat` | Sertifikat PKL | Penempatan berstatus selesai dan nilai final | Peserta |
+| Kode              | Dokumen                      | Pemicu                                       | Penerima               |
+| ----------------- | ---------------------------- | -------------------------------------------- | ---------------------- |
+| `surat_pengantar` | Surat pengantar PKL          | Penempatan disetujui                         | Instansi tempat magang |
+| `surat_selesai`   | Surat keterangan selesai PKL | Penempatan berstatus selesai                 | Peserta / orang tua    |
+| `sertifikat`      | Sertifikat PKL               | Penempatan berstatus selesai dan nilai final | Peserta                |
 
 ## 2. Aset dan aturan yang wajib diserahkan sekolah
 

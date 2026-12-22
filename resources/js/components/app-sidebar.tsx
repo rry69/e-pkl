@@ -1,4 +1,5 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
 import {
     LayoutGrid,
     ShieldCheck,
@@ -19,6 +20,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { usePermissions } from '@/hooks/use-permissions';
 import { dashboard } from '@/routes';
@@ -26,6 +28,13 @@ import type { SidebarNavItem, NavSubItem } from '@/types';
 
 export function AppSidebar() {
     const { can, isStudent, roleName } = usePermissions();
+    const { url } = usePage();
+    const { setOpenMobile } = useSidebar();
+
+    // Close the off-canvas drawer after any navigation.
+    useEffect(() => {
+        setOpenMobile(false);
+    }, [url, setOpenMobile]);
 
     const academicItems: NavSubItem[] = [
         ...(can('academic_years.view')
@@ -243,7 +252,11 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link
+                                href={dashboard()}
+                                prefetch
+                                onClick={() => setOpenMobile(false)}
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

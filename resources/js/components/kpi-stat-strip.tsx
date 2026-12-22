@@ -291,7 +291,7 @@ export function KpiStatCard({
                 {label}
             </p>
             <div className="mt-2 flex items-center justify-between gap-3">
-                <p className="min-w-0 leading-none">
+                <p className="min-w-0 leading-none break-words">
                     <span
                         className={cn(
                             'font-semibold tracking-tight tabular-nums',
@@ -313,12 +313,14 @@ export function KpiStatCard({
             </div>
             {bottomChart && <div className="mt-3">{bottomChart}</div>}
             <div className="flex-1" aria-hidden="true" />
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11px]">
-                <span className="text-muted-foreground">{footerNote}</span>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-border/70 pt-2.5 text-[11px]">
+                <span className="min-w-0 text-muted-foreground">
+                    {footerNote}
+                </span>
                 {footerValue && (
                     <span
                         className={cn(
-                            'font-medium tabular-nums',
+                            'min-w-0 font-medium tabular-nums',
                             footerTone === 'good' &&
                                 'text-emerald-600 dark:text-emerald-400',
                             footerTone === 'warn' &&

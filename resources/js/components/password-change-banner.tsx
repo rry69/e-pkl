@@ -68,7 +68,7 @@ export function PasswordChangeBanner() {
                             <div
                                 role="status"
                                 aria-labelledby="password-reminder-title"
-                                className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 dark:bg-primary/10 sm:flex-row sm:items-center sm:gap-4"
+                                className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 dark:bg-primary/10"
                             >
                                 <div className="flex min-w-0 flex-1 items-start gap-3">
                                     <KeyRound
@@ -78,7 +78,7 @@ export function PasswordChangeBanner() {
                                     <div className="min-w-0">
                                         <p
                                             id="password-reminder-title"
-                                            className="text-sm font-medium leading-5 text-foreground"
+                                            className="text-sm leading-5 font-medium text-foreground"
                                         >
                                             Ganti password awal
                                         </p>
@@ -92,7 +92,9 @@ export function PasswordChangeBanner() {
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1 self-end sm:self-auto">
                                     <Button asChild size="sm" className="h-8">
-                                        <Link href={edit()}>Ganti password</Link>
+                                        <Link href={edit()}>
+                                            Ganti password
+                                        </Link>
                                     </Button>
                                     <Button
                                         type="button"

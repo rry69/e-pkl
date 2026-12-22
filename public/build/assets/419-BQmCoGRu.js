@@ -1,0 +1,1 @@
+import{n as e,t}from"./jsx-runtime-CjTjEmbm.js";import{t as n}from"./error-page-D_PAaqIy.js";var r=e(),i=t();function a(){let e=(0,r.c)(1),t;return e[0]===Symbol.for(`react.memo_cache_sentinel`)?(t=(0,i.jsx)(n,{status:419}),e[0]=t):t=e[0],t}export{a as default};

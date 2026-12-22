@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
+    AlertCircle,
+    Check,
     GraduationCap,
     Loader2,
+    Lock,
     Pencil,
     Plus,
     Search,
     X,
-    AlertCircle,
-    Lock,
 } from 'lucide-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { HoldButton } from '@/components/kokonutui/hold-button';
@@ -40,6 +41,7 @@ import {
 } from '@/components/ui/table';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogFooter,
@@ -49,7 +51,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
-import { KpiStatCard } from '@/components/kpi-stat-strip';
 
 export type MajorRow = {
     id: number;
@@ -100,6 +101,56 @@ export default function MajorsIndex({ majors, can }: Props) {
     const activePct =
         majors.length > 0 ? Math.round((activeCount / majors.length) * 100) : 0;
 
+    const summaryItems: Array<{
+        key: string;
+        label: string;
+        value: number;
+        unit: string;
+        note: string;
+        dot: string;
+        tip: string;
+    }> = [
+        {
+            key: 'total',
+            label: 'Total Jurusan',
+            value: majors.length,
+            unit: 'jurusan',
+            note: `${activeCount} aktif · ${inactiveCount} nonaktif`,
+            dot: 'bg-foreground/70',
+            tip: 'Total seluruh jurusan yang terdaftar di sistem, aktif maupun nonaktif.',
+        },
+        {
+            key: 'active',
+            label: 'Jurusan Aktif',
+            value: activeCount,
+            unit: 'jurusan',
+            note: `${activePct}% dari total`,
+            dot: 'bg-emerald-500',
+            tip: 'Jurusan aktif dapat dipilih untuk peserta baru atau saat memindahkan peserta.',
+        },
+        {
+            key: 'inactive',
+            label: 'Nonaktif',
+            value: inactiveCount,
+            unit: 'jurusan',
+            note:
+                inactiveStudents > 0
+                    ? `${inactiveStudents} siswa`
+                    : 'tidak ada siswa',
+            dot: 'bg-muted-foreground/50',
+            tip: 'Jurusan nonaktif tidak dapat dipilih untuk peserta baru atau saat memindahkan peserta, tetapi peserta yang sudah terdaftar tetap tercatat di jurusan ini.',
+        },
+        {
+            key: 'students',
+            label: 'Total Siswa',
+            value: totalStudents,
+            unit: 'siswa',
+            note: `${activeStudents} di jurusan aktif`,
+            dot: 'bg-sky-500',
+            tip: `Total peserta yang terdaftar di semua jurusan, aktif maupun nonaktif. ${activeStudents} siswa (${activeSharePct}%) berada di jurusan aktif dan ${inactiveStudents} siswa di jurusan nonaktif.`,
+        },
+    ];
+
     const openCreateDialog = () => {
         setEditingMajor(null);
         form.setData({ name: '', is_active: true });
@@ -134,91 +185,132 @@ export default function MajorsIndex({ majors, can }: Props) {
         router.delete(`/majors/${major.id}`);
     };
 
+    const renderActions = (item: MajorRow) => {
+        const isReferenced = item.students_count > 0;
+        return (
+            <>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            onClick={() => openEditDialog(item)}
+                            aria-label={'Ubah ' + item.name}
+                        >
+                            <Pencil className="size-3.5" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Ubah</TooltipContent>
+                </Tooltip>
+
+                {isReferenced ? (
+                    <span
+                        className="inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+                        title="Data terkait ada, tidak dapat dihapus"
+                    >
+                        <Lock className="size-3.5" />
+                        Terkunci
+                    </span>
+                ) : (
+                    <HoldButton
+                        className="w-28 shrink-0"
+                        size="sm"
+                        variant="red"
+                        holdingLabel="Tahan..."
+                        completeLabel="Dihapus"
+                        onHoldComplete={() => handleDelete(item)}
+                    >
+                        Hapus
+                    </HoldButton>
+                )}
+            </>
+        );
+    };
+
     return (
         <>
             <Head title="Master Jurusan" />
 
-            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="max-w-[68ch]">
-                        <h1 className="text-xl font-semibold tracking-tight">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-4 md:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1">
+                        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                             <MaskReveal>Master Jurusan</MaskReveal>
                         </h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
+                        <p className="mt-1 max-w-[75ch] text-xs leading-relaxed text-muted-foreground sm:text-sm">
                             Kelola program keahlian / kompetensi keahlian
                             sekolah.
                         </p>
                     </div>
 
                     {can.manage && (
-                        <Button
-                            onClick={openCreateDialog}
-                            size="sm"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Jurusan
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={openCreateDialog}
+                                    size="icon"
+                                    className="size-8"
+                                    aria-label="Tambah Jurusan"
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tambah Jurusan</TooltipContent>
+                        </Tooltip>
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    <KpiStatCard
-                        label="Total Jurusan"
-                        tip={`Total seluruh jurusan yang terdaftar di sistem, aktif maupun nonaktif. Saat ini ada ${majors.length} jurusan (${activeCount} aktif, ${inactiveCount} nonaktif). Grafik garis di bawah mengikuti data tabel: satu titik untuk setiap jurusan sesuai urutannya di tabel, dan tinggi titik menunjukkan jumlah siswa pada jurusan tersebut.`}
-                        value={majors.length}
-                        unit="jurusan"
-                        variant="sparkline"
-                        bars={majors.map((item) => item.students_count)}
-                        footerNote="semua jurusan"
-                        footerValue={`${activeCount} aktif`}
-                        footerTone={activeCount > 0 ? 'good' : 'muted'}
-                    />
-                    <KpiStatCard
-                        label="Jurusan Aktif"
-                        tip={`Jurusan yang berstatus aktif dan dapat dipilih untuk peserta. Saat ini ${activeCount} dari ${majors.length} jurusan aktif (${activePct}%). Cincin di kanan menunjukkan proporsi jurusan aktif dari seluruh jurusan.`}
-                        value={activeCount}
-                        variant="donut"
-                        chartTone="good"
-                        percent={activePct}
-                        bars={majors
-                            .filter((item) => item.is_active)
-                            .map((item) => item.students_count)}
-                        footerNote="dapat dipilih siswa"
-                        footerValue={`${activePct}% dari total`}
-                    />
-                    <KpiStatCard
-                        label="Nonaktif"
-                        tip={`Jurusan nonaktif tidak dapat dipilih untuk peserta baru atau saat memindahkan peserta, tetapi peserta yang sudah terdaftar tetap tercatat di jurusan ini. Ada ${inactiveCount} jurusan nonaktif dengan total ${inactiveStudents} siswa. Grafik bar di kanan: satu bar untuk setiap jurusan nonaktif sesuai urutan di tabel, tingginya jumlah siswa pada jurusan tersebut.`}
-                        value={inactiveCount}
-                        variant="bars"
-                        bars={majors
-                            .filter((item) => !item.is_active)
-                            .map((item) => item.students_count)}
-                        footerNote="tidak dapat dipilih"
-                        footerValue={
-                            inactiveStudents > 0
-                                ? `${inactiveStudents} siswa`
-                                : 'tidak ada siswa'
-                        }
-                        footerTone={inactiveStudents > 0 ? 'warn' : 'muted'}
-                    />
-                    <KpiStatCard
-                        label="Total Siswa"
-                        tip={`Total peserta yang terdaftar di semua jurusan, baik aktif maupun nonaktif. ${activeStudents} siswa berada di jurusan aktif dan ${inactiveStudents} siswa di jurusan nonaktif. Bar proporsi di bawah menunjukkan bagian siswa yang berada di jurusan aktif dari seluruh siswa.`}
-                        value={totalStudents}
-                        variant="share"
-                        percent={activeSharePct}
-                        unit="siswa"
-                        bars={majors.map((item) => item.students_count)}
-                        footerNote="terdaftar"
-                        footerValue={`${activeStudents} di jurusan aktif`}
-                        footerTone={activeStudents > 0 ? 'good' : 'muted'}
-                    />
-                </div>
-
                 <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
-                        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                    <div className="bg-muted px-3.5 py-3.5 sm:px-4">
+                        <dl
+                            aria-label="Ringkasan jurusan"
+                            className="grid grid-cols-2 gap-x-3 gap-y-3 min-[480px]:grid-cols-4 sm:gap-x-4"
+                        >
+                            {summaryItems.map((item) => (
+                                <div key={item.key} className="min-w-0">
+                                    <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                                        <span
+                                            className={`size-1.5 shrink-0 rounded-full ${item.dot}`}
+                                            aria-hidden="true"
+                                        />
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <span
+                                                    tabIndex={0}
+                                                    className="min-w-0 cursor-help"
+                                                >
+                                                    {item.label}
+                                                </span>
+                                            </TooltipTrigger>
+                                            <TooltipContent
+                                                side="top"
+                                                className="max-w-xs"
+                                            >
+                                                {item.tip}
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </dt>
+                                    <dd className="mt-1">
+                                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                                            <span className="text-xl leading-none font-semibold tracking-tight tabular-nums sm:text-2xl">
+                                                {item.value}
+                                            </span>
+                                            <span className="text-[11px] text-muted-foreground">
+                                                {item.unit}
+                                            </span>
+                                        </span>
+                                        <span className="mt-1 block text-[11px] leading-snug text-muted-foreground tabular-nums">
+                                            {item.note}
+                                        </span>
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 pt-3 pb-2.5 sm:px-4">
+                        <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground sm:text-xs">
                             {query.trim() ? (
                                 <span>
                                     <span className="font-medium text-foreground tabular-nums">
@@ -231,23 +323,15 @@ export default function MajorsIndex({ majors, can }: Props) {
                                     data
                                 </span>
                             ) : (
-                                <>
-                                    <span>
-                                        <span className="font-medium text-foreground tabular-nums">
-                                            {majors.length}
-                                        </span>{' '}
-                                        jurusan
-                                    </span>
-                                    <span>
-                                        <span className="font-medium text-foreground tabular-nums">
-                                            {activeCount}
-                                        </span>{' '}
-                                        aktif
-                                    </span>
-                                </>
+                                <span>
+                                    <span className="font-medium text-foreground tabular-nums">
+                                        {majors.length}
+                                    </span>{' '}
+                                    jurusan
+                                </span>
                             )}
                         </p>
-                        <div className="relative w-full sm:w-56">
+                        <div className="relative min-w-0 flex-1 basis-40 sm:max-w-56 sm:flex-none">
                             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 value={query}
@@ -269,211 +353,235 @@ export default function MajorsIndex({ majors, can }: Props) {
                         </div>
                     </div>
 
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                                <TableHead className="pl-4">
-                                    Nama Jurusan
-                                </TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Jumlah Siswa</TableHead>
-                                {can.manage && (
-                                    <TableHead className="pr-4 text-right">
-                                        <span className="sr-only">Aksi</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
+                    {filtered.length === 0 ? (
+                        <Empty className="gap-3 rounded-none border-0 px-4 py-10 md:py-12">
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    {majors.length === 0 ? (
+                                        <GraduationCap />
+                                    ) : (
+                                        <Search />
+                                    )}
+                                </EmptyMedia>
+                                <EmptyTitle className="text-base">
+                                    {majors.length === 0
+                                        ? 'Belum ada jurusan'
+                                        : 'Tidak ada hasil'}
+                                </EmptyTitle>
+                                <EmptyDescription className="text-xs leading-relaxed sm:text-sm">
+                                    {majors.length === 0 ? (
+                                        <>
+                                            Tambahkan jurusan pertama untuk
+                                            mulai mengelompokkan siswa.
+                                        </>
+                                    ) : (
+                                        <>
+                                            Tidak ada jurusan yang cocok dengan
+                                            &ldquo;{query}&rdquo;.
+                                        </>
+                                    )}
+                                </EmptyDescription>
+                            </EmptyHeader>
                             {majors.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={can.manage ? 4 : 3}
-                                        className="px-4 py-2"
-                                    >
-                                        <Empty className="gap-3 p-6 md:p-6">
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <GraduationCap />
-                                                </EmptyMedia>
-                                                <EmptyTitle className="text-sm">
-                                                    Belum ada jurusan
-                                                </EmptyTitle>
-                                                <EmptyDescription className="text-xs whitespace-normal">
-                                                    Tambahkan jurusan pertama
-                                                    untuk mulai mengelompokkan
-                                                    siswa.
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                            {can.manage && (
-                                                <EmptyContent>
-                                                    <Button
-                                                        size="sm"
-                                                        onClick={
-                                                            openCreateDialog
-                                                        }
-                                                    >
-                                                        <Plus className="size-4" />
-                                                        Tambah Jurusan
-                                                    </Button>
-                                                </EmptyContent>
-                                            )}
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
-                            ) : filtered.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={can.manage ? 4 : 3}
-                                        className="px-4 py-2"
-                                    >
-                                        <Empty className="gap-3 p-6 md:p-6">
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <Search />
-                                                </EmptyMedia>
-                                                <EmptyTitle className="text-sm">
-                                                    Tidak ada hasil
-                                                </EmptyTitle>
-                                                <EmptyDescription className="text-xs whitespace-normal">
-                                                    Tidak ada jurusan yang cocok
-                                                    dengan &ldquo;{query}
-                                                    &rdquo;.
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                            <EmptyContent>
+                                can.manage && (
+                                    <EmptyContent>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
                                                 <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => setQuery('')}
+                                                    size="icon"
+                                                    className="size-8"
+                                                    onClick={openCreateDialog}
+                                                    aria-label="Tambah Jurusan"
                                                 >
-                                                    Hapus pencarian
+                                                    <Plus className="size-4" />
                                                 </Button>
-                                            </EmptyContent>
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                Tambah Jurusan
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </EmptyContent>
+                                )
                             ) : (
-                                filtered.map((item) => {
-                                    const isReferenced =
-                                        item.students_count > 0;
-                                    return (
-                                        <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
-                                            <TableCell className="pl-4">
-                                                <span
-                                                    className="block max-w-[320px] truncate font-medium"
-                                                    title={item.name}
-                                                >
-                                                    {item.name}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell>
-                                                <StatusBadge
-                                                    status={
-                                                        item.is_active
-                                                            ? 'active'
-                                                            : 'inactive'
-                                                    }
-                                                    label={
-                                                        item.is_active
-                                                            ? 'Aktif'
-                                                            : 'Nonaktif'
-                                                    }
-                                                    showDot={false}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <span className="tabular-nums">
-                                                    {item.students_count}
-                                                </span>{' '}
-                                                <span className="text-xs text-muted-foreground">
-                                                    siswa
-                                                </span>
-                                            </TableCell>
+                                <EmptyContent>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setQuery('')}
+                                    >
+                                        Hapus pencarian
+                                    </Button>
+                                </EmptyContent>
+                            )}
+                        </Empty>
+                    ) : (
+                        <>
+                            <div className="hidden md:block">
+                                <Table className="text-[13px]">
+                                    <caption className="sr-only">
+                                        Daftar jurusan
+                                    </caption>
+                                    <TableHeader>
+                                        <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
+                                            <TableHead className="h-8 pr-2 pl-4 text-xs">
+                                                Nama Jurusan
+                                            </TableHead>
+                                            <TableHead className="h-8 px-2.5 text-xs">
+                                                Status
+                                            </TableHead>
+                                            <TableHead className="h-8 px-2.5 text-right text-xs">
+                                                Jumlah Siswa
+                                            </TableHead>
                                             {can.manage && (
-                                                <TableCell className="pr-4 text-right">
-                                                    <div className="flex items-center justify-end gap-1">
-                                                        <Tooltip>
-                                                            <TooltipTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="size-8"
-                                                                    onClick={() =>
-                                                                        openEditDialog(
-                                                                            item,
-                                                                        )
-                                                                    }
-                                                                    aria-label={
-                                                                        'Ubah ' +
-                                                                        item.name
-                                                                    }
-                                                                >
-                                                                    <Pencil className="size-3.5" />
-                                                                </Button>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                Ubah
-                                                            </TooltipContent>
-                                                        </Tooltip>
-
-                                                        {isReferenced ? (
-                                                            <span
-                                                                className="inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
-                                                                title="Data terkait ada, tidak dapat dihapus"
-                                                            >
-                                                                <Lock className="size-3.5" />
-                                                                Terkunci
-                                                            </span>
-                                                        ) : (
-                                                            <HoldButton
-                                                                className="w-28 shrink-0"
-                                                                size="sm"
-                                                                variant="red"
-                                                                holdingLabel="Tahan..."
-                                                                completeLabel="Dihapus"
-                                                                onHoldComplete={() =>
-                                                                    handleDelete(
-                                                                        item,
-                                                                    )
-                                                                }
-                                                            >
-                                                                Hapus
-                                                            </HoldButton>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
+                                                <TableHead className="h-8 pr-4 pl-2.5 text-right text-xs">
+                                                    <span className="sr-only">
+                                                        Aksi
+                                                    </span>
+                                                </TableHead>
                                             )}
                                         </TableRow>
-                                    );
-                                })
-                            )}
-                        </TableBody>
-                    </Table>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {filtered.map((item) => (
+                                            <TableRow
+                                                key={item.id}
+                                                className="border-b-0 transition-colors hover:bg-muted/40"
+                                            >
+                                                <TableCell className="py-2.5 pr-2 pl-4 font-medium whitespace-normal">
+                                                    <span
+                                                        className="block max-w-[420px] break-words"
+                                                        title={item.name}
+                                                    >
+                                                        {item.name}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="px-2.5 py-2.5">
+                                                    <StatusBadge
+                                                        status={
+                                                            item.is_active
+                                                                ? 'active'
+                                                                : 'inactive'
+                                                        }
+                                                        label={
+                                                            item.is_active
+                                                                ? 'Aktif'
+                                                                : 'Nonaktif'
+                                                        }
+                                                        showDot={false}
+                                                    />
+                                                </TableCell>
+                                                <TableCell className="px-2.5 py-2.5 text-right tabular-nums">
+                                                    <span className="font-medium">
+                                                        {item.students_count}
+                                                    </span>{' '}
+                                                    <span className="text-xs text-muted-foreground">
+                                                        siswa
+                                                    </span>
+                                                </TableCell>
+                                                {can.manage && (
+                                                    <TableCell className="py-2.5 pr-4 pl-2.5 text-right">
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {renderActions(
+                                                                item,
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                )}
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            <ul className="space-y-2 px-3 pb-3 md:hidden">
+                                {filtered.map((item) => (
+                                    <li
+                                        key={item.id}
+                                        className="rounded-lg bg-muted p-3"
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                            <p className="min-w-0 text-sm leading-snug font-medium break-words">
+                                                {item.name}
+                                            </p>
+                                            <StatusBadge
+                                                status={
+                                                    item.is_active
+                                                        ? 'active'
+                                                        : 'inactive'
+                                                }
+                                                label={
+                                                    item.is_active
+                                                        ? 'Aktif'
+                                                        : 'Nonaktif'
+                                                }
+                                                showDot={false}
+                                                className="shrink-0"
+                                            />
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                            <p className="text-xs text-muted-foreground">
+                                                <span className="font-medium text-foreground tabular-nums">
+                                                    {item.students_count}
+                                                </span>{' '}
+                                                siswa
+                                            </p>
+                                            {can.manage && (
+                                                <div className="flex flex-wrap items-center gap-1">
+                                                    {renderActions(item)}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Card>
             </div>
 
             {/* Create / Edit Dialog */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-sm">
-                    <form onSubmit={handleSubmit} className="space-y-3">
-                        <DialogHeader>
-                            <DialogTitle>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-sm [&>button]:hidden">
+                    <form onSubmit={handleSubmit} className="flex flex-col">
+                        <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
+                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
                                 {editingMajor
                                     ? 'Ubah Jurusan'
                                     : 'Tambah Jurusan'}
                             </DialogTitle>
-                            <DialogDescription>
-                                Masukkan nama kompetensi keahlian/jurusan
-                                seperti Rekayasa Perangkat Lunak.
+                            <DialogDescription className="text-[13px] leading-relaxed">
+                                {editingMajor
+                                    ? 'Perbarui nama atau status jurusan ini.'
+                                    : 'Lengkapi data jurusan baru untuk pengelompokan siswa PKL.'}
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div className="space-y-3">
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Tutup dialog"
+                                className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </Button>
+                        </DialogClose>
+
+                        <div className="space-y-4 px-5 sm:px-6">
                             <div className="space-y-1.5">
-                                <Label htmlFor="major_name">Nama Jurusan</Label>
+                                <Label
+                                    htmlFor="major_name"
+                                    className="text-[13px] font-medium"
+                                >
+                                    Nama Jurusan{' '}
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-destructive"
+                                    >
+                                        *
+                                    </span>
+                                </Label>
                                 <Input
                                     id="major_name"
                                     placeholder="Contoh: Rekayasa Perangkat Lunak"
@@ -483,38 +591,71 @@ export default function MajorsIndex({ majors, can }: Props) {
                                     }
                                     required
                                     autoFocus
+                                    aria-invalid={Boolean(form.errors.name)}
+                                    aria-describedby={
+                                        form.errors.name
+                                            ? 'major_name_error'
+                                            : 'major_name_help'
+                                    }
+                                    className="h-11 border-foreground/50 bg-background text-base shadow-none focus-visible:border-ring focus-visible:ring-ring/40 sm:h-10 sm:text-sm dark:border-foreground/40"
                                 />
-                                <InputError message={form.errors.name} />
+                                {form.errors.name ? (
+                                    <div className="flex items-start gap-1.5">
+                                        <AlertCircle
+                                            className="mt-px size-3.5 shrink-0 text-destructive"
+                                            aria-hidden="true"
+                                        />
+                                        <InputError
+                                            id="major_name_error"
+                                            message={form.errors.name}
+                                        />
+                                    </div>
+                                ) : (
+                                    <p
+                                        id="major_name_help"
+                                        className="text-xs leading-relaxed text-muted-foreground"
+                                    >
+                                        Nama tampil di daftar jurusan dan
+                                        formulir siswa.
+                                    </p>
+                                )}
                             </div>
 
-                            <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-muted/30 px-3 py-2.5">
-                                <div className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-4 rounded-lg bg-muted px-3.5 py-3">
+                                <div className="min-w-0 space-y-1">
                                     <Label
                                         htmlFor="major_is_active"
-                                        className="cursor-pointer text-sm font-medium"
+                                        className="cursor-pointer text-[13px] font-medium"
                                     >
                                         Status Aktif
                                     </Label>
-                                    <p className="text-xs text-muted-foreground">
-                                        Jurusan nonaktif tidak akan muncul di
-                                        form pendaftaran siswa baru.
+                                    <p className="text-xs leading-relaxed text-muted-foreground">
+                                        Jurusan nonaktif tidak muncul di form
+                                        pendaftaran siswa baru.
                                     </p>
                                 </div>
-                                <SmoothSwitch
-                                    id="major_is_active"
-                                    checked={form.data.is_active}
-                                    onCheckedChange={(checked) =>
-                                        form.setData('is_active', checked)
-                                    }
-                                />
+                                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                                    <SmoothSwitch
+                                        id="major_is_active"
+                                        checked={form.data.is_active}
+                                        onCheckedChange={(checked) =>
+                                            form.setData('is_active', checked)
+                                        }
+                                    />
+                                    <span className="text-[11px] leading-none font-medium text-foreground">
+                                        {form.data.is_active
+                                            ? 'Aktif'
+                                            : 'Nonaktif'}
+                                    </span>
+                                </div>
                             </div>
 
                             {editingMajor &&
                                 editingMajor.students_count > 0 &&
                                 !form.data.is_active && (
-                                    <Alert className="border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-300">
-                                        <AlertCircle />
-                                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
+                                    <Alert className="rounded-lg border-0 bg-amber-500/10 px-3.5 py-3 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
+                                        <AlertCircle aria-hidden="true" />
+                                        <AlertDescription className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
                                             Jurusan ini masih digunakan{' '}
                                             {editingMajor.students_count} siswa.
                                             Menonaktifkan hanya mencegah jurusan
@@ -525,27 +666,38 @@ export default function MajorsIndex({ majors, can }: Props) {
                                 )}
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
+                        <DialogFooter className="flex-row items-center justify-end gap-2 px-5 pt-6 pb-5 sm:px-6 sm:pb-6">
                             <Button
                                 type="button"
-                                variant="outline"
-                                size="sm"
+                                variant="ghost"
                                 onClick={() => setDialogOpen(false)}
+                                className="h-11 px-4 text-muted-foreground hover:text-foreground sm:h-10"
                             >
                                 Batal
                             </Button>
                             <Button
                                 type="submit"
-                                size="sm"
                                 disabled={form.processing}
+                                className="h-11 px-4 sm:h-10"
                             >
                                 {form.processing ? (
                                     <>
-                                        <Loader2 className="size-4 animate-spin" />
+                                        <Loader2
+                                            className="size-4 animate-spin motion-reduce:animate-none!"
+                                            aria-hidden="true"
+                                        />
                                         Menyimpan...
                                     </>
                                 ) : (
-                                    'Simpan'
+                                    <>
+                                        <Check
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                        {editingMajor
+                                            ? 'Simpan Perubahan'
+                                            : 'Tambah Jurusan'}
+                                    </>
                                 )}
                             </Button>
                         </DialogFooter>

@@ -191,10 +191,25 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
 
             const size = viewport.clientWidth;
             if (!size) throw new Error('Area crop tidak tersedia.');
-            const baseScale = size / Math.min(image.naturalWidth, image.naturalHeight);
+            const baseScale =
+                size / Math.min(image.naturalWidth, image.naturalHeight);
             const sourceSize = size / (baseScale * zoom);
-            const sx = Math.max(0, Math.min(image.naturalWidth - sourceSize, (image.naturalWidth - sourceSize) / 2 - offset.x / (baseScale * zoom)));
-            const sy = Math.max(0, Math.min(image.naturalHeight - sourceSize, (image.naturalHeight - sourceSize) / 2 - offset.y / (baseScale * zoom)));
+            const sx = Math.max(
+                0,
+                Math.min(
+                    image.naturalWidth - sourceSize,
+                    (image.naturalWidth - sourceSize) / 2 -
+                        offset.x / (baseScale * zoom),
+                ),
+            );
+            const sy = Math.max(
+                0,
+                Math.min(
+                    image.naturalHeight - sourceSize,
+                    (image.naturalHeight - sourceSize) / 2 -
+                        offset.y / (baseScale * zoom),
+                ),
+            );
             const canvas = document.createElement('canvas');
             canvas.width = MAX_EDGE;
             canvas.height = MAX_EDGE;
@@ -204,19 +219,33 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                 throw new Error('Browser tidak dapat memproses crop foto.');
             }
 
-            context.drawImage(image, sx, sy, sourceSize, sourceSize, 0, 0, MAX_EDGE, MAX_EDGE);
+            context.drawImage(
+                image,
+                sx,
+                sy,
+                sourceSize,
+                sourceSize,
+                0,
+                0,
+                MAX_EDGE,
+                MAX_EDGE,
+            );
             const blob = await canvasBlob(canvas, 'image/webp', 0.82);
 
             if (!blob) {
                 throw new Error('Crop foto gagal diproses.');
             }
 
-            const cropped = new File([blob], 'foto-profil.webp', { type: 'image/webp' });
+            const cropped = new File([blob], 'foto-profil.webp', {
+                type: 'image/webp',
+            });
             await uploadPhoto(cropped, helpers);
             setCropFile(null);
             setCropUrl(null);
         } catch (error) {
-            setCropError(error instanceof Error ? error.message : 'Crop foto gagal.');
+            setCropError(
+                error instanceof Error ? error.message : 'Crop foto gagal.',
+            );
             throw error;
         }
     };
@@ -256,7 +285,9 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
             pending.resolve();
             pendingCrop.current = null;
         } catch (error) {
-            pending.reject(error instanceof Error ? error : new Error('Crop foto gagal.'));
+            pending.reject(
+                error instanceof Error ? error : new Error('Crop foto gagal.'),
+            );
             pendingCrop.current = null;
         }
     };
@@ -286,14 +317,31 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
         const size = viewport.clientWidth;
         const image = event.currentTarget.querySelector('img');
         if (!image) return;
-        const baseScale = size / Math.min(image.naturalWidth, image.naturalHeight);
+        const baseScale =
+            size / Math.min(image.naturalWidth, image.naturalHeight);
         const renderedWidth = image.naturalWidth * baseScale * zoom;
         const renderedHeight = image.naturalHeight * baseScale * zoom;
         const limitX = Math.max(0, (renderedWidth - size) / 2);
         const limitY = Math.max(0, (renderedHeight - size) / 2);
         setOffset({
-            x: Math.max(-limitX, Math.min(limitX, dragStart.current.offsetX + event.clientX - dragStart.current.x)),
-            y: Math.max(-limitY, Math.min(limitY, dragStart.current.offsetY + event.clientY - dragStart.current.y)),
+            x: Math.max(
+                -limitX,
+                Math.min(
+                    limitX,
+                    dragStart.current.offsetX +
+                        event.clientX -
+                        dragStart.current.x,
+                ),
+            ),
+            y: Math.max(
+                -limitY,
+                Math.min(
+                    limitY,
+                    dragStart.current.offsetY +
+                        event.clientY -
+                        dragStart.current.y,
+                ),
+            ),
         });
     };
 
@@ -437,7 +485,12 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                         multiple={false}
                         onUpload={queueCrop}
                         onFileRemove={() => {
-                            pendingCrop.current?.reject(new DOMException('Upload cancelled', 'AbortError'));
+                            pendingCrop.current?.reject(
+                                new DOMException(
+                                    'Upload cancelled',
+                                    'AbortError',
+                                ),
+                            );
                             pendingCrop.current = null;
                             setCropFile(null);
                         }}
@@ -445,7 +498,9 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                     {cropFile && cropUrl && (
                         <div className="space-y-3 rounded-lg border p-3">
                             <div className="flex items-center justify-between gap-3">
-                                <h3 className="text-sm font-medium">Potong foto</h3>
+                                <h3 className="text-sm font-medium">
+                                    Potong foto
+                                </h3>
                                 <Button
                                     aria-label="Batal crop"
                                     onClick={cancelCrop}
@@ -458,7 +513,7 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                             </div>
                             <div
                                 aria-label="Geser foto untuk mengatur crop persegi"
-                                className="relative mx-auto aspect-square w-full max-w-64 touch-none cursor-grab overflow-hidden rounded-md bg-black active:cursor-grabbing"
+                                className="relative mx-auto aspect-square w-full max-w-64 cursor-grab touch-none overflow-hidden rounded-md bg-black active:cursor-grabbing"
                                 onPointerDown={handlePointerDown}
                                 onPointerMove={handlePointerMove}
                                 onPointerUp={() => setDragging(false)}
@@ -468,13 +523,23 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                             >
                                 <img
                                     alt="Pratinjau crop foto profil"
-                                    className="pointer-events-none absolute left-1/2 top-1/2 max-w-none select-none"
+                                    className="pointer-events-none absolute top-1/2 left-1/2 max-w-none select-none"
                                     draggable={false}
                                     onLoad={(event) => {
-                                        const size = cropViewport.current?.clientWidth ?? 0;
+                                        const size =
+                                            cropViewport.current?.clientWidth ??
+                                            0;
                                         const image = event.currentTarget;
-                                        const scale = size / Math.min(image.naturalWidth, image.naturalHeight);
-                                        setCropSize({ width: image.naturalWidth * scale, height: image.naturalHeight * scale });
+                                        const scale =
+                                            size /
+                                            Math.min(
+                                                image.naturalWidth,
+                                                image.naturalHeight,
+                                            );
+                                        setCropSize({
+                                            width: image.naturalWidth * scale,
+                                            height: image.naturalHeight * scale,
+                                        });
                                     }}
                                     src={cropUrl}
                                     style={{
@@ -483,7 +548,10 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                                         transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) scale(${zoom})`,
                                     }}
                                 />
-                                <div aria-hidden="true" className="pointer-events-none absolute inset-0 border border-white/70" />
+                                <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-0 border border-white/70"
+                                />
                             </div>
                             <label className="grid gap-2 text-sm">
                                 <span>Perbesar foto</span>
@@ -492,17 +560,49 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                                     max="3"
                                     min="1"
                                     onChange={(event) => {
-                                        const value = Number(event.target.value);
+                                        const value = Number(
+                                            event.target.value,
+                                        );
                                         setZoom(value);
-                                        const size = cropViewport.current?.clientWidth ?? 0;
-                                        const image = cropViewport.current?.querySelector('img');
+                                        const size =
+                                            cropViewport.current?.clientWidth ??
+                                            0;
+                                        const image =
+                                            cropViewport.current?.querySelector(
+                                                'img',
+                                            );
                                         if (!image || !size) return;
-                                        const scale = size / Math.min(image.naturalWidth, image.naturalHeight);
-                                        const limitX = Math.max(0, (image.naturalWidth * scale * value - size) / 2);
-                                        const limitY = Math.max(0, (image.naturalHeight * scale * value - size) / 2);
+                                        const scale =
+                                            size /
+                                            Math.min(
+                                                image.naturalWidth,
+                                                image.naturalHeight,
+                                            );
+                                        const limitX = Math.max(
+                                            0,
+                                            (image.naturalWidth *
+                                                scale *
+                                                value -
+                                                size) /
+                                                2,
+                                        );
+                                        const limitY = Math.max(
+                                            0,
+                                            (image.naturalHeight *
+                                                scale *
+                                                value -
+                                                size) /
+                                                2,
+                                        );
                                         setOffset((current) => ({
-                                            x: Math.max(-limitX, Math.min(limitX, current.x)),
-                                            y: Math.max(-limitY, Math.min(limitY, current.y)),
+                                            x: Math.max(
+                                                -limitX,
+                                                Math.min(limitX, current.x),
+                                            ),
+                                            y: Math.max(
+                                                -limitY,
+                                                Math.min(limitY, current.y),
+                                            ),
                                         }));
                                     }}
                                     step="0.01"
@@ -510,7 +610,14 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                                     value={zoom}
                                 />
                             </label>
-                            {cropError && <p role="alert" className="text-sm text-destructive">{cropError}</p>}
+                            {cropError && (
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive"
+                                >
+                                    {cropError}
+                                </p>
+                            )}
                             <Button
                                 className="w-full"
                                 onClick={confirmCrop}

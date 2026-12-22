@@ -144,9 +144,9 @@ function PageLinks<T>({ page, noun }: { page: Paginated<T>; noun: string }) {
             </span>
             <Pagination
                 aria-label={`Navigasi halaman ${noun}`}
-                className="mx-0 w-auto justify-end"
+                className="mx-0 w-auto justify-end max-sm:w-full max-sm:justify-center"
             >
-                <PaginationContent>
+                <PaginationContent className="flex-wrap">
                     {page.links.map((link, index) => {
                         const label = link.label
                             .replace(/<[^>]*>/g, '')
@@ -308,6 +308,42 @@ export default function AttendanceReview({
         });
     };
 
+    const decisionActions = (
+        kind: 'correction' | 'leave',
+        item: Correction | Leave,
+    ) => (
+        <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <Tooltip delayDuration={0}>
+                <TooltipTrigger asChild>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-8 text-green-600 hover:text-green-700"
+                        onClick={() => openAction(kind, 'approve', item)}
+                        aria-label="Setujui"
+                    >
+                        <Check className="h-4 w-4" />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Setujui</TooltipContent>
+            </Tooltip>
+            <Tooltip delayDuration={0}>
+                <TooltipTrigger asChild>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-8 text-destructive hover:text-destructive/80"
+                        onClick={() => openAction(kind, 'reject', item)}
+                        aria-label="Tolak"
+                    >
+                        <X className="h-4 w-4" />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Tolak</TooltipContent>
+            </Tooltip>
+        </div>
+    );
+
     const submitDecision = (e: FormEvent) => {
         e.preventDefault();
         if (!actionModal) return;
@@ -344,7 +380,7 @@ export default function AttendanceReview({
                     </div>
                     <DashboardSegmentedToggle<'corrections' | 'leaves'>
                         ariaLabel="Jenis pengajuan absensi"
-                        className="w-full max-w-none justify-center sm:w-auto sm:justify-end"
+                        className="w-full max-w-none justify-center sm:w-auto sm:justify-end max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1.5"
                         value={activeTab}
                         onChange={setActiveTab}
                         layoutId="attendance-review-tab-toggle"
@@ -373,272 +409,263 @@ export default function AttendanceReview({
                             transition={{ duration: 0.15 }}
                         >
                             <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
-                        <CardHeader className="py-5">
-                            <CardTitle>
-                                Daftar Pengajuan Koreksi Absensi
-                            </CardTitle>
-                            <CardDescription>
-                                Pengajuan koreksi status kehadiran oleh siswa
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="px-0">
-                            {corrections.data.length === 0 ? (
-                                <div className="px-6 pb-6">
-                                    <Empty className="border">
-                                        <EmptyHeader>
-                                            <EmptyMedia variant="icon">
-                                                <Inbox />
-                                            </EmptyMedia>
-                                            <EmptyTitle>
-                                                Belum ada pengajuan koreksi
-                                            </EmptyTitle>
-                                            <EmptyDescription>
-                                                Tidak ada data pengajuan koreksi
-                                                absensi.
-                                            </EmptyDescription>
-                                        </EmptyHeader>
-                                    </Empty>
-                                </div>
-                            ) : (
-                                <Table className="min-w-[680px]">
-                                    <TableHeader className="bg-muted/40">
-                                        <TableRow className="border-b border-border text-left text-xs text-muted-foreground hover:bg-transparent">
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 pl-6 font-semibold"
-                                            >
-                                                Siswa
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Tanggal
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Alasan
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Lampiran
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Status
-                                            </TableHead>
-                                            {canDecide && (
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 pr-6 text-right font-semibold"
-                                                >
-                                                    Aksi
-                                                </TableHead>
-                                            )}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {corrections.data.map((item) => (
-                                            <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
-                                                <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
-                                                    <div className="flex items-center gap-3">
-                                                        <UserAvatar
-                                                            photoOnly
-                                                            user={{
-                                                                name:
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.name ??
-                                                                    '-',
-                                                                avatar:
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.avatar ??
-                                                                    null,
-                                                            }}
-                                                            className="size-9 shrink-0"
-                                                        />
-                                                        <div className="min-w-0">
-                                                            <p className="font-medium">
-                                                                {
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.name
-                                                                }
-                                                            </p>
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                {
-                                                                    item
-                                                                        .placement
-                                                                        ?.place
-                                                                        ?.name
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums">
-                                                    {formatDate(item.date)}
-                                                </TableCell>
-                                                <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal">
-                                                    <TruncatedText
-                                                        text={item.reason}
-                                                        className="line-clamp-2 cursor-help leading-snug"
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
-                                                    {item.attachment_path ? (
-                                                        <Tooltip
-                                                            delayDuration={0}
+                                <CardHeader className="py-5">
+                                    <CardTitle>
+                                        Daftar Pengajuan Koreksi Absensi
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Pengajuan koreksi status kehadiran oleh
+                                        siswa
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="px-0">
+                                    {corrections.data.length === 0 ? (
+                                        <div className="px-6 pb-6">
+                                            <Empty className="border">
+                                                <EmptyHeader>
+                                                    <EmptyMedia variant="icon">
+                                                        <Inbox />
+                                                    </EmptyMedia>
+                                                    <EmptyTitle>
+                                                        Belum ada pengajuan
+                                                        koreksi
+                                                    </EmptyTitle>
+                                                    <EmptyDescription>
+                                                        Tidak ada data pengajuan
+                                                        koreksi absensi.
+                                                    </EmptyDescription>
+                                                </EmptyHeader>
+                                            </Empty>
+                                        </div>
+                                    ) : (
+                                        <Table className="max-lg:block lg:min-w-[680px]">
+                                            <TableHeader className="max-lg:hidden">
+                                                <TableRow className="border-b-0! bg-muted/40 text-left text-xs text-muted-foreground hover:bg-muted/40">
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto py-2.5 pr-2 pl-4 font-semibold"
+                                                    >
+                                                        Siswa
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Tanggal
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Alasan
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Lampiran
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Status
+                                                    </TableHead>
+                                                    {canDecide && (
+                                                        <TableHead
+                                                            scope="col"
+                                                            className="h-auto py-2.5 pr-4 pl-2 text-right font-semibold"
                                                         >
-                                                            <TooltipTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    asChild
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="-ml-1 size-8 text-primary hover:text-primary"
-                                                                    aria-label="Unduh lampiran"
-                                                                >
-                                                                    <a
-                                                                        href={`/attendance/corrections/${item.id}/attachment`}
-                                                                        target="_blank"
-                                                                        rel="noreferrer"
-                                                                    >
-                                                                        <Download className="size-4" />
-                                                                    </a>
-                                                                </Button>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent side="top">
-                                                                Unduh lampiran
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    ) : (
-                                                        <span className="text-muted-foreground">
-                                                            —
-                                                        </span>
+                                                            Aksi
+                                                        </TableHead>
                                                     )}
-                                                </TableCell>
-                                                <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
-                                                    <StatusBadge
-                                                        status={badgeStatus(
-                                                            item.status,
-                                                        )}
-                                                        label={item.status}
-                                                    />
-                                                    {item.status !==
-                                                        'diajukan' &&
-                                                        item.decider && (
-                                                            <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                                                                Diputuskan oleh{' '}
-                                                                {
-                                                                    item.decider
-                                                                        .name
-                                                                }
-                                                                {item.decided_at
-                                                                    ? ` • ${formatDate(item.decided_at.slice(0, 10))}`
-                                                                    : ''}
-                                                            </p>
-                                                        )}
-                                                    {item.decision_note && (
-                                                        <TruncatedText
-                                                            text={`“${item.decision_note}”`}
-                                                            className="mt-0.5 line-clamp-2 cursor-help text-xs leading-snug text-muted-foreground italic"
-                                                        />
-                                                    )}
-                                                </TableCell>
-                                                {canDecide && (
-                                                    <TableCell className="px-4 py-3 pr-6 text-right align-top whitespace-nowrap">
-                                                        {item.can_decide &&
-                                                        item.status ===
-                                                            'diajukan' ? (
-                                                            <div className="flex items-center justify-end gap-1.5">
-                                                                <Tooltip
-                                                                    delayDuration={
-                                                                        0
-                                                                    }
-                                                                >
-                                                                    <TooltipTrigger
-                                                                        asChild
-                                                                    >
-                                                                        <Button
-                                                                            size="icon"
-                                                                            variant="outline"
-                                                                            className="size-8 text-green-600 hover:text-green-700"
-                                                                            onClick={() =>
-                                                                                openAction(
-                                                                                    'correction',
-                                                                                    'approve',
-                                                                                    item,
-                                                                                )
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody className="max-lg:block">
+                                                {corrections.data.map(
+                                                    (item) => (
+                                                        <TableRow
+                                                            key={item.id}
+                                                            className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
+                                                        >
+                                                            <TableCell className="px-4 py-3 pl-4 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
+                                                                <div className="flex items-center gap-3">
+                                                                    <UserAvatar
+                                                                        photoOnly
+                                                                        user={{
+                                                                            name:
+                                                                                item
+                                                                                    .placement
+                                                                                    ?.student
+                                                                                    ?.name ??
+                                                                                '-',
+                                                                            avatar:
+                                                                                item
+                                                                                    .placement
+                                                                                    ?.student
+                                                                                    ?.avatar ??
+                                                                                null,
+                                                                        }}
+                                                                        className="size-9 shrink-0"
+                                                                    />
+                                                                    <div className="min-w-0">
+                                                                        <p className="font-medium break-words">
+                                                                            {
+                                                                                item
+                                                                                    .placement
+                                                                                    ?.student
+                                                                                    ?.name
                                                                             }
-                                                                            aria-label="Setujui"
-                                                                        >
-                                                                            <Check className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent side="top">
-                                                                        Setujui
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                                <Tooltip
-                                                                    delayDuration={
-                                                                        0
-                                                                    }
-                                                                >
-                                                                    <TooltipTrigger
-                                                                        asChild
-                                                                    >
-                                                                        <Button
-                                                                            size="icon"
-                                                                            variant="outline"
-                                                                            className="size-8 text-destructive hover:text-destructive/80"
-                                                                            onClick={() =>
-                                                                                openAction(
-                                                                                    'correction',
-                                                                                    'reject',
-                                                                                    item,
-                                                                                )
+                                                                        </p>
+                                                                        <p className="mt-0.5 text-xs break-words text-muted-foreground">
+                                                                            {
+                                                                                item
+                                                                                    .placement
+                                                                                    ?.place
+                                                                                    ?.name
                                                                             }
-                                                                            aria-label="Tolak"
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:px-0">
+                                                                <span className="block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                    Tanggal
+                                                                </span>
+                                                                {formatDate(
+                                                                    item.date,
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:max-w-none max-lg:px-0">
+                                                                <span className="mb-1 block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                    Alasan
+                                                                </span>
+                                                                <TruncatedText
+                                                                    text={
+                                                                        item.reason
+                                                                    }
+                                                                    className="line-clamp-2 cursor-help leading-snug"
+                                                                />
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 align-top whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:px-0">
+                                                                <span className="block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                    Lampiran
+                                                                </span>
+                                                                {item.attachment_path ? (
+                                                                    <Tooltip
+                                                                        delayDuration={
+                                                                            0
+                                                                        }
+                                                                    >
+                                                                        <TooltipTrigger
+                                                                            asChild
                                                                         >
-                                                                            <X className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent side="top">
-                                                                        Tolak
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-muted-foreground">
-                                                                —
-                                                            </span>
-                                                        )}
-                                                    </TableCell>
+                                                                            <Button
+                                                                                asChild
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                className="-ml-1 size-8 text-primary hover:text-primary"
+                                                                                aria-label="Unduh lampiran"
+                                                                            >
+                                                                                <a
+                                                                                    href={`/attendance/corrections/${item.id}/attachment`}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                >
+                                                                                    <Download className="size-4" />
+                                                                                </a>
+                                                                            </Button>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent side="top">
+                                                                            Unduh
+                                                                            lampiran
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:max-w-none max-lg:min-w-0 max-lg:px-0">
+                                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                                        <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                                            Status
+                                                                        </span>
+                                                                        <StatusBadge
+                                                                            status={badgeStatus(
+                                                                                item.status,
+                                                                            )}
+                                                                            label={
+                                                                                item.status
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                    {canDecide &&
+                                                                        item.can_decide &&
+                                                                        item.status ===
+                                                                            'diajukan' && (
+                                                                            <div className="lg:hidden">
+                                                                                {decisionActions(
+                                                                                    'correction',
+                                                                                    item,
+                                                                                )}
+                                                                            </div>
+                                                                        )}
+                                                                </div>
+                                                                {item.status !==
+                                                                    'diajukan' &&
+                                                                    item.decider && (
+                                                                        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                                                                            Diputuskan
+                                                                            oleh{' '}
+                                                                            {
+                                                                                item
+                                                                                    .decider
+                                                                                    .name
+                                                                            }
+                                                                            {item.decided_at
+                                                                                ? ` • ${formatDate(item.decided_at.slice(0, 10))}`
+                                                                                : ''}
+                                                                        </p>
+                                                                    )}
+                                                                {item.decision_note && (
+                                                                    <TruncatedText
+                                                                        text={`“${item.decision_note}”`}
+                                                                        className="mt-0.5 line-clamp-2 cursor-help text-xs leading-snug text-muted-foreground italic"
+                                                                    />
+                                                                )}
+                                                            </TableCell>
+                                                            {canDecide && (
+                                                                <TableCell className="py-3 pr-4 pl-2 text-right align-top whitespace-nowrap max-lg:hidden">
+                                                                    {item.can_decide &&
+                                                                    item.status ===
+                                                                        'diajukan' ? (
+                                                                        decisionActions(
+                                                                            'correction',
+                                                                            item,
+                                                                        )
+                                                                    ) : (
+                                                                        <span className="text-muted-foreground">
+                                                                            —
+                                                                        </span>
+                                                                    )}
+                                                                </TableCell>
+                                                            )}
+                                                        </TableRow>
+                                                    ),
                                                 )}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            )}
-                            <div className="px-4 pb-4 sm:px-6">
-                                <PageLinks
-                                    page={corrections}
-                                    noun="pengajuan koreksi"
-                                />
-                            </div>
-                        </CardContent>
+                                            </TableBody>
+                                        </Table>
+                                    )}
+                                    <div className="px-4 pb-4 sm:px-6">
+                                        <PageLinks
+                                            page={corrections}
+                                            noun="pengajuan koreksi"
+                                        />
+                                    </div>
+                                </CardContent>
                             </Card>
                         </motion.div>
                     ) : (
@@ -650,310 +677,299 @@ export default function AttendanceReview({
                             transition={{ duration: 0.15 }}
                         >
                             <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
-                        <CardHeader className="py-5">
-                            <CardTitle>
-                                Daftar Permohonan Izin / Sakit
-                            </CardTitle>
-                            <CardDescription>
-                                Permohonan izin atau sakit oleh siswa
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="px-0">
-                            {leaves.data.length === 0 ? (
-                                <div className="px-6 pb-6">
-                                    <Empty className="border">
-                                        <EmptyHeader>
-                                            <EmptyMedia variant="icon">
-                                                <Inbox />
-                                            </EmptyMedia>
-                                            <EmptyTitle>
-                                                Belum ada permohonan izin/sakit
-                                            </EmptyTitle>
-                                            <EmptyDescription>
-                                                Tidak ada data permohonan
-                                                izin/sakit.
-                                            </EmptyDescription>
-                                        </EmptyHeader>
-                                    </Empty>
-                                </div>
-                            ) : (
-                                <Table className="min-w-[760px]">
-                                    <TableHeader className="bg-muted/40">
-                                        <TableRow className="border-b border-border text-left text-xs text-muted-foreground hover:bg-transparent">
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 pl-6 font-semibold"
-                                            >
-                                                Siswa
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Jenis
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Rentang Tanggal
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Alasan
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Lampiran
-                                            </TableHead>
-                                            <TableHead
-                                                scope="col"
-                                                className="h-auto px-4 py-2.5 font-semibold"
-                                            >
-                                                Status
-                                            </TableHead>
-                                            {canDecide && (
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 pr-6 text-right font-semibold"
-                                                >
-                                                    Aksi
-                                                </TableHead>
-                                            )}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {leaves.data.map((item) => (
-                                            <TableRow key={item.id} className="transition-colors hover:bg-muted/30">
-                                                <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
-                                                    <div className="flex items-center gap-3">
-                                                        <UserAvatar
-                                                            photoOnly
-                                                            user={{
-                                                                name:
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.name ??
-                                                                    '-',
-                                                                avatar:
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.avatar ??
-                                                                    null,
-                                                            }}
-                                                            className="size-9 shrink-0"
-                                                        />
-                                                        <div className="min-w-0">
-                                                            <p className="font-medium">
-                                                                {
-                                                                    item
-                                                                        .placement
-                                                                        ?.student
-                                                                        ?.name
-                                                                }
-                                                            </p>
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                {
-                                                                    item
-                                                                        .placement
-                                                                        ?.place
-                                                                        ?.name
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
-                                                    <Badge
-                                                        variant="outline"
-                                                        className={`rounded-full text-[11px] font-semibold uppercase ${
-                                                            item.type ===
-                                                            'sakit'
-                                                                ? 'border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                                                                : 'border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400'
-                                                        }`}
+                                <CardHeader className="py-5">
+                                    <CardTitle>
+                                        Daftar Permohonan Izin / Sakit
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Permohonan izin atau sakit oleh siswa
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="px-0">
+                                    {leaves.data.length === 0 ? (
+                                        <div className="px-6 pb-6">
+                                            <Empty className="border">
+                                                <EmptyHeader>
+                                                    <EmptyMedia variant="icon">
+                                                        <Inbox />
+                                                    </EmptyMedia>
+                                                    <EmptyTitle>
+                                                        Belum ada permohonan
+                                                        izin/sakit
+                                                    </EmptyTitle>
+                                                    <EmptyDescription>
+                                                        Tidak ada data
+                                                        permohonan izin/sakit.
+                                                    </EmptyDescription>
+                                                </EmptyHeader>
+                                            </Empty>
+                                        </div>
+                                    ) : (
+                                        <Table className="max-lg:block lg:min-w-[760px]">
+                                            <TableHeader className="max-lg:hidden">
+                                                <TableRow className="border-b-0! bg-muted/40 text-left text-xs text-muted-foreground hover:bg-muted/40">
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto py-2.5 pr-2 pl-4 font-semibold"
                                                     >
-                                                        {item.type}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums">
-                                                    {item.start_date ===
-                                                    item.end_date ? (
-                                                        formatDate(
-                                                            item.start_date,
-                                                        )
-                                                    ) : (
-                                                        <>
-                                                            {formatDate(
-                                                                item.start_date,
-                                                            )}
-                                                            <span className="text-muted-foreground">
-                                                                {' '}
-                                                                –{' '}
-                                                            </span>
-                                                            {formatDate(
-                                                                item.end_date,
-                                                            )}
-                                                        </>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal">
-                                                    <TruncatedText
-                                                        text={item.reason}
-                                                        className="line-clamp-2 cursor-help leading-snug"
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="px-4 py-3 align-top whitespace-nowrap">
-                                                    {item.attachment_path ? (
-                                                        <Tooltip
-                                                            delayDuration={0}
+                                                        Siswa
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Jenis
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Rentang Tanggal
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Alasan
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Lampiran
+                                                    </TableHead>
+                                                    <TableHead
+                                                        scope="col"
+                                                        className="h-auto px-4 py-2.5 font-semibold"
+                                                    >
+                                                        Status
+                                                    </TableHead>
+                                                    {canDecide && (
+                                                        <TableHead
+                                                            scope="col"
+                                                            className="h-auto py-2.5 pr-4 pl-2 text-right font-semibold"
                                                         >
-                                                            <TooltipTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    asChild
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="-ml-1 size-8 text-primary hover:text-primary"
-                                                                    aria-label="Unduh lampiran"
-                                                                >
-                                                                    <a
-                                                                        href={`/leaves/${item.id}/attachment`}
-                                                                        target="_blank"
-                                                                        rel="noreferrer"
-                                                                    >
-                                                                        <Download className="size-4" />
-                                                                    </a>
-                                                                </Button>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent side="top">
-                                                                Unduh lampiran
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    ) : (
-                                                        <span className="text-muted-foreground">
-                                                            —
-                                                        </span>
+                                                            Aksi
+                                                        </TableHead>
                                                     )}
-                                                </TableCell>
-                                                <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
-                                                    <StatusBadge
-                                                        status={badgeStatus(
-                                                            item.status,
-                                                        )}
-                                                        label={item.status}
-                                                    />
-                                                    {item.status !==
-                                                        'diajukan' &&
-                                                        item.decider && (
-                                                            <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                                                                Diputuskan oleh{' '}
-                                                                {
-                                                                    item.decider
-                                                                        .name
-                                                                }
-                                                                {item.decided_at
-                                                                    ? ` • ${formatDate(item.decided_at.slice(0, 10))}`
-                                                                    : ''}
-                                                            </p>
-                                                        )}
-                                                    {item.decision_note && (
-                                                        <TruncatedText
-                                                            text={`“${item.decision_note}”`}
-                                                            className="mt-0.5 line-clamp-2 cursor-help text-xs leading-snug text-muted-foreground italic"
-                                                        />
-                                                    )}
-                                                </TableCell>
-                                                {canDecide && (
-                                                    <TableCell className="px-4 py-3 pr-6 text-right align-top whitespace-nowrap">
-                                                        {item.can_decide &&
-                                                        item.status ===
-                                                            'diajukan' ? (
-                                                            <div className="flex items-center justify-end gap-1.5">
-                                                                <Tooltip
-                                                                    delayDuration={
-                                                                        0
-                                                                    }
-                                                                >
-                                                                    <TooltipTrigger
-                                                                        asChild
-                                                                    >
-                                                                        <Button
-                                                                            size="icon"
-                                                                            variant="outline"
-                                                                            className="size-8 text-green-600 hover:text-green-700"
-                                                                            onClick={() =>
-                                                                                openAction(
-                                                                                    'leave',
-                                                                                    'approve',
-                                                                                    item,
-                                                                                )
-                                                                            }
-                                                                            aria-label="Setujui"
-                                                                        >
-                                                                            <Check className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent side="top">
-                                                                        Setujui
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                                <Tooltip
-                                                                    delayDuration={
-                                                                        0
-                                                                    }
-                                                                >
-                                                                    <TooltipTrigger
-                                                                        asChild
-                                                                    >
-                                                                        <Button
-                                                                            size="icon"
-                                                                            variant="outline"
-                                                                            className="size-8 text-destructive hover:text-destructive/80"
-                                                                            onClick={() =>
-                                                                                openAction(
-                                                                                    'leave',
-                                                                                    'reject',
-                                                                                    item,
-                                                                                )
-                                                                            }
-                                                                            aria-label="Tolak"
-                                                                        >
-                                                                            <X className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent side="top">
-                                                                        Tolak
-                                                                    </TooltipContent>
-                                                                </Tooltip>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody className="max-lg:block">
+                                                {leaves.data.map((item) => (
+                                                    <TableRow
+                                                        key={item.id}
+                                                        className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
+                                                    >
+                                                        <TableCell className="px-4 py-3 pl-4 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
+                                                            <div className="flex items-center gap-3">
+                                                                <UserAvatar
+                                                                    photoOnly
+                                                                    user={{
+                                                                        name:
+                                                                            item
+                                                                                .placement
+                                                                                ?.student
+                                                                                ?.name ??
+                                                                            '-',
+                                                                        avatar:
+                                                                            item
+                                                                                .placement
+                                                                                ?.student
+                                                                                ?.avatar ??
+                                                                            null,
+                                                                    }}
+                                                                    className="size-9 shrink-0"
+                                                                />
+                                                                <div className="min-w-0">
+                                                                    <p className="font-medium break-words">
+                                                                        {
+                                                                            item
+                                                                                .placement
+                                                                                ?.student
+                                                                                ?.name
+                                                                        }
+                                                                    </p>
+                                                                    <p className="mt-0.5 text-xs break-words text-muted-foreground">
+                                                                        {
+                                                                            item
+                                                                                .placement
+                                                                                ?.place
+                                                                                ?.name
+                                                                        }
+                                                                    </p>
+                                                                </div>
                                                             </div>
-                                                        ) : (
-                                                            <span className="text-muted-foreground">
-                                                                —
+                                                        </TableCell>
+                                                        <TableCell className="px-4 py-3 align-top whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:px-0">
+                                                            <span className="block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                Jenis
                                                             </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={`rounded-full text-[11px] font-semibold uppercase ${
+                                                                    item.type ===
+                                                                    'sakit'
+                                                                        ? 'border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                                                        : 'border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400'
+                                                                }`}
+                                                            >
+                                                                {item.type}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell className="px-4 py-3 align-top whitespace-nowrap tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:px-0">
+                                                            <span className="block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                Rentang tanggal
+                                                            </span>
+                                                            {item.start_date ===
+                                                            item.end_date ? (
+                                                                formatDate(
+                                                                    item.start_date,
+                                                                )
+                                                            ) : (
+                                                                <>
+                                                                    {formatDate(
+                                                                        item.start_date,
+                                                                    )}
+                                                                    <span className="text-muted-foreground">
+                                                                        {' '}
+                                                                        –{' '}
+                                                                    </span>
+                                                                    {formatDate(
+                                                                        item.end_date,
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="max-w-[260px] px-4 py-3 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:max-w-none max-lg:px-0">
+                                                            <span className="mb-1 block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                Alasan
+                                                            </span>
+                                                            <TruncatedText
+                                                                text={
+                                                                    item.reason
+                                                                }
+                                                                className="line-clamp-2 cursor-help leading-snug"
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell className="px-4 py-3 align-top whitespace-nowrap max-lg:flex max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:px-0">
+                                                            <span className="block text-xs font-medium text-muted-foreground lg:hidden">
+                                                                Lampiran
+                                                            </span>
+                                                            {item.attachment_path ? (
+                                                                <Tooltip
+                                                                    delayDuration={
+                                                                        0
+                                                                    }
+                                                                >
+                                                                    <TooltipTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            asChild
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="-ml-1 size-8 text-primary hover:text-primary"
+                                                                            aria-label="Unduh lampiran"
+                                                                        >
+                                                                            <a
+                                                                                href={`/leaves/${item.id}/attachment`}
+                                                                                target="_blank"
+                                                                                rel="noreferrer"
+                                                                            >
+                                                                                <Download className="size-4" />
+                                                                            </a>
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top">
+                                                                        Unduh
+                                                                        lampiran
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            ) : (
+                                                                <span className="text-muted-foreground">
+                                                                    —
+                                                                </span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal max-lg:block max-lg:w-full max-lg:max-w-none max-lg:min-w-0 max-lg:px-0">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                                    <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                                        Status
+                                                                    </span>
+                                                                    <StatusBadge
+                                                                        status={badgeStatus(
+                                                                            item.status,
+                                                                        )}
+                                                                        label={
+                                                                            item.status
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                                {canDecide &&
+                                                                    item.can_decide &&
+                                                                    item.status ===
+                                                                        'diajukan' && (
+                                                                        <div className="lg:hidden">
+                                                                            {decisionActions(
+                                                                                'leave',
+                                                                                item,
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                            </div>
+                                                            {item.status !==
+                                                                'diajukan' &&
+                                                                item.decider && (
+                                                                    <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                                                                        Diputuskan
+                                                                        oleh{' '}
+                                                                        {
+                                                                            item
+                                                                                .decider
+                                                                                .name
+                                                                        }
+                                                                        {item.decided_at
+                                                                            ? ` • ${formatDate(item.decided_at.slice(0, 10))}`
+                                                                            : ''}
+                                                                    </p>
+                                                                )}
+                                                            {item.decision_note && (
+                                                                <TruncatedText
+                                                                    text={`“${item.decision_note}”`}
+                                                                    className="mt-0.5 line-clamp-2 cursor-help text-xs leading-snug text-muted-foreground italic"
+                                                                />
+                                                            )}
+                                                        </TableCell>
+                                                        {canDecide && (
+                                                            <TableCell className="py-3 pr-4 pl-2 text-right align-top whitespace-nowrap max-lg:hidden">
+                                                                {item.can_decide &&
+                                                                item.status ===
+                                                                    'diajukan' ? (
+                                                                    decisionActions(
+                                                                        'leave',
+                                                                        item,
+                                                                    )
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </TableCell>
                                                         )}
-                                                    </TableCell>
-                                                )}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            )}
-                            <div className="px-4 pb-4 sm:px-6">
-                                <PageLinks
-                                    page={leaves}
-                                    noun="pengajuan izin/sakit"
-                                />
-                            </div>
-                        </CardContent>
-                    </Card>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    )}
+                                    <div className="px-4 pb-4 sm:px-6">
+                                        <PageLinks
+                                            page={leaves}
+                                            noun="pengajuan izin/sakit"
+                                        />
+                                    </div>
+                                </CardContent>
+                            </Card>
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -964,7 +980,7 @@ export default function AttendanceReview({
                 open={!!actionModal}
                 onOpenChange={(open: boolean) => !open && setActionModal(null)}
             >
-                <DialogContent>
+                <DialogContent className="max-h-[85dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle>
                             {actionModal?.action === 'approve'
@@ -977,7 +993,7 @@ export default function AttendanceReview({
                                 : 'Wajib mencantumkan alasan penolakan agar siswa memahami alasannya.'}
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+                    <div className="space-y-1 rounded-lg bg-muted p-3 text-sm break-words">
                         <p>
                             Siswa:{' '}
                             <span className="font-medium">

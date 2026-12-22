@@ -4,13 +4,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 
 type Placement = {
     status: string;
@@ -260,21 +253,21 @@ export default function MonitoringFullDetail({
     ];
 
     return (
-        <section className="mt-5 animate-in border-t pt-5 duration-200 fade-in-0 motion-reduce:animate-none">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)]">
-                <div className="min-w-0 space-y-6">
+        <section className="mt-3 animate-in border-t pt-3 duration-200 fade-in-0 motion-reduce:animate-none">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]">
+                <div className="min-w-0 space-y-4">
                     <div>
-                        <h3 className="text-sm font-semibold text-foreground">
+                        <h3 className="text-[13px] font-semibold text-foreground">
                             Rekap Kehadiran 30 Hari
                         </h3>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
                             Akumulasi kehadiran sampai {formatDate(data.date)}
                         </p>
 
                         {summaryTotal > 0 ? (
                             <div
                                 aria-hidden="true"
-                                className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                                className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted"
                             >
                                 {summaryRows
                                     .filter((row) => row.value > 0)
@@ -294,11 +287,11 @@ export default function MonitoringFullDetail({
                             </p>
                         )}
 
-                        <dl className="mt-3 divide-y text-sm">
+                        <dl className="mt-2 divide-y text-[13px]">
                             {summaryRows.map((row) => (
                                 <div
                                     key={row.label}
-                                    className="flex items-center justify-between gap-6 py-1.5"
+                                    className="flex items-center justify-between gap-4 py-1"
                                 >
                                     <dt className="flex items-center gap-2 text-muted-foreground">
                                         <span
@@ -318,77 +311,59 @@ export default function MonitoringFullDetail({
                     </div>
 
                     <div>
-                        <h3 className="text-sm font-semibold text-foreground">
-                            Tabel Histori Kehadiran Harian
+                        <h3 className="text-[13px] font-semibold text-foreground">
+                            Histori Kehadiran Harian
                         </h3>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
                             Rincian status hari kerja dalam 30 hari jendela
                             pengamatan
                         </p>
-                        <div className="mt-2 max-h-[420px] overflow-auto rounded-lg border">
-                            <table className="w-full min-w-[560px] text-sm">
-                                <TableHeader className="text-xs">
-                                    <TableRow className="text-left text-muted-foreground hover:bg-transparent">
-                                        <TableHead className="sticky top-0 z-10 h-auto border-b bg-muted px-3 py-2.5 font-medium">
-                                            Tanggal
-                                        </TableHead>
-                                        <TableHead className="sticky top-0 z-10 h-auto border-b bg-muted px-3 py-2.5 font-medium">
-                                            Status
-                                        </TableHead>
-                                        <TableHead className="sticky top-0 z-10 h-auto border-b bg-muted px-3 py-2.5 font-medium">
-                                            Jam Masuk
-                                        </TableHead>
-                                        <TableHead className="sticky top-0 z-10 h-auto border-b bg-muted px-3 py-2.5 font-medium">
-                                            Jam Pulang
-                                        </TableHead>
-                                        <TableHead className="sticky top-0 z-10 h-auto border-b bg-muted px-3 py-2.5 font-medium">
-                                            Catatan / Keterangan
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {data.days.map((day) => (
-                                        <TableRow
-                                            key={day.date}
-                                            className="bg-background last:border-0 hover:bg-muted/50"
-                                        >
-                                            <TableCell className="px-3 py-2.5 font-medium whitespace-normal tabular-nums">
-                                                {formatDate(day.date)}
-                                            </TableCell>
-                                            <TableCell className="px-3 py-2.5 whitespace-normal">
-                                                <DayStatusBadge
-                                                    variant={day.badge_variant}
-                                                    label={day.status_label}
-                                                />
-                                            </TableCell>
-                                            <TableCell className="px-3 py-2.5 whitespace-normal tabular-nums">
-                                                {day.check_in_at || '-'}
-                                            </TableCell>
-                                            <TableCell className="px-3 py-2.5 whitespace-normal tabular-nums">
-                                                {day.check_out_at || '-'}
-                                            </TableCell>
-                                            <TableCell className="px-3 py-2.5 text-xs whitespace-normal text-muted-foreground">
-                                                {day.note || '-'}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </table>
-                        </div>
+                        <ul className="mt-2 max-h-[420px] divide-y overflow-y-auto rounded-lg bg-muted/40">
+                            {data.days.map((day) => (
+                                <li
+                                    key={day.date}
+                                    className="grid gap-1 px-3 py-2"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                        <span className="text-[13px] font-medium tabular-nums">
+                                            {formatDate(day.date)}
+                                        </span>
+                                        <DayStatusBadge
+                                            variant={day.badge_variant}
+                                            label={day.status_label}
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                        <span>
+                                            Masuk {day.check_in_at || '–'}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                            Pulang {day.check_out_at || '–'}
+                                        </span>
+                                    </div>
+                                    {day.note && (
+                                        <p className="text-[11px] leading-snug text-muted-foreground">
+                                            {day.note}
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 </div>
 
-                <aside className="min-w-0 lg:border-l lg:pl-6">
-                    <h3 className="text-sm font-semibold text-foreground">
+                <aside className="min-w-0 lg:pl-4">
+                    <h3 className="text-[13px] font-semibold text-foreground">
                         Informasi penempatan
                     </h3>
-                    <dl className="mt-2 divide-y border-y text-sm">
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg bg-muted/40 p-3">
                         {placementInfo.map((item) => (
-                            <div key={item.label} className="py-2.5">
-                                <dt className="text-xs text-muted-foreground">
+                            <div key={item.label} className="min-w-0">
+                                <dt className="text-[11px] text-muted-foreground">
                                     {item.label}
                                 </dt>
-                                <dd className="mt-0.5 font-medium text-foreground capitalize">
+                                <dd className="mt-0.5 text-[13px] font-medium break-words text-foreground capitalize">
                                     {item.value}
                                 </dd>
                             </div>

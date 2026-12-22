@@ -136,7 +136,8 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
                                 {status}
                             </span>
                             <p className="max-w-[26ch] text-sm leading-relaxed text-muted-foreground">
-                                Sertakan kode {status} jika Anda menghubungi admin sekolah.
+                                Sertakan kode {status} jika Anda menghubungi
+                                admin sekolah.
                             </p>
                         </div>
 
@@ -177,14 +178,25 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
                                         onClick={() => window.location.reload()}
                                         className="w-full sm:w-auto"
                                     >
-                                        <RotateCw className="size-4" aria-hidden="true" />
-                                        {status === 500 ? 'Muat Ulang Halaman' : 'Coba Lagi'}
+                                        <RotateCw
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                        {status === 500
+                                            ? 'Muat Ulang Halaman'
+                                            : 'Coba Lagi'}
                                     </Button>
                                 ) : (
-                                    <Button asChild className="w-full sm:w-auto">
+                                    <Button
+                                        asChild
+                                        className="w-full sm:w-auto"
+                                    >
                                         <a href={primaryHref}>
                                             {content.recovery === 'home' && (
-                                                <ArrowLeft className="size-4" aria-hidden="true" />
+                                                <ArrowLeft
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
                                             )}
                                             {content.recovery === 'login'
                                                 ? 'Masuk Kembali'
@@ -194,7 +206,11 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
                                 )}
 
                                 {content.recovery !== 'home' && (
-                                    <Button asChild variant="outline" className="w-full sm:w-auto">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full sm:w-auto"
+                                    >
                                         <a href={home.url()}>Ke Beranda</a>
                                     </Button>
                                 )}
@@ -204,7 +220,8 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
                 </main>
 
                 <footer className="mx-auto w-full max-w-4xl px-4 pb-6 text-center text-xs text-muted-foreground sm:px-6 lg:px-8">
-                    &copy; {new Date().getFullYear()} e-PKL SMK &bull; Seluruh hak cipta dilindungi.
+                    &copy; {new Date().getFullYear()} e-PKL SMK &bull; Seluruh
+                    hak cipta dilindungi.
                 </footer>
             </div>
         </>

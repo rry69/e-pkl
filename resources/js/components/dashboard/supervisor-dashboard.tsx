@@ -1,7 +1,6 @@
 import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { Link } from '@inertiajs/react';
-import { ArrowUpRight } from 'lucide-react';
-import { motion } from 'motion/react';
+import { ArrowUpRight, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
 import AppleActivityCard, {
     type ActivityData,
@@ -16,6 +15,11 @@ import UptimeCard, {
     type UptimeService,
 } from '@/components/kokonutui/uptime-card';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export type SupervisorStudent = {
@@ -160,17 +164,17 @@ export function SupervisorToday({
     }));
 
     return (
-        <section aria-labelledby="assigned-today-heading" className="space-y-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5">
+        <section aria-labelledby="assigned-today-heading" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h2
                         id="assigned-today-heading"
-                        className="text-lg font-semibold tracking-tight text-foreground"
+                        className="text-base font-semibold tracking-tight text-foreground sm:text-lg"
                     >
                         Ringkasan Hari Ini
                     </h2>
                     {date ? (
-                        <span className="text-sm text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">
                             {formatFullDate(date)}
                         </span>
                     ) : null}
@@ -182,16 +186,16 @@ export function SupervisorToday({
                 ) : null}
             </div>
 
-            <div className="border-y border-border">
-                <div className="grid gap-x-8 gap-y-6 py-5 lg:grid-cols-12">
+            <div className="rounded-xl bg-muted/40">
+                <div className="grid gap-x-6 gap-y-4 p-3 sm:p-4 lg:grid-cols-12">
                     <div className="lg:col-span-3">
                         <p className="text-xs text-muted-foreground">
                             Penempatan aktif
                         </p>
-                        <p className="mt-1.5 text-4xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                        <p className="mt-1 text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">
                             {summary.total}
                         </p>
-                        <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                             Dihitung hadir{' '}
                             <span className="font-medium text-foreground tabular-nums">
                                 {summary.present}
@@ -201,7 +205,7 @@ export function SupervisorToday({
                     </div>
 
                     <div className="min-w-0 lg:col-span-9">
-                        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">
+                        <dl className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5">
                             {statuses.map((status) => (
                                 <div key={status.key} className="min-w-0">
                                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -216,7 +220,7 @@ export function SupervisorToday({
                                     </dt>
                                     <dd
                                         className={cn(
-                                            'mt-1 text-2xl leading-none font-semibold tracking-tight tabular-nums',
+                                            'mt-0.5 text-lg leading-none font-semibold tracking-tight tabular-nums sm:text-xl',
                                             status.value,
                                         )}
                                     >
@@ -228,7 +232,7 @@ export function SupervisorToday({
 
                         <div
                             aria-hidden="true"
-                            className="mt-5 flex h-1.5 overflow-hidden rounded-full bg-muted"
+                            className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-background"
                         >
                             {summary.total > 0 &&
                                 statuses.map((status) =>
@@ -252,7 +256,7 @@ export function SupervisorToday({
                 </div>
             </div>
 
-            <div className="grid gap-x-10 gap-y-8 lg:grid-cols-12">
+            <div className="grid gap-x-8 gap-y-4 lg:grid-cols-12">
                 <section
                     aria-labelledby="assigned-students-heading"
                     className="min-w-0 lg:col-span-7"
@@ -268,7 +272,7 @@ export function SupervisorToday({
                             {students.length} siswa
                         </span>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                         Daftar penempatan aktif siswa bimbingan Anda.
                     </p>
                     {students.length === 0 ? (
@@ -276,11 +280,11 @@ export function SupervisorToday({
                             Belum ada siswa binaan aktif.
                         </p>
                     ) : (
-                        <ul className="mt-4 divide-y divide-border border-y border-border">
+                        <ul className="mt-2 divide-y divide-border border-y border-border">
                             {students.map((student) => (
                                 <li
                                     key={student.id}
-                                    className="flex items-center justify-between gap-4 py-3"
+                                    className="flex items-center justify-between gap-3 py-2"
                                 >
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-medium text-foreground">
@@ -290,20 +294,27 @@ export function SupervisorToday({
                                             {student.place_name}
                                         </p>
                                     </div>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-8 shrink-0 px-3 text-xs"
-                                        aria-haspopup="dialog"
-                                        onClick={() => onRekap(student)}
-                                    >
-                                        Rekap
-                                        <span className="sr-only">
-                                            {' '}
-                                            {student.student_name}
-                                        </span>
-                                    </Button>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                size="icon"
+                                                variant="ghost"
+                                                className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
+                                                aria-haspopup="dialog"
+                                                aria-label={`Rekap ${student.student_name}`}
+                                                onClick={() => onRekap(student)}
+                                            >
+                                                <Eye
+                                                    aria-hidden="true"
+                                                    className="size-4"
+                                                />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="left">
+                                            Rekap peserta
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </li>
                             ))}
                         </ul>
@@ -320,15 +331,15 @@ export function SupervisorToday({
                     >
                         Tautan Aksi Cepat
                     </h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                         Menu pengawasan dan review kegiatan.
                     </p>
-                    <ul className="mt-4 divide-y divide-border border-y border-border">
+                    <ul className="mt-2 divide-y divide-border border-y border-border">
                         {quickLinks.map((link) => (
                             <li key={link.href}>
                                 <Link
                                     href={link.href}
-                                    className="group flex items-center justify-between gap-4 rounded-sm py-3 text-sm font-medium text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
+                                    className="group flex items-center justify-between gap-3 rounded-sm py-2 text-[13px] font-medium text-foreground transition-colors outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
                                 >
                                     <span>{link.title}</span>
                                     <ArrowUpRight
@@ -371,12 +382,12 @@ function Kpi({
     children?: ReactNode;
 }) {
     return (
-        <div className="bg-background px-4 py-4 sm:px-5">
+        <div className="bg-background px-3 py-3 sm:px-4">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1.5 text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+            <dd className="mt-1 text-xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
                 {value}
             </dd>
-            <dd className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            <dd className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                 {hint}
             </dd>
             {children}
@@ -410,19 +421,19 @@ export function SupervisorAnalytics({
     return (
         <section
             aria-labelledby="assigned-analytics-heading"
-            className="space-y-6"
+            className="space-y-3"
         >
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0">
                     <h2
                         id="assigned-analytics-heading"
-                        className="text-lg leading-tight font-semibold tracking-tight text-foreground"
+                        className="text-base leading-tight font-semibold tracking-tight text-foreground sm:text-lg"
                     >
                         Data Kumulatif &amp; Analitik Binaan
                     </h2>
-                    <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
-                        Akumulasi seluruh presensi, kepatuhan, dan capaian
-                        siswa binaan.
+                    <p className="mt-1 max-w-[68ch] text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                        Akumulasi seluruh presensi, kepatuhan, dan capaian siswa
+                        binaan.
                     </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
@@ -499,10 +510,10 @@ export function SupervisorAnalytics({
             </dl>
 
             {/* KokonutUI Cards Grid (same chart components as admin) */}
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-12">
                 {/* Apple Activity Rings */}
                 {activities && activities.length > 0 && (
-                    <div className="flex justify-center lg:col-span-5">
+                    <div className="flex min-w-0 justify-center lg:col-span-5">
                         <AppleActivityCard
                             title="Capaian Target Siswa Binaan"
                             activities={activities}
@@ -513,7 +524,7 @@ export function SupervisorAnalytics({
 
                 {/* Spending Ring (Placement Distribution) */}
                 {placementDistribution && placementDistribution.length > 0 && (
-                    <div className="flex justify-center lg:col-span-7">
+                    <div className="flex min-w-0 justify-center lg:col-span-7">
                         <SpendingRing
                             title="Distribusi Status Penempatan"
                             categories={placementDistribution}
@@ -526,7 +537,7 @@ export function SupervisorAnalytics({
 
                 {/* Metric Card (Daily Attendance Trend) */}
                 {attendanceTrend && attendanceTrend.length > 0 && (
-                    <div className="lg:col-span-5">
+                    <div className="min-w-0 lg:col-span-5">
                         <MetricCard
                             label="Tren Kehadiran Kumulatif Harian"
                             segments={[
@@ -548,7 +559,7 @@ export function SupervisorAnalytics({
                 {dudiCompliance &&
                     dudiCompliance.services &&
                     dudiCompliance.services.length > 0 && (
-                        <div className="lg:col-span-7">
+                        <div className="min-w-0 lg:col-span-7">
                             <UptimeCard
                                 title={dudiCompliance.title}
                                 services={dudiCompliance.services}

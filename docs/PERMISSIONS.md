@@ -6,42 +6,42 @@ enum tersebut lalu menjalankan `php artisan db:seed --class=RolePermissionSeeder
 
 ## Katalog
 
-| Permission | Grup | Arti |
-|---|---|---|
-| `dashboard.view_all` | Dashboard | Lihat ringkasan seluruh sekolah |
-| `dashboard.view_assigned` | Dashboard | Lihat ringkasan peserta binaan |
-| `dashboard.view_own` | Dashboard | Lihat ringkasan pribadi |
-| `users.view` | Pengguna | Buka daftar pengguna |
-| `users.manage` | Pengguna | Buat, ubah, nonaktifkan, reset password pengguna |
-| `roles.view` | Peran & Hak Akses | Buka daftar peran |
-| `roles.manage` | Peran & Hak Akses | Buat, ubah, hapus peran dan permission-nya |
-| `security.two_factor` | Keamanan | Kelola 2FA dan passkey milik sendiri |
-| `academic_years.view` | Tahun Ajaran | Lihat tahun ajaran |
-| `academic_years.manage` | Tahun Ajaran | Buat, ubah, hapus, dan atur aktivasi tahun ajaran |
-| `students.view` | Peserta | Lihat data peserta |
-| `students.manage` | Peserta | Buat, ubah, hapus, dan import data peserta |
-| `classes.manage` | Data Master | Kelola data master kelas |
-| `majors.manage` | Data Master | Kelola data master jurusan |
-| `places.view` | Tempat Magang | Lihat daftar tempat magang |
-| `places.manage` | Tempat Magang | Buat, ubah, nonaktifkan, dan hapus tempat magang |
-| `placements.apply` | Penempatan | Ajukan dan tarik penempatan milik sendiri |
-| `placements.view` | Penempatan | Lihat daftar penempatan yang relevan |
-| `placements.approve` | Penempatan | Ajukan atas nama peserta, setujui, tolak, dan tandai selesai |
-| `placements.manage` | Penempatan | Kelola seluruh penempatan dan koreksi data aktif |
-| `attendance.check` | Absensi | Check-in/check-out dan ajukan izin/koreksi milik sendiri |
-| `attendance.view` | Absensi | Buka review absensi binaan secara read-only, tanpa tombol keputusan |
-| `attendance.decide` | Absensi | Setujui/tolak izin dan koreksi absensi |
-| `journals.write` | Jurnal | Tulis, ubah, dan hapus jurnal milik sendiri |
-| `journals.review` | Jurnal | Validasi atau tolak jurnal binaan |
-| `journals.comment` | Jurnal | Baca dan komentari jurnal binaan |
-| `monitoring.view` | Monitoring | Buka monitoring harian dan rekap per siswa |
-| `settings.manage` | Pengaturan | Ubah pengaturan operasional (auto-nonaktif tahun ajaran, target jurnal, jam absensi) |
-| `exports.view` | Ekspor & Laporan | Ekspor rekap absensi dan jurnal `.xlsx` sesuai scope |
-| `reports.view` | Ekspor & Laporan | Buka laporan lanjutan dan arsip tahunan |
-| `journal_targets.manage` | Jurnal | Atur target jurnal per penempatan |
-| `assessments.manage` | Penilaian | Kelola seluruh komponen dan bobot penilaian PKL |
-| `assessments.field` | Penilaian | Beri nilai komponen pembimbing lapangan |
-| `assessments.school` | Penilaian | Beri nilai komponen guru pembimbing |
+| Permission                | Grup              | Arti                                                                                 |
+| ------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
+| `dashboard.view_all`      | Dashboard         | Lihat ringkasan seluruh sekolah                                                      |
+| `dashboard.view_assigned` | Dashboard         | Lihat ringkasan peserta binaan                                                       |
+| `dashboard.view_own`      | Dashboard         | Lihat ringkasan pribadi                                                              |
+| `users.view`              | Pengguna          | Buka daftar pengguna                                                                 |
+| `users.manage`            | Pengguna          | Buat, ubah, nonaktifkan, reset password pengguna                                     |
+| `roles.view`              | Peran & Hak Akses | Buka daftar peran                                                                    |
+| `roles.manage`            | Peran & Hak Akses | Buat, ubah, hapus peran dan permission-nya                                           |
+| `security.two_factor`     | Keamanan          | Kelola 2FA dan passkey milik sendiri                                                 |
+| `academic_years.view`     | Tahun Ajaran      | Lihat tahun ajaran                                                                   |
+| `academic_years.manage`   | Tahun Ajaran      | Buat, ubah, hapus, dan atur aktivasi tahun ajaran                                    |
+| `students.view`           | Peserta           | Lihat data peserta                                                                   |
+| `students.manage`         | Peserta           | Buat, ubah, hapus, dan import data peserta                                           |
+| `classes.manage`          | Data Master       | Kelola data master kelas                                                             |
+| `majors.manage`           | Data Master       | Kelola data master jurusan                                                           |
+| `places.view`             | Tempat Magang     | Lihat daftar tempat magang                                                           |
+| `places.manage`           | Tempat Magang     | Buat, ubah, nonaktifkan, dan hapus tempat magang                                     |
+| `placements.apply`        | Penempatan        | Ajukan dan tarik penempatan milik sendiri                                            |
+| `placements.view`         | Penempatan        | Lihat daftar penempatan yang relevan                                                 |
+| `placements.approve`      | Penempatan        | Ajukan atas nama peserta, setujui, tolak, dan tandai selesai                         |
+| `placements.manage`       | Penempatan        | Kelola seluruh penempatan dan koreksi data aktif                                     |
+| `attendance.check`        | Absensi           | Check-in/check-out dan ajukan izin/koreksi milik sendiri                             |
+| `attendance.view`         | Absensi           | Buka review absensi binaan secara read-only, tanpa tombol keputusan                  |
+| `attendance.decide`       | Absensi           | Setujui/tolak izin dan koreksi absensi                                               |
+| `journals.write`          | Jurnal            | Tulis, ubah, dan hapus jurnal milik sendiri                                          |
+| `journals.review`         | Jurnal            | Validasi atau tolak jurnal binaan                                                    |
+| `journals.comment`        | Jurnal            | Baca dan komentari jurnal binaan                                                     |
+| `monitoring.view`         | Monitoring        | Buka monitoring harian dan rekap per siswa                                           |
+| `settings.manage`         | Pengaturan        | Ubah pengaturan operasional (auto-nonaktif tahun ajaran, target jurnal, jam absensi) |
+| `exports.view`            | Ekspor & Laporan  | Ekspor rekap absensi dan jurnal `.xlsx` sesuai scope                                 |
+| `reports.view`            | Ekspor & Laporan  | Buka laporan lanjutan dan arsip tahunan                                              |
+| `journal_targets.manage`  | Jurnal            | Atur target jurnal per penempatan                                                    |
+| `assessments.manage`      | Penilaian         | Kelola seluruh komponen dan bobot penilaian PKL                                      |
+| `assessments.field`       | Penilaian         | Beri nilai komponen pembimbing lapangan                                              |
+| `assessments.school`      | Penilaian         | Beri nilai komponen guru pembimbing                                                  |
 
 Scope akses adalah bagian dari permission, bukan cek nama peran. Dashboard memakai scope
 terluas yang dimiliki akun: `view_all`, lalu `view_assigned`, lalu `view_own`. Akun tanpa salah
@@ -51,12 +51,12 @@ satu permission dashboard tetap bisa masuk dan melihat empty state.
 
 Seeder (`RolePermissionSeeder`) membuat:
 
-| Peran | Kode | Permission awal |
-|---|---|---|
-| Admin | `admin` | Seluruh katalog, selalu disinkronkan saat seed |
-| Guru Pembimbing | `guru` | `dashboard.view_assigned`, `security.two_factor`, `students.view`, `places.view`, `placements.view`, `placements.approve`, `attendance.view`, `attendance.decide`, `journals.review`, `monitoring.view`, `exports.view`, `reports.view`, `assessments.school` |
-| Pembimbing Lapangan | `pembimbing_lapangan` | `dashboard.view_assigned`, `security.two_factor`, `attendance.view`, `journals.comment`, `monitoring.view`, `exports.view`, `reports.view`, `assessments.field` |
-| Peserta | `peserta` | `dashboard.view_own`, `placements.apply`, `attendance.check`, `journals.write` |
+| Peran               | Kode                  | Permission awal                                                                                                                                                                                                                                               |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin               | `admin`               | Seluruh katalog, selalu disinkronkan saat seed                                                                                                                                                                                                                |
+| Guru Pembimbing     | `guru`                | `dashboard.view_assigned`, `security.two_factor`, `students.view`, `places.view`, `placements.view`, `placements.approve`, `attendance.view`, `attendance.decide`, `journals.review`, `monitoring.view`, `exports.view`, `reports.view`, `assessments.school` |
+| Pembimbing Lapangan | `pembimbing_lapangan` | `dashboard.view_assigned`, `security.two_factor`, `attendance.view`, `journals.comment`, `monitoring.view`, `exports.view`, `reports.view`, `assessments.field`                                                                                               |
+| Peserta             | `peserta`             | `dashboard.view_own`, `placements.apply`, `attendance.check`, `journals.write`                                                                                                                                                                                |
 
 Role non-admin hanya diberi permission default saat pertama kali dibuat. Setelah itu perubahan
 admin tidak ditimpa oleh seed berikutnya. Instalasi lama mendapat katalog baru lewat migrasi

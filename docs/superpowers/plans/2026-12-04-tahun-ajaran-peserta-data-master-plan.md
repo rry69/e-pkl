@@ -41,6 +41,7 @@
 ### Task 1: Tambah Dependensi Import dan Kontrak Data
 
 **Files:**
+
 - Modify: `composer.json`, `composer.lock`
 - Create: migration untuk `academic_years`, `classrooms`, `majors`, `students`
 - Modify: `app/Models/User.php`
@@ -49,6 +50,7 @@
 - Test: `tests/Feature/AcademicYearAndStudentSchemaTest.php`
 
 **Interfaces:**
+
 - `Student belongsTo User`, `Classroom`, dan `Major`.
 - `User hasOne Student`.
 - `AcademicYear hasMany Student` melalui relasi/pivot yang dipilih implementer sesuai skema PRD.
@@ -65,12 +67,14 @@
 ### Task 2: Permission dan Role Domain Data Master
 
 **Files:**
+
 - Modify: `app/Enums/Permission.php`
 - Modify: `database/seeders/RolePermissionSeeder.php`
 - Modify: `docs/PERMISSIONS.md`
 - Test: `tests/Feature/DomainPermissionTest.php`
 
 **Interfaces:**
+
 - Tambahkan permission minimum: `academic_years.view`, `academic_years.manage`, `students.view`, `students.manage`, `classes.manage`, `majors.manage`.
 - Admin menerima seluruh permission melalui sinkronisasi existing.
 - Role guru minimal menerima akses lihat peserta; peserta tidak menerima akses kelola master.
@@ -84,6 +88,7 @@
 ### Task 3: CRUD Tahun Ajaran dan Pengaturan Aktivasi
 
 **Files:**
+
 - Create: migration/model atau penyimpanan setting untuk `auto_deactivate_previous_academic_year`
 - Create: `app/Http/Controllers/AcademicYearController.php`
 - Create: request validation tahun ajaran
@@ -92,6 +97,7 @@
 - Test: `tests/Feature/AcademicYearManagementTest.php`
 
 **Interfaces:**
+
 - Routes: `GET /academic-years`, `POST /academic-years`, `PATCH /academic-years/{academicYear}`, `DELETE /academic-years/{academicYear}`.
 - Route activation/settings memakai permission `academic_years.manage`.
 - Controller memakai transaksi saat mengaktifkan periode.
@@ -108,6 +114,7 @@
 ### Task 4: Master Kelas dan Jurusan
 
 **Files:**
+
 - Create: `app/Http/Controllers/ClassroomController.php`, `MajorController.php`
 - Create: request validation kelas/jurusan
 - Modify: `routes/web.php`
@@ -115,6 +122,7 @@
 - Test: `tests/Feature/AcademicMasterManagementTest.php`
 
 **Interfaces:**
+
 - CRUD master kelas dan jurusan di bawah permission `classes.manage` dan `majors.manage`.
 - `Classroom` dan `Major` memiliki nama unik serta status aktif bila dibutuhkan untuk mencegah pilihan baru tanpa menghapus histori.
 
@@ -128,6 +136,7 @@
 ### Task 5: CRUD Peserta Manual dan Akun Otomatis
 
 **Files:**
+
 - Create: `app/Actions/Students/CreateStudent.php`, `UpdateStudent.php`
 - Create: `app/Http/Controllers/StudentController.php`
 - Create: request validation peserta
@@ -138,6 +147,7 @@
 - Test: `tests/Feature/StudentManagementTest.php`
 
 **Interfaces:**
+
 - `CreateStudent::handle(array $attributes): Student` membuat `User` role `peserta` dan `Student` dalam satu transaksi.
 - `UpdateStudent::handle(Student $student, array $attributes): Student` menyinkronkan nama akademik ke `users.name` dan memperbarui data akademik.
 - Routes: `GET /students`, `GET /students/create`, `POST /students`, `GET /students/{student}/edit`, `PATCH /students/{student}`.
@@ -155,6 +165,7 @@
 ### Task 6: Import Peserta Excel
 
 **Files:**
+
 - Create: importer, row validation, dan result DTO/service di `app/Imports/` atau `app/Actions/Students/`
 - Create: `app/Http/Controllers/StudentImportController.php`
 - Create: request upload import
@@ -164,6 +175,7 @@
 - Test: `tests/Feature/StudentImportTest.php`
 
 **Interfaces:**
+
 - Kolom wajib mengikuti Lampiran B `docs/PRD-e-PKL.md`; kontrak final harus ditulis pada halaman template.
 - Import result: jumlah berhasil, jumlah gagal, dan daftar baris dengan nomor baris serta pesan validasi.
 - Import harus memakai action create student dari Task 5.
@@ -179,6 +191,7 @@
 ### Task 7: Integrasi Navigasi, UI, dan Dokumentasi
 
 **Files:**
+
 - Modify: sidebar/navigation component yang sudah ada
 - Modify: `resources/js/pages/dashboard.tsx` bila ringkasan perlu menampilkan jumlah peserta/periode aktif
 - Modify: `docs/PRD-e-PKL.md`
@@ -196,6 +209,7 @@
 ### Task 8: Verifikasi Akhir dan Handoff
 
 **Files:**
+
 - Modify only files yang gagal verifikasi; jangan melakukan refactor di luar scope.
 
 - [ ] Jalankan `php artisan migrate:fresh --seed` pada database test/lokal.

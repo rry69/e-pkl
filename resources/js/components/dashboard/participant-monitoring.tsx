@@ -46,7 +46,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+    ArrowUpRight,
+    ChevronLeft,
+    ChevronRight,
+    Eye,
+    Filter,
+} from 'lucide-react';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
 import { UserAvatar } from '@/components/user-avatar';
 import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
@@ -177,11 +183,11 @@ function ConditionReason({ reasons }: { reasons: string[] }) {
 
     return (
         <>
-            <p className="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-foreground/80">
+            <p className="mt-0.5 line-clamp-2 text-xs leading-[1.4] text-foreground/80">
                 {reasons[0]}
             </p>
             {extra > 0 && (
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
                     +{extra} lainnya
                 </p>
             )}
@@ -206,26 +212,47 @@ function DetailButton({
     // monitoring staf dari dashboard.
     if (!row.detail_url.startsWith('/monitoring/')) {
         return (
-            <Button variant="outline" size="sm" asChild className={className}>
-                <Link href={row.detail_url}>
-                    Lihat detail
-                    <span className="sr-only"> {row.student.name}</span>
-                </Link>
-            </Button>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        asChild
+                        className={className}
+                    >
+                        <Link
+                            href={row.detail_url}
+                            aria-label={`Lihat detail ${row.student.name}`}
+                        >
+                            <ArrowUpRight
+                                aria-hidden="true"
+                                className="size-4"
+                            />
+                        </Link>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left">Lihat detail</TooltipContent>
+            </Tooltip>
         );
     }
 
     return (
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-haspopup="dialog"
-            className={className}
-            onClick={() => onDetail(row)}
-        >
-            Lihat detail<span className="sr-only"> {row.student.name}</span>
-        </Button>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-haspopup="dialog"
+                    aria-label={`Lihat detail ${row.student.name}`}
+                    className={className}
+                    onClick={() => onDetail(row)}
+                >
+                    <Eye aria-hidden="true" className="size-4" />
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left">Lihat detail</TooltipContent>
+        </Tooltip>
     );
 }
 
@@ -259,15 +286,15 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
     return (
         <section aria-label="Ringkasan kondisi">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-[13px] font-semibold text-foreground">
                     Ringkasan kondisi
                 </h3>
-                <span className="text-[13px] text-muted-foreground tabular-nums">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
                     {summary.total} peserta
                 </span>
             </div>
-            <div className="mt-3.5 grid grid-cols-1 items-start gap-x-6 gap-y-5 min-[761px]:[grid-template-columns:minmax(0,300px)_minmax(0,1fr)_220px]">
-                <div className="mx-auto w-full max-w-[320px] min-w-0 min-[761px]:mx-0 min-[761px]:max-w-none">
+            <div className="mt-2 grid grid-cols-2 items-start gap-x-3 gap-y-3 min-[761px]:grid-cols-[minmax(0,260px)_minmax(0,1fr)_200px]">
+                <div className="col-span-2 mx-auto w-full max-w-[320px] min-w-0 min-[761px]:col-span-1 min-[761px]:mx-0 min-[761px]:max-w-none">
                     <SpendingRing
                         title="Kondisi peserta"
                         categories={ringCategories}
@@ -278,20 +305,20 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                     />
                 </div>
                 <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                         Dirinci per kondisi
                     </p>
-                    <ul className="mt-1.5 border-t">
+                    <ul className="mt-1 border-t">
                         {entries.map((entry) => {
                             return (
                                 <li key={entry.condition}>
                                     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-b px-0.5 py-2">
                                         <span
-                                            className={`text-[13px] font-semibold ${conditionText[entry.condition]}`}
+                                            className={`text-xs font-semibold ${conditionText[entry.condition]}`}
                                         >
                                             {entry.label}
                                         </span>
-                                        <span className="text-[13px] whitespace-nowrap tabular-nums">
+                                        <span className="text-xs whitespace-nowrap tabular-nums">
                                             <strong>
                                                 {reduceMotion ? (
                                                     entry.count
@@ -313,7 +340,7 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                                                 %)
                                             </span>
                                         </span>
-                                        <span className="col-span-full text-xs text-muted-foreground tabular-nums">
+                                        <span className="col-span-full text-[11px] text-muted-foreground tabular-nums">
                                             Alpha{' '}
                                             <strong className="font-semibold text-foreground/80">
                                                 {entry.alpha_days} hari
@@ -332,12 +359,12 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                         })}
                     </ul>
                 </div>
-                <div className="flex flex-col gap-[18px] border-t pt-4 min-[761px]:border-t-0 min-[761px]:border-l min-[761px]:pt-0 min-[761px]:pl-6">
+                <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-2.5 min-[761px]:gap-4 min-[761px]:rounded-none min-[761px]:bg-transparent min-[761px]:p-0 min-[761px]:pl-5">
                     <div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground">
                             Total alpha
                         </p>
-                        <p className="mt-0.5 text-base leading-[1.3] font-semibold tabular-nums">
+                        <p className="mt-0.5 text-sm leading-[1.3] font-semibold tabular-nums">
                             <span className="text-rose-600 dark:text-rose-400">
                                 {reduceMotion ? (
                                     summary.alpha_days_total
@@ -348,16 +375,16 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                                     />
                                 )}
                             </span>{' '}
-                            <span className="text-[13px] font-normal text-muted-foreground">
-                                hari, semua peserta
+                            <span className="text-[11px] font-normal text-muted-foreground">
+                                hari
                             </span>
                         </p>
                     </div>
                     <div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground">
                             Jurnal tervalidasi
                         </p>
-                        <p className="mt-0.5 text-base leading-[1.3] font-semibold tabular-nums">
+                        <p className="mt-0.5 text-sm leading-[1.3] font-semibold tabular-nums">
                             {reduceMotion ? (
                                 summary.journals_validated_total
                             ) : (
@@ -369,7 +396,7 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                                 />
                             )}
                             /{summary.journals_target_total}{' '}
-                            <span className="text-[13px] font-normal text-muted-foreground">
+                            <span className="text-[11px] font-normal text-muted-foreground">
                                 ({journalPct}%)
                             </span>
                         </p>
@@ -377,7 +404,7 @@ function SummaryChart({ summary }: { summary: ParticipantSummary }) {
                             <Progress
                                 aria-hidden="true"
                                 value={journalPct}
-                                className="mt-2 h-1.5 bg-muted [&>div]:bg-foreground"
+                                className="mt-1.5 h-1 bg-muted [&>div]:bg-foreground"
                             />
                         )}
                     </div>
@@ -400,34 +427,34 @@ function OwnOverview({
     const reduceMotion = useReducedMotion() ?? false;
 
     return (
-        <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                 <div className="min-w-0">
-                    <p className="text-lg font-semibold text-foreground">
+                    <p className="text-sm font-semibold text-foreground sm:text-base">
                         {row.student.name}
                     </p>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                         {row.student.nis ? `NIS ${row.student.nis} • ` : ''}
                         {row.place.name}
                     </p>
-                    <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
                         {formatDate(row.period.start_date)} –{' '}
                         {formatDate(row.period.end_date)}
                     </p>
                 </div>
                 <div className="w-full shrink-0 text-left lg:w-auto lg:text-right">
-                    <p className="text-sm whitespace-nowrap">
+                    <p className="text-xs whitespace-nowrap">
                         <span className="text-muted-foreground">
                             Kondisi pemenuhan:{' '}
                         </span>
                         <Badge
                             variant="outline"
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${conditionText[row.condition]}`}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${conditionText[row.condition]}`}
                         >
                             {row.condition_label}
                         </Badge>
                     </p>
-                    <p className="mt-1 text-sm whitespace-nowrap text-muted-foreground">
+                    <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">
                         Status PKL:{' '}
                         <span className="capitalize">
                             {row.placement_status}
@@ -436,15 +463,15 @@ function OwnOverview({
                 </div>
             </div>
 
-            <dl className="mt-4 border-t">
-                <div className="flex items-start justify-between gap-6 border-b py-3.5">
-                    <dt className="text-sm text-foreground/80">
+            <dl className="border-t">
+                <div className="flex items-start justify-between gap-4 border-b py-2">
+                    <dt className="text-xs text-foreground/80">
                         Kehadiran (presensi tercatat)
                     </dt>
                     <dd className="text-right tabular-nums">
                         {a.rate !== null ? (
                             <>
-                                <div className="text-base leading-[1.25] font-semibold text-foreground">
+                                <div className="text-sm leading-[1.25] font-semibold text-foreground">
                                     {reduceMotion ? (
                                         `${a.rate}%`
                                     ) : (
@@ -453,11 +480,11 @@ function OwnOverview({
                                             format={(v) =>
                                                 `${Number(v.toFixed(1))}%`
                                             }
-                                            className="text-base leading-[1.25] font-semibold text-foreground"
+                                            className="text-sm leading-[1.25] font-semibold text-foreground"
                                         />
                                     )}
                                 </div>
-                                <div className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
+                                <div className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
                                     {a.present_days}/{a.recorded_days} tercatat
                                     {a.alpha_days > 0 && (
                                         <span className="font-semibold text-rose-600 dark:text-rose-400">
@@ -474,29 +501,29 @@ function OwnOverview({
                         )}
                     </dd>
                 </div>
-                <div className="flex items-start justify-between gap-6 border-b py-3.5">
-                    <dt className="text-sm text-foreground/80">
+                <div className="flex items-start justify-between gap-4 border-b py-2">
+                    <dt className="text-xs text-foreground/80">
                         Jurnal tervalidasi
                     </dt>
                     <dd className="text-right tabular-nums">
-                        <span className="text-base leading-[1.25] font-semibold text-foreground">
+                        <span className="text-sm leading-[1.25] font-semibold text-foreground">
                             {reduceMotion ? (
                                 j.validated
                             ) : (
                                 <Counter
                                     targetValue={j.validated}
-                                    className="text-base leading-[1.25] font-semibold text-foreground"
+                                    className="text-sm leading-[1.25] font-semibold text-foreground"
                                 />
                             )}
                         </span>
                         {j.target > 0 && (
-                            <span className="text-[13px] text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground">
                                 {' '}
                                 / {j.target} target
                             </span>
                         )}
                         {(j.pending > 0 || j.rejected > 0) && (
-                            <div className="mt-0.5 text-[13px] leading-[1.45]">
+                            <div className="mt-0.5 text-[11px] leading-[1.4]">
                                 {j.pending > 0 && (
                                     <span className="text-amber-700 dark:text-amber-400">
                                         {j.pending} menunggu
@@ -512,61 +539,61 @@ function OwnOverview({
                         )}
                     </dd>
                 </div>
-                <div className="flex items-start justify-between gap-6 border-b py-3.5">
-                    <dt className="text-sm text-foreground/80">Penilaian</dt>
+                <div className="flex items-start justify-between gap-4 border-b py-2">
+                    <dt className="text-xs text-foreground/80">Penilaian</dt>
                     <dd className="text-right">
                         <Badge
                             variant="outline"
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${assessmentText[row.assessment_status]}`}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${assessmentText[row.assessment_status]}`}
                         >
                             {row.assessment_label}
                         </Badge>
                     </dd>
                 </div>
-                <div className="flex items-start justify-between gap-6 border-b py-3.5">
-                    <dt className="text-sm text-foreground/80">
+                <div className="flex items-start justify-between gap-4 border-b py-2">
+                    <dt className="text-xs text-foreground/80">
                         Sisa masa PKL
                     </dt>
                     <dd className="text-right tabular-nums">
-                        <span className="text-base leading-[1.25] font-semibold text-foreground">
+                        <span className="text-sm leading-[1.25] font-semibold text-foreground">
                             {reduceMotion ? (
                                 row.remaining_days
                             ) : (
                                 <Counter
                                     targetValue={row.remaining_days}
-                                    className="text-base leading-[1.25] font-semibold text-foreground"
+                                    className="text-sm leading-[1.25] font-semibold text-foreground"
                                 />
                             )}
                         </span>{' '}
-                        <span className="text-[13px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                             hari
                         </span>
                     </dd>
                 </div>
             </dl>
 
-            <div className="mt-5">
-                <h3 className="text-sm font-semibold text-foreground">
+            <div className="mt-3">
+                <h3 className="text-[13px] font-semibold text-foreground">
                     Hal yang perlu diperhatikan
                 </h3>
                 {row.reasons.length > 0 ? (
-                    <ul className="mt-2 space-y-1.5 text-sm leading-[1.5] text-foreground/80">
+                    <ul className="mt-1.5 space-y-1 text-xs leading-[1.5] text-foreground/80">
                         {row.reasons.map((reason) => (
                             <li key={reason}>{reason}</li>
                         ))}
                     </ul>
                 ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                         Tidak ada hal yang perlu diperhatikan.
                     </p>
                 )}
             </div>
 
             {row.detail_url && (
-                <div className="mt-4 flex justify-end">
+                <div className="flex justify-end">
                     <DetailButton
                         row={row}
-                        className="w-full min-[641px]:w-[176px]"
+                        className="size-9 text-muted-foreground"
                         onDetail={onDetail}
                     />
                 </div>
@@ -579,10 +606,10 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
     const { attendance: a, journals: j } = row;
 
     return (
-        <div className="space-y-4">
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
-                <div className="bg-background p-3.5 sm:p-4">
-                    <dt className="text-xs font-medium text-muted-foreground">
+        <div className="space-y-3">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-border lg:grid-cols-4">
+                <div className="bg-background p-2.5 sm:p-3">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
                         Kondisi pemenuhan
                     </dt>
                     <dd className="mt-1.5 tabular-nums">
@@ -591,22 +618,22 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
                         >
                             {row.condition_label}
                         </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
+                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
                             Sisa masa {row.remaining_days} hari
                         </span>
                     </dd>
                 </div>
-                <div className="bg-background p-3.5 sm:p-4">
-                    <dt className="text-xs font-medium text-muted-foreground">
+                <div className="bg-background p-2.5 sm:p-3">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
                         Kehadiran (presensi tercatat)
                     </dt>
                     <dd className="mt-1.5 tabular-nums">
                         {a.rate !== null ? (
                             <>
-                                <span className="text-lg leading-none font-bold tracking-tight text-foreground">
+                                <span className="text-base leading-none font-bold tracking-tight text-foreground">
                                     {a.rate}%
                                 </span>
-                                <span className="mt-1 block text-xs text-muted-foreground">
+                                <span className="mt-0.5 block text-[11px] text-muted-foreground">
                                     {a.present_days}/{a.recorded_days} tercatat
                                     {a.alpha_days > 0 && (
                                         <span className="font-semibold text-rose-600 dark:text-rose-400">
@@ -623,16 +650,16 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
                         )}
                     </dd>
                 </div>
-                <div className="bg-background p-3.5 sm:p-4">
-                    <dt className="text-xs font-medium text-muted-foreground">
+                <div className="bg-background p-2.5 sm:p-3">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
                         Jurnal
                     </dt>
                     <dd className="mt-1.5 tabular-nums">
-                        <span className="text-lg leading-none font-bold tracking-tight text-foreground">
+                        <span className="text-base leading-none font-bold tracking-tight text-foreground">
                             {j.validated}
                         </span>
                         {j.target > 0 && (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground">
                                 {' '}
                                 / {j.target} tervalidasi
                                 {j.percentage !== null && ` (${j.percentage}%)`}
@@ -641,7 +668,7 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
                         {(j.pending > 0 ||
                             j.rejected > 0 ||
                             j.remaining > 0) && (
-                            <span className="mt-1 block text-xs text-muted-foreground">
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
                                 {[
                                     j.pending > 0 && `${j.pending} menunggu`,
                                     j.rejected > 0 && `${j.rejected} ditolak`,
@@ -653,8 +680,8 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
                         )}
                     </dd>
                 </div>
-                <div className="bg-background p-3.5 sm:p-4">
-                    <dt className="text-xs font-medium text-muted-foreground">
+                <div className="bg-background p-2.5 sm:p-3">
+                    <dt className="text-[11px] font-medium text-muted-foreground">
                         Penilaian
                     </dt>
                     <dd className="mt-1.5">
@@ -668,19 +695,19 @@ export function ParticipantDetailBody({ row }: { row: ParticipantRow }) {
             </dl>
 
             <div>
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-[13px] font-semibold text-foreground">
                     Hal yang perlu diperhatikan
                 </h3>
                 {row.reasons.length > 0 ? (
-                    <ul className="mt-2 divide-y border-y text-sm leading-[1.5] text-foreground/80">
+                    <ul className="mt-1.5 divide-y border-y text-xs leading-[1.5] text-foreground/80">
                         {row.reasons.map((reason) => (
-                            <li key={reason} className="py-2">
+                            <li key={reason} className="py-1.5">
                                 {reason}
                             </li>
                         ))}
                     </ul>
                 ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                         Tidak ada hal yang perlu diperhatikan.
                     </p>
                 )}
@@ -700,47 +727,47 @@ function ParticipantCells({
 
     return (
         <>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal">
-                <div className="flex items-center gap-3">
+            <TableCell className="px-2 py-2 align-top whitespace-normal">
+                <div className="flex items-center gap-2">
                     <UserAvatar
                         photoOnly
                         user={{
                             name: row.student.name,
                             avatar: row.student.avatar,
                         }}
-                        className="size-9 shrink-0"
+                        className="size-7 shrink-0"
                     />
                     <div className="min-w-0">
-                        <div className="text-[15px] leading-[1.35] font-semibold text-foreground">
+                        <div className="text-[13px] leading-[1.35] font-semibold text-foreground">
                             {row.student.name}
                         </div>
-                        <div className="mt-0.5 text-[13px] text-muted-foreground">
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
                             {row.student.nis ? `NIS ${row.student.nis}` : '—'}
                         </div>
                     </div>
                 </div>
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal">
-                <div className="leading-[1.4] font-semibold text-foreground">
+            <TableCell className="px-2 py-2 align-top whitespace-normal">
+                <div className="text-[13px] leading-[1.4] font-semibold text-foreground">
                     {row.place.name}
                 </div>
-                <div className="mt-0.5 text-[13px] text-muted-foreground">
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {formatDate(row.period.start_date)} –{' '}
                     {formatDate(row.period.end_date)}
                 </div>
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal tabular-nums">
+            <TableCell className="px-2 py-2 align-top whitespace-normal tabular-nums">
                 {row.attendance.rate !== null ? (
                     <>
-                        <span className="text-base leading-[1.2] font-semibold text-foreground">
+                        <span className="text-[13px] leading-[1.2] font-semibold text-foreground">
                             {row.attendance.rate}%
                         </span>
-                        <div className="mt-1 text-[13px] leading-[1.45] text-muted-foreground">
+                        <div className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
                             {row.attendance.present_days}/
                             {row.attendance.recorded_days} tercatat
                         </div>
                         {row.attendance.alpha_days > 0 && (
-                            <div className="mt-1 text-[13px] leading-[1.45] font-semibold text-rose-600 dark:text-rose-400">
+                            <div className="mt-0.5 text-[11px] leading-[1.4] font-semibold text-rose-600 dark:text-rose-400">
                                 {row.attendance.alpha_days} alpha
                             </div>
                         )}
@@ -751,8 +778,8 @@ function ParticipantCells({
                     </span>
                 )}
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal tabular-nums">
-                <span className="font-semibold text-foreground">
+            <TableCell className="px-2 py-2 align-top whitespace-normal tabular-nums">
+                <span className="text-[13px] font-semibold text-foreground">
                     {row.journals.validated}
                 </span>
                 <span className="text-muted-foreground">
@@ -761,7 +788,7 @@ function ParticipantCells({
                         : ' tervalidasi'}
                 </span>
                 {hasJournalSub && (
-                    <div className="mt-1 text-[13px] leading-[1.45] text-muted-foreground">
+                    <div className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
                         {row.journals.pending > 0 &&
                             `${row.journals.pending} menunggu`}
                         {row.journals.pending > 0 &&
@@ -772,34 +799,34 @@ function ParticipantCells({
                     </div>
                 )}
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal">
+            <TableCell className="px-2 py-2 align-top whitespace-normal">
                 <span
-                    className={`leading-[1.4] font-medium ${assessmentText[row.assessment_status]}`}
+                    className={`text-[13px] leading-[1.4] font-medium ${assessmentText[row.assessment_status]}`}
                 >
                     {row.assessment_label}
                 </span>
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal tabular-nums">
-                <span className="text-base leading-[1.2] font-semibold text-foreground">
+            <TableCell className="px-2 py-2 align-top whitespace-normal tabular-nums">
+                <span className="text-[13px] leading-[1.2] font-semibold text-foreground">
                     {row.remaining_days}
                 </span>{' '}
-                <span className="text-[13px] text-muted-foreground">hari</span>
-                <div className="mt-1 text-[13px] leading-[1.45] text-muted-foreground capitalize">
+                <span className="text-[11px] text-muted-foreground">hari</span>
+                <div className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground capitalize">
                     {row.placement_status}
                 </div>
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal">
+            <TableCell className="px-2 py-2 align-top whitespace-normal">
                 <span
-                    className={`text-sm leading-[1.35] font-semibold ${conditionText[row.condition]}`}
+                    className={`text-xs leading-[1.35] font-semibold ${conditionText[row.condition]}`}
                 >
                     {row.condition_label}
                 </span>
                 <ConditionReason reasons={row.reasons} />
             </TableCell>
-            <TableCell className="px-3 py-3.5 align-top whitespace-normal">
+            <TableCell className="px-2 py-2 align-top whitespace-normal">
                 <DetailButton
                     row={row}
-                    className="w-full"
+                    className="size-8 text-muted-foreground"
                     onDetail={onDetail}
                 />
             </TableCell>
@@ -807,7 +834,7 @@ function ParticipantCells({
     );
 }
 
-const labelClass = 'block text-xs font-medium text-muted-foreground';
+const labelClass = 'block text-[11px] font-medium text-muted-foreground';
 
 export default function ParticipantMonitoring({
     page,
@@ -1045,7 +1072,7 @@ export default function ParticipantMonitoring({
             id="monitoring-peserta"
             className="scroll-mt-6 [overflow-anchor:none]"
         >
-            <CardHeader className="pb-3">
+            <CardHeader className="px-3 pb-2 sm:px-4">
                 <SectionHeader
                     title={
                         own ? 'Progres PKL Saya' : 'Monitoring Progres Peserta'
@@ -1057,9 +1084,9 @@ export default function ParticipantMonitoring({
                     }
                 />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3 px-3 sm:px-4">
                 {showTabs && (
-                    <div className="mb-4">
+                    <div className="mb-3">
                         <DashboardSegmentedToggle<'ringkasan' | 'daftar'>
                             ariaLabel="Bagian Monitoring Progres Peserta"
                             value={activeTab}
@@ -1092,599 +1119,698 @@ export default function ParticipantMonitoring({
                         ) : (
                             <div
                                 role={showTabs ? 'tabpanel' : undefined}
-                                id={showTabs ? 'participant-panel-daftar' : undefined}
+                                id={
+                                    showTabs
+                                        ? 'participant-panel-daftar'
+                                        : undefined
+                                }
                                 className={
                                     showTabs
                                         ? `${tabPanelClass} space-y-4`
                                         : 'space-y-4'
                                 }
                             >
-                        {!own && (
-                            <form
-                                onSubmit={handleFilter}
-                                className="grid grid-cols-2 gap-3 border-b pb-4 lg:grid-cols-12"
-                            >
-                                <div
-                                    className={`col-span-2 min-w-0 space-y-1.5 ${hasTeachers ? 'lg:col-span-4' : 'lg:col-span-8'}`}
-                                >
-                                    <label
-                                        className={labelClass}
-                                        htmlFor="participant-search"
+                                {!own && (
+                                    <form
+                                        onSubmit={handleFilter}
+                                        className="grid grid-cols-2 items-end gap-2 border-b pb-3 sm:gap-3 lg:grid-cols-12"
                                     >
-                                        Cari peserta
-                                    </label>
-                                    <Input
-                                        id="participant-search"
-                                        value={search}
-                                        onChange={(e) =>
-                                            setSearch(e.target.value)
-                                        }
-                                        placeholder="Nama atau NIS…"
-                                    />
-                                </div>
-                                {options.teachers.length > 0 && (
-                                    <div className="min-w-0 space-y-1.5 lg:col-span-4">
-                                        <label
-                                            className={labelClass}
-                                            htmlFor="participant-teacher"
+                                        <div
+                                            className={`col-span-2 flex min-w-0 flex-col gap-1.5 ${hasTeachers ? 'lg:col-span-4' : 'lg:col-span-8'}`}
                                         >
-                                            Guru
-                                        </label>
-                                        <Select
-                                            value={teacherId}
-                                            onValueChange={setTeacherId}
-                                        >
-                                            <SelectTrigger
-                                                id="participant-teacher"
-                                                className="w-full"
+                                            <label
+                                                className={labelClass}
+                                                htmlFor="participant-search"
                                             >
-                                                <SelectValue placeholder="Semua Guru" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all">
-                                                    Semua Guru
-                                                </SelectItem>
-                                                {options.teachers.map((t) => (
-                                                    <SelectItem
-                                                        key={t.id}
-                                                        value={String(t.id)}
+                                                Cari peserta
+                                            </label>
+                                            <Input
+                                                id="participant-search"
+                                                value={search}
+                                                onChange={(e) =>
+                                                    setSearch(e.target.value)
+                                                }
+                                                placeholder="Nama atau NIS…"
+                                            />
+                                        </div>
+                                        {options.teachers.length > 0 && (
+                                            <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-4">
+                                                <label
+                                                    className={labelClass}
+                                                    htmlFor="participant-teacher"
+                                                >
+                                                    Guru
+                                                </label>
+                                                <Select
+                                                    value={teacherId}
+                                                    onValueChange={setTeacherId}
+                                                >
+                                                    <SelectTrigger
+                                                        id="participant-teacher"
+                                                        className="w-full"
                                                     >
-                                                        {t.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-                                <div className="min-w-0 space-y-1.5 lg:col-span-4">
-                                    <label
-                                        className={labelClass}
-                                        htmlFor="participant-place"
-                                    >
-                                        DUDI
-                                    </label>
-                                    <Select
-                                        value={placeId}
-                                        onValueChange={setPlaceId}
-                                    >
-                                        <SelectTrigger
-                                            id="participant-place"
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Semua DUDI" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua DUDI
-                                            </SelectItem>
-                                            {options.places.map((p) => (
-                                                <SelectItem
-                                                    key={p.id}
-                                                    value={String(p.id)}
-                                                >
-                                                    {p.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="min-w-0 space-y-1.5 lg:col-span-3">
-                                    <label
-                                        className={labelClass}
-                                        htmlFor="participant-condition"
-                                    >
-                                        Kondisi
-                                    </label>
-                                    <Select
-                                        value={condition}
-                                        onValueChange={setCondition}
-                                    >
-                                        <SelectTrigger
-                                            id="participant-condition"
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Semua Kondisi" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua Kondisi
-                                            </SelectItem>
-                                            <SelectItem value="bermasalah">
-                                                Bermasalah
-                                            </SelectItem>
-                                            <SelectItem value="perhatian">
-                                                Perlu perhatian
-                                            </SelectItem>
-                                            <SelectItem value="normal">
-                                                Normal
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="min-w-0 space-y-1.5 lg:col-span-3">
-                                    <label
-                                        className={labelClass}
-                                        htmlFor="participant-period"
-                                    >
-                                        Periode
-                                    </label>
-                                    <Select
-                                        value={yearId}
-                                        onValueChange={setYearId}
-                                    >
-                                        <SelectTrigger
-                                            id="participant-period"
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Semua Periode" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua Periode
-                                            </SelectItem>
-                                            {options.years.map((y) => (
-                                                <SelectItem
-                                                    key={y.id}
-                                                    value={String(y.id)}
-                                                >
-                                                    {y.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="min-w-0 space-y-1.5 lg:col-span-3">
-                                    <label
-                                        className={labelClass}
-                                        htmlFor="participant-status"
-                                    >
-                                        Status
-                                    </label>
-                                    <Select
-                                        value={status}
-                                        onValueChange={setStatus}
-                                    >
-                                        <SelectTrigger
-                                            id="participant-status"
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Semua Status" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua Status
-                                            </SelectItem>
-                                            <SelectItem value="aktif">
-                                                Aktif
-                                            </SelectItem>
-                                            <SelectItem value="selesai">
-                                                Selesai
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="min-w-0 space-y-1.5 lg:col-span-3">
-                                    <span
-                                        className={`${labelClass} invisible`}
-                                        aria-hidden="true"
-                                    >
-                                        Terapkan
-                                    </span>
-                                    <Button type="submit" className="h-9">
-                                        Terapkan
-                                    </Button>
-                                </div>
-                            </form>
-                        )}
-
-                        {page.data.length === 0 ? (
-                            <Empty className="border px-4 py-6 md:p-6">
-                                <EmptyHeader>
-                                    <EmptyDescription>
-                                        {own
-                                            ? 'Belum ada penempatan aktif atau selesai yang dapat dipantau.'
-                                            : 'Tidak ada peserta yang cocok dengan filter. Coba longgarkan pencarian atau filter.'}
-                                    </EmptyDescription>
-                                </EmptyHeader>
-                            </Empty>
-                        ) : own ? (
-                            <div className="space-y-6">
-                                {page.data.map((row) => (
-                                    <OwnOverview
-                                        key={row.placement_id}
-                                        row={row}
-                                        onDetail={setSelected}
-                                    />
-                                ))}
-                            </div>
-                        ) : (
-                            <>
-                                <div
-                                    key={renderCurrentPage}
-                                    id="participant-cards"
-                                    className={`space-y-3 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:hidden ${pageAnimClass}`}
-                                >
-                                    {pageRows.map((row) => (
-                                        <article
-                                            key={row.placement_id}
-                                            className="rounded-lg border p-4"
-                                        >
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div className="min-w-0">
-                                                    <p className="text-[15px] leading-[1.35] font-semibold text-foreground">
-                                                        {row.student.name}
-                                                    </p>
-                                                    <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
-                                                        {row.student.nis
-                                                            ? `NIS ${row.student.nis} · `
-                                                            : ''}
-                                                        {row.place.name}
-                                                    </p>
-                                                    <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
-                                                        {formatDate(
-                                                            row.period
-                                                                .start_date,
-                                                        )}{' '}
-                                                        –{' '}
-                                                        {formatDate(
-                                                            row.period.end_date,
+                                                        <SelectValue placeholder="Semua Guru" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="all">
+                                                            Semua Guru
+                                                        </SelectItem>
+                                                        {options.teachers.map(
+                                                            (t) => (
+                                                                <SelectItem
+                                                                    key={t.id}
+                                                                    value={String(
+                                                                        t.id,
+                                                                    )}
+                                                                >
+                                                                    {t.name}
+                                                                </SelectItem>
+                                                            ),
                                                         )}
-                                                    </p>
-                                                </div>
-                                                <div className="max-w-[46%] shrink-0 text-right">
-                                                    <p className="text-xs text-muted-foreground">
-                                                        Kondisi pemenuhan
-                                                    </p>
-                                                    <p
-                                                        className={`leading-[1.35] font-semibold whitespace-nowrap ${conditionText[row.condition]}`}
-                                                    >
-                                                        {row.condition_label}
-                                                    </p>
-                                                    <ConditionReason
-                                                        reasons={row.reasons}
-                                                    />
-                                                </div>
+                                                    </SelectContent>
+                                                </Select>
                                             </div>
-                                            <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                                <div>
-                                                    <dt className="text-xs text-muted-foreground">
-                                                        Kehadiran (presensi
-                                                        tercatat)
-                                                    </dt>
-                                                    <dd className="mt-0.5 leading-[1.45] tabular-nums">
-                                                        {row.attendance.rate !==
-                                                        null ? (
-                                                            <>
-                                                                <span className="font-semibold text-foreground">
-                                                                    {
-                                                                        row
-                                                                            .attendance
-                                                                            .rate
-                                                                    }
-                                                                    %
-                                                                </span>
-                                                                <div className="text-[13px] text-muted-foreground">
-                                                                    {
-                                                                        row
-                                                                            .attendance
-                                                                            .present_days
-                                                                    }
-                                                                    /
-                                                                    {
-                                                                        row
-                                                                            .attendance
-                                                                            .recorded_days
-                                                                    }{' '}
-                                                                    tercatat
-                                                                    {row
-                                                                        .attendance
-                                                                        .alpha_days >
-                                                                        0 && (
-                                                                        <span className="font-semibold text-rose-600 dark:text-rose-400">
-                                                                            {' '}
-                                                                            ·{' '}
+                                        )}
+                                        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-4">
+                                            <label
+                                                className={labelClass}
+                                                htmlFor="participant-place"
+                                            >
+                                                DUDI
+                                            </label>
+                                            <Select
+                                                value={placeId}
+                                                onValueChange={setPlaceId}
+                                            >
+                                                <SelectTrigger
+                                                    id="participant-place"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua DUDI" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua DUDI
+                                                    </SelectItem>
+                                                    {options.places.map((p) => (
+                                                        <SelectItem
+                                                            key={p.id}
+                                                            value={String(p.id)}
+                                                        >
+                                                            {p.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-3">
+                                            <label
+                                                className={labelClass}
+                                                htmlFor="participant-condition"
+                                            >
+                                                Kondisi
+                                            </label>
+                                            <Select
+                                                value={condition}
+                                                onValueChange={setCondition}
+                                            >
+                                                <SelectTrigger
+                                                    id="participant-condition"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua Kondisi" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua Kondisi
+                                                    </SelectItem>
+                                                    <SelectItem value="bermasalah">
+                                                        Bermasalah
+                                                    </SelectItem>
+                                                    <SelectItem value="perhatian">
+                                                        Perlu perhatian
+                                                    </SelectItem>
+                                                    <SelectItem value="normal">
+                                                        Normal
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-3">
+                                            <label
+                                                className={labelClass}
+                                                htmlFor="participant-period"
+                                            >
+                                                Periode
+                                            </label>
+                                            <Select
+                                                value={yearId}
+                                                onValueChange={setYearId}
+                                            >
+                                                <SelectTrigger
+                                                    id="participant-period"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua Periode" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua Periode
+                                                    </SelectItem>
+                                                    {options.years.map((y) => (
+                                                        <SelectItem
+                                                            key={y.id}
+                                                            value={String(y.id)}
+                                                        >
+                                                            {y.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-3">
+                                            <label
+                                                className={labelClass}
+                                                htmlFor="participant-status"
+                                            >
+                                                Status
+                                            </label>
+                                            <Select
+                                                value={status}
+                                                onValueChange={setStatus}
+                                            >
+                                                <SelectTrigger
+                                                    id="participant-status"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua Status" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua Status
+                                                    </SelectItem>
+                                                    <SelectItem value="aktif">
+                                                        Aktif
+                                                    </SelectItem>
+                                                    <SelectItem value="selesai">
+                                                        Selesai
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex min-w-0 items-center lg:col-span-3">
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        type="submit"
+                                                        size="icon"
+                                                        aria-label="Terapkan filter"
+                                                        className="size-9"
+                                                    >
+                                                        <Filter
+                                                            aria-hidden="true"
+                                                            className="size-4"
+                                                        />
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
+                                                    Terapkan filter
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </div>
+                                    </form>
+                                )}
+
+                                {page.data.length === 0 ? (
+                                    <Empty className="px-3 py-4 md:p-5">
+                                        <EmptyHeader>
+                                            <EmptyDescription>
+                                                {own
+                                                    ? 'Belum ada penempatan aktif atau selesai yang dapat dipantau.'
+                                                    : 'Tidak ada peserta yang cocok dengan filter. Coba longgarkan pencarian atau filter.'}
+                                            </EmptyDescription>
+                                        </EmptyHeader>
+                                    </Empty>
+                                ) : own ? (
+                                    <div className="space-y-3">
+                                        {page.data.map((row) => (
+                                            <OwnOverview
+                                                key={row.placement_id}
+                                                row={row}
+                                                onDetail={setSelected}
+                                            />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div
+                                            key={renderCurrentPage}
+                                            id="participant-cards"
+                                            className={`grid gap-2 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:hidden md:grid-cols-2 ${pageAnimClass}`}
+                                        >
+                                            {pageRows.map((row) => (
+                                                <article
+                                                    key={row.placement_id}
+                                                    className="rounded-lg bg-muted/30 p-3"
+                                                >
+                                                    <div className="flex items-start justify-between gap-4">
+                                                        <div className="min-w-0">
+                                                            <p className="text-[13px] leading-[1.35] font-semibold text-foreground">
+                                                                {
+                                                                    row.student
+                                                                        .name
+                                                                }
+                                                            </p>
+                                                            <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
+                                                                {row.student.nis
+                                                                    ? `NIS ${row.student.nis} · `
+                                                                    : ''}
+                                                                {row.place.name}
+                                                            </p>
+                                                            <p className="mt-0.5 text-[11px] leading-[1.4] text-muted-foreground">
+                                                                {formatDate(
+                                                                    row.period
+                                                                        .start_date,
+                                                                )}{' '}
+                                                                –{' '}
+                                                                {formatDate(
+                                                                    row.period
+                                                                        .end_date,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <div className="max-w-[46%] shrink-0 text-right">
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Kondisi
+                                                                pemenuhan
+                                                            </p>
+                                                            <p
+                                                                className={`leading-[1.35] font-semibold whitespace-nowrap ${conditionText[row.condition]}`}
+                                                            >
+                                                                {
+                                                                    row.condition_label
+                                                                }
+                                                            </p>
+                                                            <ConditionReason
+                                                                reasons={
+                                                                    row.reasons
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                                        <div>
+                                                            <dt className="text-[11px] text-muted-foreground">
+                                                                Kehadiran
+                                                                (presensi
+                                                                tercatat)
+                                                            </dt>
+                                                            <dd className="mt-0.5 leading-[1.45] tabular-nums">
+                                                                {row.attendance
+                                                                    .rate !==
+                                                                null ? (
+                                                                    <>
+                                                                        <span className="font-semibold text-foreground">
                                                                             {
                                                                                 row
                                                                                     .attendance
-                                                                                    .alpha_days
-                                                                            }{' '}
-                                                                            alpha
+                                                                                    .rate
+                                                                            }
+                                                                            %
                                                                         </span>
-                                                                    )}
-                                                                </div>
-                                                            </>
-                                                        ) : (
-                                                            <span className="text-muted-foreground">
-                                                                Belum ada data
-                                                            </span>
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt className="text-xs text-muted-foreground">
-                                                        Jurnal
-                                                    </dt>
-                                                    <dd className="mt-0.5 leading-[1.45] tabular-nums">
-                                                        {row.journals.target > 0
-                                                            ? `${row.journals.validated}/${row.journals.target} tervalidasi`
-                                                            : `${row.journals.validated} tervalidasi`}
-                                                        {(row.journals.pending >
-                                                            0 ||
-                                                            row.journals
-                                                                .rejected >
-                                                                0) && (
-                                                            <div className="text-[13px] text-muted-foreground">
+                                                                        <div className="text-[11px] text-muted-foreground">
+                                                                            {
+                                                                                row
+                                                                                    .attendance
+                                                                                    .present_days
+                                                                            }
+                                                                            /
+                                                                            {
+                                                                                row
+                                                                                    .attendance
+                                                                                    .recorded_days
+                                                                            }{' '}
+                                                                            tercatat
+                                                                            {row
+                                                                                .attendance
+                                                                                .alpha_days >
+                                                                                0 && (
+                                                                                <span className="font-semibold text-rose-600 dark:text-rose-400">
+                                                                                    {' '}
+                                                                                    ·{' '}
+                                                                                    {
+                                                                                        row
+                                                                                            .attendance
+                                                                                            .alpha_days
+                                                                                    }{' '}
+                                                                                    alpha
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </>
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        Belum
+                                                                        ada data
+                                                                    </span>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-[11px] text-muted-foreground">
+                                                                Jurnal
+                                                            </dt>
+                                                            <dd className="mt-0.5 leading-[1.45] tabular-nums">
                                                                 {row.journals
+                                                                    .target > 0
+                                                                    ? `${row.journals.validated}/${row.journals.target} tervalidasi`
+                                                                    : `${row.journals.validated} tervalidasi`}
+                                                                {(row.journals
                                                                     .pending >
-                                                                    0 &&
-                                                                    `${row.journals.pending} menunggu`}
-                                                                {row.journals
-                                                                    .pending >
-                                                                    0 &&
+                                                                    0 ||
                                                                     row.journals
                                                                         .rejected >
-                                                                        0 &&
-                                                                    ' · '}
-                                                                {row.journals
-                                                                    .rejected >
-                                                                    0 &&
-                                                                    `${row.journals.rejected} ditolak`}
-                                                            </div>
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt className="text-xs text-muted-foreground">
-                                                        Penilaian
-                                                    </dt>
-                                                    <dd className="mt-0.5">
-                                                        <span
-                                                            className={`leading-[1.45] font-semibold ${assessmentText[row.assessment_status]}`}
-                                                        >
-                                                            {
-                                                                row.assessment_label
-                                                            }
-                                                        </span>
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt className="text-xs text-muted-foreground">
-                                                        Sisa masa
-                                                    </dt>
-                                                    <dd className="mt-0.5 leading-[1.45] tabular-nums">
-                                                        <span className="font-semibold text-foreground">
-                                                            {row.remaining_days}{' '}
-                                                            hari
-                                                        </span>{' '}
-                                                        <span className="text-[13px] text-muted-foreground">
-                                                            ·{' '}
-                                                            <span className="capitalize">
-                                                                {
-                                                                    row.placement_status
+                                                                        0) && (
+                                                                    <div className="text-[11px] text-muted-foreground">
+                                                                        {row
+                                                                            .journals
+                                                                            .pending >
+                                                                            0 &&
+                                                                            `${row.journals.pending} menunggu`}
+                                                                        {row
+                                                                            .journals
+                                                                            .pending >
+                                                                            0 &&
+                                                                            row
+                                                                                .journals
+                                                                                .rejected >
+                                                                                0 &&
+                                                                            ' · '}
+                                                                        {row
+                                                                            .journals
+                                                                            .rejected >
+                                                                            0 &&
+                                                                            `${row.journals.rejected} ditolak`}
+                                                                    </div>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-[11px] text-muted-foreground">
+                                                                Penilaian
+                                                            </dt>
+                                                            <dd className="mt-0.5">
+                                                                <span
+                                                                    className={`leading-[1.45] font-semibold ${assessmentText[row.assessment_status]}`}
+                                                                >
+                                                                    {
+                                                                        row.assessment_label
+                                                                    }
+                                                                </span>
+                                                            </dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-[11px] text-muted-foreground">
+                                                                Sisa masa
+                                                            </dt>
+                                                            <dd className="mt-0.5 leading-[1.45] tabular-nums">
+                                                                <span className="font-semibold text-foreground">
+                                                                    {
+                                                                        row.remaining_days
+                                                                    }{' '}
+                                                                    hari
+                                                                </span>{' '}
+                                                                <span className="text-[11px] text-muted-foreground">
+                                                                    ·{' '}
+                                                                    <span className="capitalize">
+                                                                        {
+                                                                            row.placement_status
+                                                                        }
+                                                                    </span>
+                                                                </span>
+                                                            </dd>
+                                                        </div>
+                                                    </dl>
+                                                    {row.detail_url && (
+                                                        <div className="mt-2 flex justify-end">
+                                                            <DetailButton
+                                                                row={row}
+                                                                className="size-8 text-muted-foreground"
+                                                                onDetail={
+                                                                    setSelected
                                                                 }
-                                                            </span>
-                                                        </span>
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                            {row.detail_url && (
-                                                <div className="mt-3.5 flex justify-end">
-                                                    <DetailButton
-                                                        row={row}
-                                                        className="w-full min-[641px]:w-[176px]"
-                                                        onDetail={setSelected}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </article>
+                                            ))}
+                                        </div>
+                                        <div
+                                            key={renderCurrentPage}
+                                            id="participant-table-wrap"
+                                            className={`hidden overflow-hidden rounded-lg [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:block [&>div]:overflow-x-hidden ${pageAnimClass}`}
+                                        >
+                                            <Table className="w-full table-fixed">
+                                                <caption className="sr-only">
+                                                    Monitoring progres peserta
+                                                </caption>
+                                                <colgroup>
+                                                    <col
+                                                        style={{
+                                                            width: '14.4%',
+                                                        }}
                                                     />
-                                                </div>
-                                            )}
-                                        </article>
-                                    ))}
-                                </div>
-                                <div
-                                    key={renderCurrentPage}
-                                    id="participant-table-wrap"
-                                    className={`hidden overflow-hidden rounded-lg border [--tw-ease:cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none min-[1400px]:block [&>div]:overflow-x-hidden ${pageAnimClass}`}
-                                >
-                                    <Table className="w-full table-fixed">
-                                        <caption className="sr-only">
-                                            Monitoring progres peserta
-                                        </caption>
-                                        <colgroup>
-                                            <col style={{ width: '14.4%' }} />
-                                            <col style={{ width: '16.6%' }} />
-                                            <col style={{ width: '12.9%' }} />
-                                            <col style={{ width: '10.6%' }} />
-                                            <col style={{ width: '9.1%' }} />
-                                            <col style={{ width: '7.2%' }} />
-                                            <col style={{ width: '15.9%' }} />
-                                            <col style={{ width: '13.3%' }} />
-                                        </colgroup>
-                                        <TableHeader className="bg-muted/50">
-                                            <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Peserta
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Tempat & Periode
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <span tabIndex={0}>
-                                                                Kehadiran
-                                                                <span className="block font-normal">
-                                                                    dari
+                                                    <col
+                                                        style={{
+                                                            width: '16.6%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '12.9%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '10.6%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '9.1%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '7.2%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '15.9%',
+                                                        }}
+                                                    />
+                                                    <col
+                                                        style={{
+                                                            width: '13.3%',
+                                                        }}
+                                                    />
+                                                </colgroup>
+                                                <TableHeader>
+                                                    <TableRow className="border-b-0! bg-muted/40 text-left text-[11px] text-muted-foreground hover:bg-muted/40">
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Peserta
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Tempat & Periode
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            <Tooltip>
+                                                                <TooltipTrigger
+                                                                    asChild
+                                                                >
+                                                                    <span
+                                                                        tabIndex={
+                                                                            0
+                                                                        }
+                                                                    >
+                                                                        Kehadiran
+                                                                        <span className="block font-normal">
+                                                                            dari
+                                                                            presensi
+                                                                            tercatat
+                                                                        </span>
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent side="top">
+                                                                    Hadir +
+                                                                    terlambat +
+                                                                    izin/sakit
+                                                                    disetujui,
+                                                                    dibagi
                                                                     presensi
                                                                     tercatat
-                                                                </span>
-                                                            </span>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent side="top">
-                                                            Hadir + terlambat +
-                                                            izin/sakit
-                                                            disetujui, dibagi
-                                                            presensi tercatat
-                                                            (termasuk anomali)
-                                                            dalam periode PKL
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Jurnal
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Penilaian
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Sisa Masa
-                                                </TableHead>
-                                                <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
-                                                    Kondisi
-                                                </TableHead>
-                                                <TableHead
-                                                    className="h-auto px-3 py-2.5 font-semibold whitespace-normal"
-                                                    aria-label="Detail"
-                                                />
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {pageRows.map((row) => (
-                                                <TableRow
-                                                    key={row.placement_id}
-                                                    className="transition-colors hover:bg-muted/40"
-                                                >
-                                                    <ParticipantCells
-                                                        row={row}
-                                                        onDetail={setSelected}
-                                                    />
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </div>
+                                                                    (termasuk
+                                                                    anomali)
+                                                                    dalam
+                                                                    periode PKL
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Jurnal
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Penilaian
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Sisa Masa
+                                                        </TableHead>
+                                                        <TableHead className="h-auto px-3 py-2.5 font-semibold whitespace-normal">
+                                                            Kondisi
+                                                        </TableHead>
+                                                        <TableHead
+                                                            className="h-auto px-3 py-2.5 font-semibold whitespace-normal"
+                                                            aria-label="Detail"
+                                                        />
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {pageRows.map((row) => (
+                                                        <TableRow
+                                                            key={
+                                                                row.placement_id
+                                                            }
+                                                            className="border-b-0 transition-colors hover:bg-muted/40"
+                                                        >
+                                                            <ParticipantCells
+                                                                row={row}
+                                                                onDetail={
+                                                                    setSelected
+                                                                }
+                                                            />
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
 
-                                {!own && page.last_page > 1 && (
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {page.total} peserta
-                                            <span
-                                                className="sr-only"
-                                                aria-live="polite"
-                                            >
-                                                , halaman {currentPage} dari{' '}
-                                                {page.last_page}
-                                            </span>
-                                        </span>
-                                        <Pagination
-                                            aria-label="Navigasi halaman peserta"
-                                            className="mx-0 w-auto justify-end"
-                                        >
-                                            <PaginationContent>
-                                                <PaginationItem>
-                                                    <PaginationLink
-                                                        href="#"
-                                                        aria-label="Halaman sebelumnya"
-                                                        aria-disabled={
-                                                            currentPage <= 1
-                                                        }
-                                                        className={
-                                                            currentPage <= 1
-                                                                ? 'pointer-events-none size-8 opacity-50'
-                                                                : 'size-8'
-                                                        }
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            goToPage(
-                                                                currentPage - 1,
-                                                            );
-                                                        }}
+                                        {!own && page.last_page > 1 && (
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                    {page.total} peserta
+                                                    <span
+                                                        className="sr-only"
+                                                        aria-live="polite"
                                                     >
-                                                        <ChevronLeft aria-hidden="true" />
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                                {paginationItems.map(
-                                                    (item, i) =>
-                                                        item === null ? (
-                                                            <PaginationItem
-                                                                key={`ellipsis-${i}`}
+                                                        , halaman {currentPage}{' '}
+                                                        dari {page.last_page}
+                                                    </span>
+                                                </span>
+                                                <Pagination
+                                                    aria-label="Navigasi halaman peserta"
+                                                    className="mx-0 w-auto justify-end"
+                                                >
+                                                    <PaginationContent className="flex-wrap justify-end gap-1 sm:flex-nowrap">
+                                                        <PaginationItem>
+                                                            <PaginationLink
+                                                                href="#"
+                                                                aria-label="Halaman sebelumnya"
+                                                                aria-disabled={
+                                                                    currentPage <=
+                                                                    1
+                                                                }
+                                                                className={
+                                                                    currentPage <=
+                                                                    1
+                                                                        ? 'pointer-events-none size-11 opacity-50 sm:size-8'
+                                                                        : 'size-11 sm:size-8'
+                                                                }
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    event.preventDefault();
+                                                                    goToPage(
+                                                                        currentPage -
+                                                                            1,
+                                                                    );
+                                                                }}
                                                             >
-                                                                <PaginationEllipsis />
-                                                            </PaginationItem>
-                                                        ) : (
-                                                            <PaginationItem
-                                                                key={item}
+                                                                <ChevronLeft aria-hidden="true" />
+                                                            </PaginationLink>
+                                                        </PaginationItem>
+                                                        {paginationItems.map(
+                                                            (item, i) =>
+                                                                item ===
+                                                                null ? (
+                                                                    <PaginationItem
+                                                                        key={`ellipsis-${i}`}
+                                                                    >
+                                                                        <PaginationEllipsis />
+                                                                    </PaginationItem>
+                                                                ) : (
+                                                                    <PaginationItem
+                                                                        key={
+                                                                            item
+                                                                        }
+                                                                    >
+                                                                        <PaginationLink
+                                                                            href="#"
+                                                                            isActive={
+                                                                                item ===
+                                                                                currentPage
+                                                                            }
+                                                                            aria-label={`Halaman ${item}`}
+                                                                            className="size-11 tabular-nums sm:size-8"
+                                                                            onClick={(
+                                                                                event,
+                                                                            ) => {
+                                                                                event.preventDefault();
+                                                                                goToPage(
+                                                                                    item,
+                                                                                );
+                                                                            }}
+                                                                        >
+                                                                            {
+                                                                                item
+                                                                            }
+                                                                        </PaginationLink>
+                                                                    </PaginationItem>
+                                                                ),
+                                                        )}
+                                                        <PaginationItem>
+                                                            <PaginationLink
+                                                                href="#"
+                                                                aria-label="Halaman berikutnya"
+                                                                aria-disabled={
+                                                                    currentPage >=
+                                                                    page.last_page
+                                                                }
+                                                                className={
+                                                                    currentPage >=
+                                                                    page.last_page
+                                                                        ? 'pointer-events-none size-11 opacity-50 sm:size-8'
+                                                                        : 'size-11 sm:size-8'
+                                                                }
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    event.preventDefault();
+                                                                    goToPage(
+                                                                        currentPage +
+                                                                            1,
+                                                                    );
+                                                                }}
                                                             >
-                                                                <PaginationLink
-                                                                    href="#"
-                                                                    isActive={
-                                                                        item ===
-                                                                        currentPage
-                                                                    }
-                                                                    aria-label={`Halaman ${item}`}
-                                                                    className="size-8 tabular-nums"
-                                                                    onClick={(
-                                                                        event,
-                                                                    ) => {
-                                                                        event.preventDefault();
-                                                                        goToPage(
-                                                                            item,
-                                                                        );
-                                                                    }}
-                                                                >
-                                                                    {item}
-                                                                </PaginationLink>
-                                                            </PaginationItem>
-                                                        ),
-                                                )}
-                                                <PaginationItem>
-                                                    <PaginationLink
-                                                        href="#"
-                                                        aria-label="Halaman berikutnya"
-                                                        aria-disabled={
-                                                            currentPage >=
-                                                            page.last_page
-                                                        }
-                                                        className={
-                                                            currentPage >=
-                                                            page.last_page
-                                                                ? 'pointer-events-none size-8 opacity-50'
-                                                                : 'size-8'
-                                                        }
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            goToPage(
-                                                                currentPage + 1,
-                                                            );
-                                                        }}
-                                                    >
-                                                        <ChevronRight aria-hidden="true" />
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            </PaginationContent>
-                                        </Pagination>
-                                    </div>
+                                                                <ChevronRight aria-hidden="true" />
+                                                            </PaginationLink>
+                                                        </PaginationItem>
+                                                    </PaginationContent>
+                                                </Pagination>
+                                            </div>
+                                        )}
+                                    </>
                                 )}
-                            </>
-                        )}
                             </div>
                         )}
                     </motion.div>

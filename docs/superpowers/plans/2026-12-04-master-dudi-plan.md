@@ -57,18 +57,18 @@
 
 ### Keputusan default
 
-| Field | Keputusan |
-|---|---|
-| `name` | Wajib, string maksimal 255 karakter, unique setelah normalisasi whitespace di level aplikasi/validasi |
-| `address` | Wajib, text maksimal 1000 karakter |
-| `contact_name` | Opsional, string maksimal 255 karakter |
-| `phone` | Opsional, string maksimal 25 karakter; disimpan sebagai teks agar awalan `0` tidak hilang |
-| `quota` | Wajib, integer minimal 1 |
-| `latitude` | Wajib, numeric antara -90 dan 90 |
-| `longitude` | Wajib, numeric antara -180 dan 180 |
-| `radius_m` | Wajib, integer antara 1 dan 10.000; default 100 |
-| `is_active` | Wajib boolean, default true |
-| Penghapusan | Boleh hanya jika belum punya relasi; jika sudah direferensikan, tampilkan terkunci dan tolak di server |
+| Field          | Keputusan                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `name`         | Wajib, string maksimal 255 karakter, unique setelah normalisasi whitespace di level aplikasi/validasi  |
+| `address`      | Wajib, text maksimal 1000 karakter                                                                     |
+| `contact_name` | Opsional, string maksimal 255 karakter                                                                 |
+| `phone`        | Opsional, string maksimal 25 karakter; disimpan sebagai teks agar awalan `0` tidak hilang              |
+| `quota`        | Wajib, integer minimal 1                                                                               |
+| `latitude`     | Wajib, numeric antara -90 dan 90                                                                       |
+| `longitude`    | Wajib, numeric antara -180 dan 180                                                                     |
+| `radius_m`     | Wajib, integer antara 1 dan 10.000; default 100                                                        |
+| `is_active`    | Wajib boolean, default true                                                                            |
+| Penghapusan    | Boleh hanya jika belum punya relasi; jika sudah direferensikan, tampilkan terkunci dan tolak di server |
 
 Catatan: `contact_name` dan `phone` dipilih agar data kontak minimal tetap berguna sebelum modul pembimbing lapangan dibuat. Tidak ada kolom email atau website karena belum dibutuhkan alur fase 1.
 

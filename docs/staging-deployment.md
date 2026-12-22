@@ -17,12 +17,12 @@ konfigurasi database-driver yang memang sudah menjadi jalur utama aplikasi.
 
 ### 1.1 Driver penyimpanan (tanpa Redis)
 
-| Komponen | Nilai staging yang direkomendasikan | Bukti/alasan |
-|---|---|---|
-| `SESSION_DRIVER` | `database` | Tabel `sessions` ada (migrasi bawaan Laravel). Default `config/session.php` juga `database`. |
-| `CACHE_STORE` | `database` | Tabel `cache` + `cache_locks` ada. `Cache::flexible` + lock single-flight tervalidasi di store database pada audit final. |
-| `QUEUE_CONNECTION` | `database` | Lihat §1.2 — tidak ada job yang di-dispath saat ini, jadi tidak ada worker yang wajib berjalan. |
-| Redis | **Tidak dipakai** | Tidak ada satu pun referensi `Redis`/`Predis` di `app/`. Paket `predis/predis` terpasang tetapi tidak pernah dimuat selama driver bukan `redis`. Jangan menyalin nilai `REDIS_*` ke server tanpa Redis yang berjalan. |
+| Komponen           | Nilai staging yang direkomendasikan | Bukti/alasan                                                                                                                                                                                                          |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_DRIVER`   | `database`                          | Tabel `sessions` ada (migrasi bawaan Laravel). Default `config/session.php` juga `database`.                                                                                                                          |
+| `CACHE_STORE`      | `database`                          | Tabel `cache` + `cache_locks` ada. `Cache::flexible` + lock single-flight tervalidasi di store database pada audit final.                                                                                             |
+| `QUEUE_CONNECTION` | `database`                          | Lihat §1.2 — tidak ada job yang di-dispath saat ini, jadi tidak ada worker yang wajib berjalan.                                                                                                                       |
+| Redis              | **Tidak dipakai**                   | Tidak ada satu pun referensi `Redis`/`Predis` di `app/`. Paket `predis/predis` terpasang tetapi tidak pernah dimuat selama driver bukan `redis`. Jangan menyalin nilai `REDIS_*` ke server tanpa Redis yang berjalan. |
 
 `.env.example` telah diselaraskan: ketiga driver kini default `database`
 sehingga hasil `cp .env.example .env` di shared hosting langsung aman tanpa
@@ -35,11 +35,11 @@ Redis. Nilai `REDIS_*` dibiarkan ada sebagai opsi masa depan.
   `database` (`PklNotification::via()`), ekspor Excel/PDF berjalan sinkron
   dalam request. Tabel `jobs` di DB lokal berisi 0 baris dan
   `php artisan queue:failed` kosong.
-  - Karena itu `QUEUE_CONNECTION=database` aman dan cukup; **tidak perlu**
-    `queue:work` daemon (shared hosting umumnya tidak mengizinkannya).
-  - Bila kelak ada job antrean: jalankan dari cron secara berkala, mis.
-    `* * * * * php artisan queue:work --stop-when-empty --tries=3` dan pantau
-    tabel `jobs` tidak menumpuk. Jangan aktifkan sebelum ada job yang membutuhkannya.
+    - Karena itu `QUEUE_CONNECTION=database` aman dan cukup; **tidak perlu**
+      `queue:work` daemon (shared hosting umumnya tidak mengizinkannya).
+    - Bila kelak ada job antrean: jalankan dari cron secara berkala, mis.
+      `* * * * * php artisan queue:work --stop-when-empty --tries=3` dan pantau
+      tabel `jobs` tidak menumpuk. Jangan aktifkan sebelum ada job yang membutuhkannya.
 - **Scheduler: hanya bila pengingat harian diaktifkan.** `routes/console.php`
   hanya mendaftarkan `pkl:daily-reminders` (08:00) bila
   `config('pkl.daily_reminder_enabled')` = `true`; default-nya `false` dan
@@ -181,11 +181,11 @@ Urutan preferensi:
    attendance harian + journal sesuai tier T1/T2/T3 di bawah.
 3. Jangan gunakan DB lokal pengembangan (17 placement) untuk klaim performa.
 
-| Tier | Placement | Attendance | Journal | Leaves/Assessment |
-|---|---:|---:|---:|---|
-| T1 | 1.000 | 250.000 | 100.000 | proporsional ±5% baris harian |
-| T2 | 5.000 | 1.250.000 | 500.000 | proporsional |
-| T3 | 10.000 | 2.500.000 | 1.000.000 | proporsional |
+| Tier | Placement | Attendance |   Journal | Leaves/Assessment             |
+| ---- | --------: | ---------: | --------: | ----------------------------- |
+| T1   |     1.000 |    250.000 |   100.000 | proporsional ±5% baris harian |
+| T2   |     5.000 |  1.250.000 |   500.000 | proporsional                  |
+| T3   |    10.000 |  2.500.000 | 1.000.000 | proporsional                  |
 
 Pembuatan data sintetis T2/T3 di shared hosting harus bertahap (batch insert)
 dan diawasi `max_allowed_packet`/timeout — lakukan di luar jam sibuk.
@@ -237,18 +237,18 @@ final), peserta A≠B, akun dinonaktifkan langsung ter-logout pada request berik
 > koneksi DB (`SHOW STATUS LIKE 'Threads_connected'`), slow query count,
 > query per request dashboard (query log sampel).
 
-| ID | Skenario | Setup | Kriteria lulus (usulan — sepakati sebelum mulai) |
-|---|---|---|---|
-| LT-01 | Baseline per scope | 1 VU/role, 5 menit, T1; catat cold (cache dibersihkan via `cache:clear`) lalu warm | p95 `own` < 500 ms, `assigned` < 1 s, `all` < 1,5 s (warm); cold tercatat terpisah |
-| LT-02 | Ramp normal | 10→100 VU/10 mnt, tahan 15 mnt, campuran role, T1 | p95 < 1 s; error < 1%; koneksi DB < 70% `max_connections`; tidak ada query > 2 s |
-| LT-03 | Stress sampai gagal | Naik 50 VU/menit s.d. error > 5% / p95 > 5 s | Titik knee diketahui; tidak ada 5xx dari kode; pulih setelah beban turun |
-| LT-04 | Spike | 0→150 VU/30 dtk, tahan 2 mnt | Error < 5%; pulih < 2 menit |
-| LT-05 | Soak | 70% kapasitas LT-03 selama 2 jam | Tidak ada pertumbuhan RAM monoton / koneksi bocor; drift p95 < 20% |
-| LT-06 | Volume data | Ulang LT-02 pada T1 → T2 → T3 | Kurva p95 masih diterima; tidak ada error `IN`/placeholder |
-| LT-07 | Konsistensi saat write | Check-in/approval cuti/validasi jurnal berjalan bersamaan dengan pembacaan dashboard | Selisih summary vs DB hanya dalam satu snapshot cache; tidak ada angka negatif/duplikat |
-| LT-08 | Isolasi keamanan | VU multi-user: guru A/B, peserta A/B membuka dashboard bergantian cepat | **0 kebocoran** data lintas user pada seluruh props |
-| LT-09 | Cache stampede | `cache:clear`, lalu 100 request serentak ke dashboard hot key yang sama | Lonjakan query analytics terbatas (single-flight/SWR); p95 < 1 s; tidak ada error lock |
-| LT-10 | Perubahan permission | Cabut role/permission user yang sedang aktif | Akses berubah < 1 menit (target disepakati); tidak ada data scope lama tersaji dari cache |
+| ID    | Skenario               | Setup                                                                                | Kriteria lulus (usulan — sepakati sebelum mulai)                                          |
+| ----- | ---------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| LT-01 | Baseline per scope     | 1 VU/role, 5 menit, T1; catat cold (cache dibersihkan via `cache:clear`) lalu warm   | p95 `own` < 500 ms, `assigned` < 1 s, `all` < 1,5 s (warm); cold tercatat terpisah        |
+| LT-02 | Ramp normal            | 10→100 VU/10 mnt, tahan 15 mnt, campuran role, T1                                    | p95 < 1 s; error < 1%; koneksi DB < 70% `max_connections`; tidak ada query > 2 s          |
+| LT-03 | Stress sampai gagal    | Naik 50 VU/menit s.d. error > 5% / p95 > 5 s                                         | Titik knee diketahui; tidak ada 5xx dari kode; pulih setelah beban turun                  |
+| LT-04 | Spike                  | 0→150 VU/30 dtk, tahan 2 mnt                                                         | Error < 5%; pulih < 2 menit                                                               |
+| LT-05 | Soak                   | 70% kapasitas LT-03 selama 2 jam                                                     | Tidak ada pertumbuhan RAM monoton / koneksi bocor; drift p95 < 20%                        |
+| LT-06 | Volume data            | Ulang LT-02 pada T1 → T2 → T3                                                        | Kurva p95 masih diterima; tidak ada error `IN`/placeholder                                |
+| LT-07 | Konsistensi saat write | Check-in/approval cuti/validasi jurnal berjalan bersamaan dengan pembacaan dashboard | Selisih summary vs DB hanya dalam satu snapshot cache; tidak ada angka negatif/duplikat   |
+| LT-08 | Isolasi keamanan       | VU multi-user: guru A/B, peserta A/B membuka dashboard bergantian cepat              | **0 kebocoran** data lintas user pada seluruh props                                       |
+| LT-09 | Cache stampede         | `cache:clear`, lalu 100 request serentak ke dashboard hot key yang sama              | Lonjakan query analytics terbatas (single-flight/SWR); p95 < 1 s; tidak ada error lock    |
+| LT-10 | Perubahan permission   | Cabut role/permission user yang sedang aktif                                         | Akses berubah < 1 menit (target disepakati); tidak ada data scope lama tersaji dari cache |
 
 Kerangka skrip k6 (lengkapi URL & kredensial akun uji staging; login Fortify
 memakai cookie + token CSRF dari halaman `/login`):
@@ -258,41 +258,45 @@ import http from 'k6/http';
 import { check } from 'k6';
 
 export const options = {
-  scenarios: {
-    dashboard_mix: {
-      executor: 'ramping-arrival-rate',
-      startRate: 10, timeUnit: '1s',
-      stages: [
-        { duration: '10m', target: 100 },
-        { duration: '15m', target: 100 },
-        { duration: '1m', target: 0 },
-      ],
+    scenarios: {
+        dashboard_mix: {
+            executor: 'ramping-arrival-rate',
+            startRate: 10,
+            timeUnit: '1s',
+            stages: [
+                { duration: '10m', target: 100 },
+                { duration: '15m', target: 100 },
+                { duration: '1m', target: 0 },
+            ],
+        },
     },
-  },
-  thresholds: {
-    http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<1000'],
-  },
+    thresholds: {
+        http_req_failed: ['rate<0.01'],
+        http_req_duration: ['p(95)<1000'],
+    },
 };
 
 const BASE = __ENV.STAGING_URL; // mis. https://staging.example.sch.id
 
 function loginAs(email, password) {
-  const jar = http.cookieJar();
-  const page = http.get(`${BASE}/login`, { cookies: { jar } });
-  const token = page.html().$('input[name="_token"]').attr('value');
-  const res = http.post(`${BASE}/login`, { email, password, _token: token },
-    { cookies: { jar }, redirects: 0 });
-  return { jar, ok: res.status === 302 };
+    const jar = http.cookieJar();
+    const page = http.get(`${BASE}/login`, { cookies: { jar } });
+    const token = page.html().$('input[name="_token"]').attr('value');
+    const res = http.post(
+        `${BASE}/login`,
+        { email, password, _token: token },
+        { cookies: { jar }, redirects: 0 },
+    );
+    return { jar, ok: res.status === 302 };
 }
 
 export default function () {
-  const account = JSON.parse(open(__ENV.ACCOUNTS_JSON)); // [{email,password,role}]
-  const me = account[__VU % account.length];
-  const { jar, ok } = loginAs(me.email, me.password);
-  if (!ok) return;
-  const res = http.get(`${BASE}/dashboard`, { cookies: { jar } });
-  check(res, { 'dashboard 200/302': (r) => [200, 302].includes(r.status) });
+    const account = JSON.parse(open(__ENV.ACCOUNTS_JSON)); // [{email,password,role}]
+    const me = account[__VU % account.length];
+    const { jar, ok } = loginAs(me.email, me.password);
+    if (!ok) return;
+    const res = http.get(`${BASE}/dashboard`, { cookies: { jar } });
+    check(res, { 'dashboard 200/302': (r) => [200, 302].includes(r.status) });
 }
 ```
 
@@ -324,12 +328,12 @@ Diukur pada mesin pengembangan (PHP 8.4.28, MySQL lokal, data kecil:
 shared hosting. Angka ini hanya membuktikan jalur warm/cold bekerja, bukan
 klaim performa produksi:
 
-| Role | Cold (ms / query) | Warm (ms / query) |
-|---|---|---|
-| admin (`all`) | 56,0 / 23 | 4,9 / 6 |
-| guru (`assigned`) | 25,1 / 23 | 6,6 / 9 |
-| pembimbing (`assigned`) | 28,2 / 23 | 5,6 / 9 |
-| peserta (`own`) | 26,0 / 23 | 5,0 / 10 |
+| Role                    | Cold (ms / query) | Warm (ms / query) |
+| ----------------------- | ----------------- | ----------------- |
+| admin (`all`)           | 56,0 / 23         | 4,9 / 6           |
+| guru (`assigned`)       | 25,1 / 23         | 6,6 / 9           |
+| pembimbing (`assigned`) | 28,2 / 23         | 5,6 / 9           |
+| peserta (`own`)         | 26,0 / 23         | 5,0 / 10          |
 
 (Penurunan query warm adalah jejak cache analytics; query summary hari ini
 memang tetap live.) Contoh `EXPLAIN` lokal: query agregat attendance/journal

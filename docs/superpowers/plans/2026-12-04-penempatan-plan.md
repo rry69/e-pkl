@@ -35,34 +35,34 @@
 
 ### Dipilih pengguna
 
-| Topik | Keputusan |
-|---|---|
-| Pembimbing | Akun `users` existing; pembimbing lapangan punya `place_id`; dropdown pembimbing difilter per tempat |
-| Pembuat pengajuan | Peserta sendiri, dan admin/guru dapat mengajukan atas nama peserta |
-| Jumlah pengajuan | Satu penempatan berjalan per peserta per tahun; boleh mengajukan baru setelah `ditolak` atau `ditarik` |
-| Transisi status | Approve langsung `aktif`; selesai manual; tidak ada status `disetujui` tersimpan |
-| Kuota | Per tempat per tahun ajaran; status `aktif` + `selesai` dihitung |
-| Tanggal | `start_date` dan `end_date` per penempatan, default dari tahun ajaran |
-| Penentuan pembimbing | Wajib saat approve: guru pembimbing dan pembimbing lapangan |
-| Permission | `placements.apply`, `placements.view`, `placements.approve`, `placements.manage` |
-| UI | Dua halaman: `/placements` (staf) dan `/my-placement` (peserta) |
-| Pembatalan | Peserta menarik sendiri saat `diajukan`; setelah diputuskan tidak dihapus |
-| Tahun ajaran | Pengajuan baru hanya untuk tahun ajaran aktif |
+| Topik                | Keputusan                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Pembimbing           | Akun `users` existing; pembimbing lapangan punya `place_id`; dropdown pembimbing difilter per tempat   |
+| Pembuat pengajuan    | Peserta sendiri, dan admin/guru dapat mengajukan atas nama peserta                                     |
+| Jumlah pengajuan     | Satu penempatan berjalan per peserta per tahun; boleh mengajukan baru setelah `ditolak` atau `ditarik` |
+| Transisi status      | Approve langsung `aktif`; selesai manual; tidak ada status `disetujui` tersimpan                       |
+| Kuota                | Per tempat per tahun ajaran; status `aktif` + `selesai` dihitung                                       |
+| Tanggal              | `start_date` dan `end_date` per penempatan, default dari tahun ajaran                                  |
+| Penentuan pembimbing | Wajib saat approve: guru pembimbing dan pembimbing lapangan                                            |
+| Permission           | `placements.apply`, `placements.view`, `placements.approve`, `placements.manage`                       |
+| UI                   | Dua halaman: `/placements` (staf) dan `/my-placement` (peserta)                                        |
+| Pembatalan           | Peserta menarik sendiri saat `diajukan`; setelah diputuskan tidak dihapus                              |
+| Tahun ajaran         | Pengajuan baru hanya untuk tahun ajaran aktif                                                          |
 
 ### Keputusan turunan (default plan, boleh dikoreksi)
 
-| Topik | Keputusan | Alasan |
-|---|---|---|
-| Status `disetujui` | Tidak dipakai; approve → `aktif` | Dipilih “Setujui = aktif”; status terpisah hanya menambah langkah tanpa manfaat fase 1 |
-| Status tambahan | `ditarik` untuk pembatalan peserta | Menjaga histori tanpa hard delete |
-| Setelah `selesai` | Tidak boleh mengajukan lagi di tahun yang sama | Satu penempatan final per tahun; mencegah dua PKL resmi |
-| Approver | Guru dengan `placements.approve` boleh approve pengajuan mana pun; admin juga | Saat pengajuan belum ada guru pembimbing, pembatasan “hanya guru binaan” belum mungkin |
-| Guru melihat data | Semua pengajuan `diajukan` + penempatan `aktif/selesai` miliknya | Cukup untuk memutuskan dan memantau binaan |
-| Pembimbing lapangan | Belum diberi akses halaman penempatan | Dashboard binaan menyusul di fase absensi; relasi data sudah siap |
-| Edit admin | Admin dapat mengubah tanggal, guru, dan pembimbing pada penempatan `aktif` | Koreksi operasional tanpa membongkar kuota/relasi tempat |
-| Pesan penolakan | `decision_note` wajib saat menolak | Alasan keputusan harus terlihat peserta |
-| Notifikasi | Hanya flash message pada fase ini | Notifikasi in-app masuk fase 1.6 |
-| Satu pembimbing per tempat | Satu akun pembimbing lapangan terhubung ke satu tempat; satu tempat boleh punya banyak pembimbing | Kolom `users.place_id` paling kecil dan cukup |
+| Topik                      | Keputusan                                                                                         | Alasan                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Status `disetujui`         | Tidak dipakai; approve → `aktif`                                                                  | Dipilih “Setujui = aktif”; status terpisah hanya menambah langkah tanpa manfaat fase 1 |
+| Status tambahan            | `ditarik` untuk pembatalan peserta                                                                | Menjaga histori tanpa hard delete                                                      |
+| Setelah `selesai`          | Tidak boleh mengajukan lagi di tahun yang sama                                                    | Satu penempatan final per tahun; mencegah dua PKL resmi                                |
+| Approver                   | Guru dengan `placements.approve` boleh approve pengajuan mana pun; admin juga                     | Saat pengajuan belum ada guru pembimbing, pembatasan “hanya guru binaan” belum mungkin |
+| Guru melihat data          | Semua pengajuan `diajukan` + penempatan `aktif/selesai` miliknya                                  | Cukup untuk memutuskan dan memantau binaan                                             |
+| Pembimbing lapangan        | Belum diberi akses halaman penempatan                                                             | Dashboard binaan menyusul di fase absensi; relasi data sudah siap                      |
+| Edit admin                 | Admin dapat mengubah tanggal, guru, dan pembimbing pada penempatan `aktif`                        | Koreksi operasional tanpa membongkar kuota/relasi tempat                               |
+| Pesan penolakan            | `decision_note` wajib saat menolak                                                                | Alasan keputusan harus terlihat peserta                                                |
+| Notifikasi                 | Hanya flash message pada fase ini                                                                 | Notifikasi in-app masuk fase 1.6                                                       |
+| Satu pembimbing per tempat | Satu akun pembimbing lapangan terhubung ke satu tempat; satu tempat boleh punya banyak pembimbing | Kolom `users.place_id` paling kecil dan cukup                                          |
 
 ### Termasuk
 
@@ -217,6 +217,7 @@ Route::patch('my-placement/{placement}/withdraw', [PlacementController::class, '
 ### Task 1: Skema, Enum, Model, dan Factory
 
 **Files:**
+
 - Create: `database/migrations/2026_12_04_000006_create_placements_table.php`
 - Create: `database/migrations/2026_12_04_000007_add_place_id_to_users_table.php`
 - Create: `app/Enums/PlacementStatus.php`
@@ -227,6 +228,7 @@ Route::patch('my-placement/{placement}/withdraw', [PlacementController::class, '
 - Test: `tests/Feature/PlacementManagementTest.php`
 
 **Interfaces:**
+
 - Produces tabel `placements` dengan kolom di atas, index `(student_id, academic_year_id, status)`, `(place_id, academic_year_id, status)`, `(academic_year_id, status)`.
 - Produces `users.place_id` nullable, FK `places` `nullOnDelete`.
 - Produces `PlacementStatus` dan relasi model; tidak ada unique constraint karena histori pengajuan.
@@ -272,12 +274,14 @@ git commit -m "feat: tambah skema penempatan dan relasi pembimbing"
 ### Task 2: Permission, Route Baca, dan Kontrak Halaman
 
 **Files:**
+
 - Modify: `app/Enums/Permission.php`, `database/seeders/RolePermissionSeeder.php`, `routes/web.php`
 - Create: `database/migrations/2026_12_04_000008_grant_placement_permissions_to_default_roles.php`
 - Create: `app/Http/Controllers/PlacementController.php`
 - Test: `tests/Feature/PlacementManagementTest.php`
 
 **Interfaces:**
+
 - Permission baru: `placements.apply` (Peserta), `placements.view` (Guru), `placements.approve` (Guru), `placements.manage` (Admin). Admin menerima semua lewat sync existing.
 - Migration memberi permission baru ke role `guru`/`peserta` yang sudah ada, agar deployment lama tidak perlu fresh seed.
 - `index()` mengembalikan `placements`, `canApprove`, `canManage`; `mine()` mengembalikan `placement`, `history`, `places`, `academicYear`, `canSubmit`.
@@ -318,12 +322,14 @@ git commit -m "feat: tambah permission dan akses halaman penempatan"
 ### Task 3: Pengajuan Peserta, Pengajuan Staf, dan Penarikan
 
 **Files:**
+
 - Create: `app/Http/Requests/Placements/StorePlacementRequest.php`
 - Create: `app/Http/Requests/Placements/SubmitPlacementRequest.php`
 - Modify: `app/Http/Controllers/PlacementController.php`, `routes/web.php`
 - Test: `tests/Feature/PlacementManagementTest.php`
 
 **Interfaces:**
+
 - `store()` untuk admin/guru dengan `student_id`; `submit()` untuk peserta tanpa `student_id`; keduanya memakai validasi tanggal/kuota yang sama.
 - Error key yang dipakai UI: `student_id`, `place_id`, `start_date`, `end_date`, `note`.
 
@@ -369,6 +375,7 @@ git commit -m "feat: tambah pengajuan dan penarikan penempatan"
 ### Task 4: Persetujuan, Penolakan, Penyelesaian, dan Koreksi Admin
 
 **Files:**
+
 - Create: `app/Http/Requests/Placements/ApprovePlacementRequest.php`
 - Create: `app/Http/Requests/Placements/RejectPlacementRequest.php`
 - Create: `app/Http/Requests/Placements/UpdatePlacementRequest.php`
@@ -376,6 +383,7 @@ git commit -m "feat: tambah pengajuan dan penarikan penempatan"
 - Test: `tests/Feature/PlacementManagementTest.php`
 
 **Interfaces:**
+
 - `approve()`: butuh `teacher_id`, `supervisor_id`, `decision_note` opsional; status → `aktif`, isi `decided_by`/`decided_at`.
 - `reject()`: butuh `decision_note`; status → `ditolak`.
 - `complete()`: status → `selesai`; guru hanya miliknya.
@@ -417,6 +425,7 @@ git commit -m "feat: tambah persetujuan dan penyelesaian penempatan"
 ### Task 5: Relasi Tempat Pembimbing dan Proteksi Hapus Tempat
 
 **Files:**
+
 - Modify: `app/Http/Requests/Admin/StoreUserRequest.php`, `UpdateUserRequest.php`
 - Modify: `app/Http/Controllers/UserController.php`
 - Modify: `app/Http/Controllers/PlaceController.php`
@@ -425,6 +434,7 @@ git commit -m "feat: tambah persetujuan dan penyelesaian penempatan"
 - Test: `tests/Feature/PlacementManagementTest.php`, `tests/Feature/PlaceManagementTest.php`
 
 **Interfaces:**
+
 - `place_id` nullable; wajib jika `role = pembimbing_lapangan`; exists di `places`.
 - `UserController` mengirim `places: {id,name,is_active}[]` ke halaman pengguna dan menyimpan/menghapus `place_id` sesuai role.
 - `PlaceController@destroy` menolak jika `placements()->exists()` atau `supervisors()->exists()`.
@@ -465,11 +475,13 @@ git commit -m "feat: hubungkan pembimbing lapangan ke tempat magang"
 ### Task 6: Halaman Staf `/placements`
 
 **Files:**
+
 - Create: `resources/js/pages/placements/index.tsx`
 - Test: `tests/Feature/PlacementManagementTest.php`
 - Manual: `docs/PANDUAN-PENGUJIAN.md` (Task 8)
 
 **Interfaces:**
+
 - Props: `placements`, `students`, `places`, `teachers`, `supervisors`, `canApprove`, `canManage`.
 - Setiap row: data peserta/kelas/jurusan, tempat, periode, status, guru, pembimbing, catatan keputusan.
 - Aksi: “Ajukan atas nama”, “Setujui”, “Tolak”, “Selesaikan”, “Koreksi” (admin).
@@ -514,11 +526,13 @@ git commit -m "feat: tambah halaman pengelolaan penempatan"
 ### Task 7: Halaman Peserta `/my-placement` dan Navigasi
 
 **Files:**
+
 - Create: `resources/js/pages/placements/my.tsx`
 - Modify: `resources/js/components/app-sidebar.tsx`
 - Test: `tests/Feature/PlacementManagementTest.php`
 
 **Interfaces:**
+
 - Props: `placement` (current/latest), `history`, `places` aktif + `remaining_quota`, `academicYear`, `canSubmit`.
 - Sidebar: “Penempatan” untuk `placements.view`; “Penempatan Saya” untuk `placements.apply`.
 
@@ -554,6 +568,7 @@ git commit -m "feat: tambah halaman penempatan peserta"
 ### Task 8: Dokumentasi, Build, dan Verifikasi Penuh
 
 **Files:**
+
 - Modify: `docs/PRD-e-PKL.md`, `docs/PERMISSIONS.md`, `docs/PANDUAN-PENGUJIAN.md`, `README.md`
 - Modify only files that fail verification.
 
@@ -572,6 +587,7 @@ Centang Fase 1.3b setelah verifikasi; sebut ringkas fitur dan perintah test terb
 - [ ] **Step 4: Verifikasi database dan backend**
 
 Run:
+
 ```bash
 php artisan migrate:fresh --seed
 php artisan test
@@ -579,15 +595,18 @@ vendor/bin/phpstan analyse
 vendor/bin/pint --test
 git diff --check
 ```
+
 Expected: semua lulus, PHPStan level 7 tanpa error.
 
 - [ ] **Step 5: Verifikasi frontend dan build**
 
 Run:
+
 ```bash
 npm run types:check
 npm run build
 ```
+
 Expected: keduanya exit 0; `public/build` berubah sesuai aset baru.
 
 - [ ] **Step 6: Verifikasi manual browser**

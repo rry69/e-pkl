@@ -1,6 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, UserCheck } from 'lucide-react';
-import { StudentForm, type OptionItem, type StudentDetail } from '@/components/student-form';
+import {
+    StudentForm,
+    type OptionItem,
+    type StudentDetail,
+} from '@/components/student-form';
 import { Button } from '@/components/ui/button';
 
 type Props = {
@@ -28,9 +32,12 @@ export default function StudentsEdit({
                         </Link>
                     </Button>
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight">Ubah Peserta PKL</h1>
+                        <h1 className="text-2xl font-bold tracking-tight">
+                            Ubah Peserta PKL
+                        </h1>
                         <p className="text-sm text-muted-foreground">
-                            Perubahan nama dan NISN otomatis memperbarui akun login siswa.
+                            Perubahan nama dan NISN otomatis memperbarui akun
+                            login siswa.
                         </p>
                     </div>
                 </div>
@@ -39,9 +46,12 @@ export default function StudentsEdit({
                     <div className="flex items-center gap-2 border-b border-border pb-4">
                         <UserCheck className="size-5 text-primary" />
                         <div>
-                            <h2 className="text-lg font-semibold">Informasi Pribadi & Akun</h2>
+                            <h2 className="text-lg font-semibold">
+                                Informasi Pribadi & Akun
+                            </h2>
                             <p className="text-xs text-muted-foreground">
-                                Mengubah NISN akan memperbarui username login siswa.
+                                Mengubah NISN akan memperbarui username login
+                                siswa.
                             </p>
                         </div>
                     </div>

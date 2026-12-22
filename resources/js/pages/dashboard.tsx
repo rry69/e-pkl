@@ -10,6 +10,7 @@ import {
     Clock,
     LayoutDashboard,
     Layers,
+    NotebookPen,
 } from 'lucide-react';
 import AppleActivityCard, {
     type ActivityData,
@@ -48,11 +49,10 @@ import UptimeCard, {
 import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { Button } from '@/components/ui/button';
 import {
-    Card,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 type Scope = 'all' | 'assigned' | 'own' | null;
 
@@ -189,7 +189,7 @@ function DashboardTabList({
     value,
     onChange,
 }: {
-    tabs: Array<{ id: DashboardTab; title: string }>;
+    tabs: Array<{ id: DashboardTab; title: string; short: string }>;
     value: DashboardTab;
     onChange: (tab: DashboardTab) => void;
 }) {
@@ -224,7 +224,7 @@ function DashboardTabList({
             ref={listRef}
             role="tablist"
             aria-label="Bagian dashboard PKL"
-            className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex gap-1 overflow-x-auto rounded-lg bg-muted/50 p-1 lg:flex-wrap lg:overflow-x-visible"
         >
             {tabs.map((tab, index) => {
                 const active = tab.id === value;
@@ -237,36 +237,20 @@ function DashboardTabList({
                         id={`dashboard-tab-${tab.id}`}
                         aria-selected={active}
                         aria-controls={
-                            active
-                                ? `dashboard-panel-${tab.id}`
-                                : undefined
+                            active ? `dashboard-panel-${tab.id}` : undefined
                         }
                         tabIndex={active ? 0 : -1}
                         onClick={() => onChange(tab.id)}
                         onKeyDown={(event) => handleKeyDown(event, index)}
-                        className="relative -mb-px shrink-0 px-0 pb-2.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                        <span
-                            className={cn(
-                                'transition-colors duration-150',
-                                active
-                                    ? 'text-foreground font-semibold'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {tab.title}
-                        </span>
-                        {active && (
-                            <motion.div
-                                layoutId="dashboard-tab-active-indicator"
-                                className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground"
-                                transition={{
-                                    type: 'spring',
-                                    stiffness: 450,
-                                    damping: 35,
-                                }}
-                            />
+                        className={cn(
+                            'inline-flex min-h-9 flex-none items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:min-h-8 sm:justify-start sm:text-[13px]',
+                            active
+                                ? 'bg-background font-semibold text-foreground shadow-xs'
+                                : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
                         )}
+                    >
+                        <span className="lg:hidden">{tab.short}</span>
+                        <span className="hidden lg:inline">{tab.title}</span>
                     </button>
                 );
             })}
@@ -386,11 +370,19 @@ export default function Dashboard({
                   development: 'Analisis Perkembangan Peserta',
               };
 
-    const dashboardTabs: Array<{ id: DashboardTab; title: string }> = [
-        { id: 'cumulative', title: tabLabels.cumulative },
-        { id: 'action', title: tabLabels.action },
-        { id: 'monitoring', title: tabLabels.monitoring },
-        { id: 'development', title: tabLabels.development },
+    const dashboardTabs: Array<{
+        id: DashboardTab;
+        title: string;
+        short: string;
+    }> = [
+        { id: 'cumulative', title: tabLabels.cumulative, short: 'Kumulatif' },
+        { id: 'action', title: tabLabels.action, short: 'Tindakan' },
+        { id: 'monitoring', title: tabLabels.monitoring, short: 'Monitoring' },
+        {
+            id: 'development',
+            title: tabLabels.development,
+            short: 'Perkembangan',
+        },
     ];
 
     const isWeekend = today_meta?.is_weekend ?? false;
@@ -401,20 +393,20 @@ export default function Dashboard({
         : 0;
 
     const cumulativeSection = (
-        <div className="space-y-6">
+        <div className="space-y-3 sm:space-y-4">
             {scope !== 'assigned' && viewModeSwitcher}
             {/* Scope: OWN (Peserta Magang) */}
             {scope === 'own' && (
-                <div className="space-y-6">
+                <div className="space-y-3 sm:space-y-4">
                     {(viewMode === 'all' || viewMode === 'today') && (
                         <section
                             aria-labelledby="today-summary-heading"
-                            className="space-y-4"
+                            className="space-y-2.5"
                         >
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2
                                     id="today-summary-heading"
-                                    className="text-lg font-semibold tracking-tight"
+                                    className="text-base font-semibold tracking-tight sm:text-lg"
                                 >
                                     Ringkasan Hari Ini
                                 </h2>
@@ -426,12 +418,12 @@ export default function Dashboard({
                             </div>
 
                             {own ? (
-                                <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12">
-                                    <div className="flex min-w-0 flex-col bg-muted p-5 sm:p-6 md:col-span-2 lg:col-span-5">
-                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border lg:grid-cols-12">
+                                    <div className="col-span-2 flex min-w-0 flex-col bg-muted p-3 sm:p-4 lg:col-span-5">
+                                        <h3 className="text-xs font-medium text-muted-foreground">
                                             Kehadiran hari ini
                                         </h3>
-                                        <div className="mt-5 flex min-w-0 items-center gap-2.5">
+                                        <div className="mt-3 flex min-w-0 items-center gap-2">
                                             <span
                                                 aria-hidden="true"
                                                 className={
@@ -443,40 +435,54 @@ export default function Dashboard({
                                                     ]
                                                 }
                                             />
-                                            <p className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
+                                            <p className="text-lg leading-tight font-semibold tracking-tight text-foreground sm:text-xl">
                                                 {own.status_label}
                                             </p>
                                         </div>
-                                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                                             Status absensi harian berbasis GPS.
                                         </p>
-                                        <div className="mt-auto pt-5">
-                                            <Button
-                                                asChild
-                                                className="w-full sm:w-fit"
-                                            >
-                                                <Link href="/attendance">
+                                        <div className="mt-auto pt-3">
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        asChild
+                                                        size="icon"
+                                                        className="size-9"
+                                                    >
+                                                        <Link
+                                                            href="/attendance"
+                                                            aria-label="Buka Menu Absensi"
+                                                        >
+                                                            <CalendarCheck
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </Link>
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
                                                     Buka Menu Absensi
-                                                </Link>
-                                            </Button>
+                                                </TooltipContent>
+                                            </Tooltip>
                                         </div>
                                     </div>
 
-                                    <div className="flex min-w-0 flex-col bg-card p-5 sm:p-6 lg:col-span-4">
-                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                    <div className="flex min-w-0 flex-col bg-card p-3 sm:p-4 lg:col-span-4">
+                                        <h3 className="text-xs font-medium text-muted-foreground">
                                             Jurnal kegiatan
                                         </h3>
-                                        <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                                            <p className="text-3xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                                        <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                            <p className="text-xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
                                                 {own.journal_count}
                                             </p>
-                                            <p className="text-sm text-muted-foreground">
+                                            <p className="text-xs text-muted-foreground">
                                                 entri hari ini
                                             </p>
                                         </div>
                                         {own.journal_progress.target > 0 && (
-                                            <div className="mt-4 space-y-2">
-                                                <div className="flex items-baseline justify-between gap-3 text-sm">
+                                            <div className="mt-3 space-y-1.5">
+                                                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
                                                     <span className="text-muted-foreground">
                                                         Total tervalidasi
                                                     </span>
@@ -532,45 +538,59 @@ export default function Dashboard({
                                                 </div>
                                             </div>
                                         )}
-                                        <div className="mt-auto pt-5">
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                className="w-full"
-                                            >
-                                                <Link href="/journals">
+                                        <div className="mt-auto pt-3">
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="size-9"
+                                                    >
+                                                        <Link
+                                                            href="/journals"
+                                                            aria-label="Tulis Jurnal Harian"
+                                                        >
+                                                            <NotebookPen
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </Link>
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
                                                     Tulis Jurnal Harian
-                                                </Link>
-                                            </Button>
+                                                </TooltipContent>
+                                            </Tooltip>
                                         </div>
                                     </div>
 
-                                    <div className="flex min-w-0 flex-col bg-card p-5 sm:p-6 lg:col-span-3">
-                                        <h3 className="text-sm font-medium text-muted-foreground">
+                                    <div className="flex min-w-0 flex-col bg-card p-3 sm:p-4 lg:col-span-3">
+                                        <h3 className="text-xs font-medium text-muted-foreground">
                                             Nilai akhir PKL
                                         </h3>
                                         {own.assessment ? (
-                                            <div className="mt-5">
-                                                <p className="text-3xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+                                            <div className="mt-3">
+                                                <p className="text-xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
                                                     {own.assessment.display}
                                                 </p>
-                                                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                                                     Gabungan nilai lapangan dan
                                                     sekolah.
                                                 </p>
                                             </div>
                                         ) : (
-                                            <div className="mt-5">
-                                                <div className="flex items-center gap-2.5">
+                                            <div className="mt-3">
+                                                <div className="flex items-center gap-2">
                                                     <span
                                                         aria-hidden="true"
                                                         className="size-2.5 shrink-0 rounded-full border border-muted-foreground/60"
                                                     />
-                                                    <p className="text-base font-medium text-foreground">
+                                                    <p className="text-sm font-medium text-foreground">
                                                         Belum final
                                                     </p>
                                                 </div>
-                                                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                                                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                                                     Nilai akhir tampil setelah
                                                     penilaian lapangan dan
                                                     sekolah difinalkan.
@@ -579,7 +599,7 @@ export default function Dashboard({
                                         )}
                                         {own.placements &&
                                             own.placements.length > 1 && (
-                                                <div className="mt-auto space-y-1.5 pt-5">
+                                                <div className="mt-auto space-y-1 pt-3">
                                                     <label
                                                         htmlFor="own-placement"
                                                         className="block text-xs font-medium text-muted-foreground"
@@ -589,7 +609,7 @@ export default function Dashboard({
                                                     </label>
                                                     <select
                                                         id="own-placement"
-                                                        className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                        className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-[13px]"
                                                         value={
                                                             own.selected_placement_id ??
                                                             own.placement.id
@@ -635,11 +655,11 @@ export default function Dashboard({
                                     </div>
                                 </div>
                             ) : (
-                                <div className="rounded-xl border border-border bg-card px-5 py-8 sm:px-6">
+                                <div className="rounded-xl bg-muted/40 px-3 py-5 sm:px-4">
                                     <p className="text-sm font-medium text-foreground">
                                         Belum ada penempatan PKL aktif
                                     </p>
-                                    <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
+                                    <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-muted-foreground">
                                         Ringkasan kehadiran, jurnal, dan nilai
                                         akhir tampil setelah penempatan PKL
                                         terdaftar.
@@ -651,9 +671,9 @@ export default function Dashboard({
 
                     {/* Cumulative Analytical View for Student */}
                     {(viewMode === 'all' || viewMode === 'cumulative') && (
-                        <div className="space-y-6">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-semibold tracking-tight">
+                        <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                                <h2 className="text-base font-semibold tracking-tight sm:text-lg">
                                     Akumulasi Capaian PKL Anda
                                 </h2>
                                 <span className="text-xs text-muted-foreground">
@@ -661,9 +681,9 @@ export default function Dashboard({
                                 </span>
                             </div>
 
-                            <div className="grid gap-6 lg:grid-cols-3">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
                                 {activities && activities.length > 0 && (
-                                    <div className="lg:col-span-1">
+                                    <div className="min-w-0 lg:col-span-1">
                                         <AppleActivityCard
                                             title="Capaian Target PKL"
                                             activities={activities}
@@ -674,7 +694,7 @@ export default function Dashboard({
 
                                 {attendanceTrend &&
                                     attendanceTrend.length > 0 && (
-                                        <div className="lg:col-span-2">
+                                        <div className="min-w-0 lg:col-span-2">
                                             <MetricCard
                                                 label="Riwayat Kehadiran Presensi"
                                                 segments={[
@@ -699,8 +719,11 @@ export default function Dashboard({
 
             {/* Scope: ASSIGNED (Guru Pembimbing / Pembimbing Lapangan) */}
             {scope === 'assigned' && assigned && (
-                <div className="space-y-8">
-                    <SupervisorViewToggle value={viewMode} onChange={setViewMode} />
+                <div className="space-y-3 sm:space-y-4">
+                    <SupervisorViewToggle
+                        value={viewMode}
+                        onChange={setViewMode}
+                    />
 
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
@@ -712,7 +735,7 @@ export default function Dashboard({
                                 duration: 0.2,
                                 ease: 'easeOut',
                             }}
-                            className="space-y-8"
+                            className="space-y-3 sm:space-y-4"
                         >
                             {(viewMode === 'all' || viewMode === 'today') && (
                                 <SupervisorToday
@@ -720,18 +743,23 @@ export default function Dashboard({
                                     students={assigned.students}
                                     isWeekend={isWeekend}
                                     date={date}
-                                    onRekap={(student) => setRekapStudent(student)}
+                                    onRekap={(student) =>
+                                        setRekapStudent(student)
+                                    }
                                 />
                             )}
 
-                            {(viewMode === 'all' || viewMode === 'cumulative') && (
+                            {(viewMode === 'all' ||
+                                viewMode === 'cumulative') && (
                                 <SupervisorAnalytics
                                     cumulative={assigned.cumulative}
                                     activities={assigned.activities ?? []}
                                     placementDistribution={
                                         assigned.placement_distribution ?? []
                                     }
-                                    attendanceTrend={assigned.attendance_trend ?? []}
+                                    attendanceTrend={
+                                        assigned.attendance_trend ?? []
+                                    }
                                     dudiCompliance={assigned.dudi_compliance}
                                 />
                             )}
@@ -742,7 +770,7 @@ export default function Dashboard({
 
             {/* Scope: ALL (Admin / Sekolah) */}
             {scope === 'all' && (
-                <div className="space-y-8">
+                <div className="space-y-3 sm:space-y-4">
                     {viewMode === 'today' && (
                         <DashboardStatCards
                             summary={summary}
@@ -754,14 +782,14 @@ export default function Dashboard({
 
                     {/* Data Kumulatif & KokonutUI Visualizations */}
                     {(viewMode === 'all' || viewMode === 'cumulative') && (
-                        <div className="space-y-6">
+                        <div className="space-y-3">
                             <SectionHeader
                                 title="Data Kumulatif & Analitik Sekolah"
                                 description="Akumulasi seluruh presensi, kepatuhan mitra DUDI, dan progres PKL sekolah"
                                 meta={
                                     <Badge
                                         variant="secondary"
-                                        className="shrink-0 rounded-full px-2.5 py-1"
+                                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px]"
                                     >
                                         Akumulasi Keseluruhan
                                     </Badge>
@@ -775,10 +803,10 @@ export default function Dashboard({
                             />
 
                             {/* KokonutUI Cards Grid */}
-                            <div className="grid gap-6 lg:grid-cols-12">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-12">
                                 {/* Apple Activity Rings */}
                                 {activities && activities.length > 0 && (
-                                    <div className="flex justify-center lg:col-span-5">
+                                    <div className="flex min-w-0 justify-center lg:col-span-5">
                                         <AppleActivityCard
                                             title="Target Capaian Sekolah"
                                             activities={activities}
@@ -789,7 +817,7 @@ export default function Dashboard({
 
                                 {/* Spending Ring (Placement Distribution) */}
                                 {placementDist && placementDist.length > 0 && (
-                                    <div className="flex justify-center lg:col-span-7">
+                                    <div className="flex min-w-0 justify-center lg:col-span-7">
                                         <SpendingRing
                                             title="Distribusi Penempatan Siswa"
                                             categories={placementDist}
@@ -803,7 +831,7 @@ export default function Dashboard({
                                 {/* Metric Card (Daily Attendance Trend) */}
                                 {attendanceTrend &&
                                     attendanceTrend.length > 0 && (
-                                        <div className="lg:col-span-5">
+                                        <div className="min-w-0 lg:col-span-5">
                                             <MetricCard
                                                 label="Tren Kehadiran Kumulatif Harian"
                                                 segments={[
@@ -825,7 +853,7 @@ export default function Dashboard({
                                 {dudiCompliance &&
                                     dudiCompliance.services &&
                                     dudiCompliance.services.length > 0 && (
-                                        <div className="lg:col-span-7">
+                                        <div className="min-w-0 lg:col-span-7">
                                             <UptimeCard
                                                 title={dudiCompliance.title}
                                                 services={
@@ -849,44 +877,48 @@ export default function Dashboard({
         <>
             <Head title="Dashboard PKL" />
 
-            <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-                {/* Header Section with Mode Switcher */}
-                <div className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <h1 className="text-2xl font-bold tracking-tight">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-4 md:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
                                 Dashboard PKL
                             </h1>
-                            {isWeekend ? (
-                                <Badge
-                                    variant="secondary"
-                                    className="gap-1.5 rounded-full px-2.5 py-1"
-                                >
-                                    <Clock className="size-3 text-amber-600 dark:text-amber-400" />{' '}
-                                    Akhir Pekan (Libur)
-                                </Badge>
-                            ) : (
-                                <Badge
-                                    variant="secondary"
-                                    className="gap-1.5 rounded-full px-2.5 py-1"
-                                >
-                                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />{' '}
-                                    Hari Kerja Efektif
-                                </Badge>
-                            )}
+                            <Badge
+                                variant="secondary"
+                                className="gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                            >
+                                {isWeekend ? (
+                                    <>
+                                        <Clock className="size-3 text-amber-600 dark:text-amber-400" />
+                                        Akhir Pekan
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="size-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
+                                        Hari Kerja
+                                    </>
+                                )}
+                            </Badge>
                         </div>
-                        <p className="mt-1.5 text-sm text-muted-foreground">
+                        <p className="mt-0.5 text-xs text-muted-foreground sm:text-[13px]">
                             <span className="font-medium text-foreground tabular-nums">
                                 {formattedDate}
-                            </span>{' '}
-                            <span aria-hidden="true">&bull;</span> Monitoring
-                            dan analitik kegiatan praktik kerja lapangan.
+                            </span>
+                            <span aria-hidden="true"> &bull; </span>
+                            <span className="hidden sm:inline">
+                                Monitoring dan analitik kegiatan praktik kerja
+                                lapangan.
+                            </span>
+                            <span className="sm:hidden">
+                                Monitoring &amp; analitik PKL.
+                            </span>
                         </p>
                     </div>
                 </div>
 
                 {scope !== null && (
-                    <div className="min-w-0 space-y-6">
+                    <div className="min-w-0 space-y-3 sm:space-y-4">
                         <DashboardTabList
                             tabs={dashboardTabs}
                             value={activeTab}
@@ -920,15 +952,15 @@ export default function Dashboard({
                 )}
 
                 {scope === null && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Belum ada akses dashboard</CardTitle>
-                            <CardDescription>
-                                Akun Anda belum diberi akses dashboard. Hubungi
-                                admin sekolah.
-                            </CardDescription>
-                        </CardHeader>
-                    </Card>
+                    <div className="rounded-xl bg-muted/40 p-4">
+                        <p className="text-sm font-semibold">
+                            Belum ada akses dashboard
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Akun Anda belum diberi akses dashboard. Hubungi
+                            admin sekolah.
+                        </p>
+                    </div>
                 )}
             </div>
 

@@ -13,13 +13,13 @@ A comprehensive **Vocational Internship Management System (PKL)** designed for I
 
 ## User Interface
 
-| Analytics Dashboard & Monitoring | Internship Placement Management |
-| :---: | :---: |
+|         Analytics Dashboard & Monitoring         |          Internship Placement Management           |
+| :----------------------------------------------: | :------------------------------------------------: |
 | ![Dashboard PKL](docs/screenshots/dashboard.png) | ![Penempatan PKL](docs/screenshots/penempatan.png) |
-| **Attendance Review & Leave Requests** | **Integrated Rubric Assessment** |
-| ![Review Absensi](docs/screenshots/absensi.png) | ![Penilaian PKL](docs/screenshots/penilaian.png) |
-| **Official Documents & Certificates** | **Activity Logs & Security Audits** |
-| ![Dokumen PKL](docs/screenshots/dokumen.png) | ![Audit Log](docs/screenshots/audit-logs.png) |
+|      **Attendance Review & Leave Requests**      |          **Integrated Rubric Assessment**          |
+| ![Review Absensi](docs/screenshots/absensi.png)  |  ![Penilaian PKL](docs/screenshots/penilaian.png)  |
+|      **Official Documents & Certificates**       |        **Activity Logs & Security Audits**         |
+|   ![Dokumen PKL](docs/screenshots/dokumen.png)   |   ![Audit Log](docs/screenshots/audit-logs.png)    |
 
 ## Features
 
@@ -39,12 +39,12 @@ A comprehensive **Vocational Internship Management System (PKL)** designed for I
 
 ## User Roles
 
-| Role | Primary Responsibilities |
-| --- | --- |
-| **Admin** | User administration, roles & permissions, master records, placements, final grade approvals, document issuance, and security audits |
-| **Teacher (Supervising Teacher)** | Placement review & approval, student progress tracking, attendance & journal validation, school-side assessments, and letter issuance |
-| **Industry Mentor (Field Supervisor)** | On-site daily attendance monitoring, journal feedback, and field performance evaluations |
-| **Student (Intern)** | Placement applications, geofenced GPS check-in/out, leave requests, and daily journal submissions |
+| Role                                   | Primary Responsibilities                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Admin**                              | User administration, roles & permissions, master records, placements, final grade approvals, document issuance, and security audits   |
+| **Teacher (Supervising Teacher)**      | Placement review & approval, student progress tracking, attendance & journal validation, school-side assessments, and letter issuance |
+| **Industry Mentor (Field Supervisor)** | On-site daily attendance monitoring, journal feedback, and field performance evaluations                                              |
+| **Student (Intern)**                   | Placement applications, geofenced GPS check-in/out, leave requests, and daily journal submissions                                     |
 
 ## Tech Stack
 

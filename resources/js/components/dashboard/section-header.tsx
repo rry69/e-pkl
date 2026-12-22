@@ -22,11 +22,11 @@ export default function SectionHeader({
             )}
         >
             <div className="min-w-0">
-                <h2 className="text-xl leading-tight font-semibold tracking-tight text-foreground">
+                <h2 className="text-base leading-tight font-semibold tracking-tight text-foreground sm:text-lg">
                     {title}
                 </h2>
                 {description ? (
-                    <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
+                    <p className="mt-1 max-w-[68ch] text-xs leading-relaxed text-muted-foreground sm:text-sm">
                         {description}
                     </p>
                 ) : null}

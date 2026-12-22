@@ -13,13 +13,13 @@ Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola pesert
 
 ## Tampilan Antarmuka
 
-| Dashboard Analitik & Monitoring | Manajemen Penempatan PKL |
-| :---: | :---: |
+|         Dashboard Analitik & Monitoring          |              Manajemen Penempatan PKL              |
+| :----------------------------------------------: | :------------------------------------------------: |
 | ![Dashboard PKL](docs/screenshots/dashboard.png) | ![Penempatan PKL](docs/screenshots/penempatan.png) |
-| **Review Absensi & Pengajuan Izin** | **Penilaian Rubrik Terpadu** |
-| ![Review Absensi](docs/screenshots/absensi.png) | ![Penilaian PKL](docs/screenshots/penilaian.png) |
-| **Penerbitan Dokumen Resmi & Sertifikat** | **Log Aktivitas & Audit Keamanan** |
-| ![Dokumen PKL](docs/screenshots/dokumen.png) | ![Audit Log](docs/screenshots/audit-logs.png) |
+|       **Review Absensi & Pengajuan Izin**        |            **Penilaian Rubrik Terpadu**            |
+| ![Review Absensi](docs/screenshots/absensi.png)  |  ![Penilaian PKL](docs/screenshots/penilaian.png)  |
+|    **Penerbitan Dokumen Resmi & Sertifikat**     |         **Log Aktivitas & Audit Keamanan**         |
+|   ![Dokumen PKL](docs/screenshots/dokumen.png)   |   ![Audit Log](docs/screenshots/audit-logs.png)    |
 
 ## Fitur
 
@@ -39,12 +39,12 @@ Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola pesert
 
 ## Peran Pengguna
 
-| Peran | Tanggung Jawab Utama |
-| --- | --- |
-| **Admin** | Kelola pengguna, peran, data master, penempatan, penilaian, dokumen, dan audit log |
-| **Guru** | Setujui penempatan, monitoring, review absensi & jurnal, penilaian sekolah, terbitkan dokumen |
-| **Pembimbing Lapangan** | Monitoring peserta, komentar jurnal, penilaian lapangan |
-| **Peserta** | Ajukan penempatan, absensi GPS, ajukan izin, isi jurnal harian |
+| Peran                   | Tanggung Jawab Utama                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| **Admin**               | Kelola pengguna, peran, data master, penempatan, penilaian, dokumen, dan audit log            |
+| **Guru**                | Setujui penempatan, monitoring, review absensi & jurnal, penilaian sekolah, terbitkan dokumen |
+| **Pembimbing Lapangan** | Monitoring peserta, komentar jurnal, penilaian lapangan                                       |
+| **Peserta**             | Ajukan penempatan, absensi GPS, ajukan izin, isi jurnal harian                                |
 
 ## Teknologi
 

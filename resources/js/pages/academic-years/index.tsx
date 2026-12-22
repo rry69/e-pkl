@@ -5,6 +5,7 @@ import {
     Archive,
     ArchiveRestore,
     Calendar,
+    Check,
     Loader2,
     Lock,
     Pencil,
@@ -225,17 +226,23 @@ export default function AcademicYearsIndex({
                     </div>
 
                     {can.manage && (
-                        <Button
-                            onClick={openCreateDialog}
-                            size="sm"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Tahun Ajaran
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={openCreateDialog}
+                                    size="icon"
+                                    className="size-8"
+                                    aria-label="Tambah Tahun Ajaran"
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tambah Tahun Ajaran</TooltipContent>
+                        </Tooltip>
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
                     <KpiStatCard
                         label="Total Tahun Ajaran"
                         tip={`Total seluruh tahun ajaran yang terdaftar di sistem. Saat ini ada ${academicYears.length} tahun ajaran: ${activeCount} sedang berjalan dan ${archivedCount} sudah diarsipkan. Grafik garis di bawah: satu titik untuk setiap tahun ajaran sesuai urutan di tabel, dan tinggi titik menunjukkan penempatan berstatus Diajukan atau Aktif pada tahun ajaran tersebut.`}
@@ -304,8 +311,8 @@ export default function AcademicYearsIndex({
                 </div>
 
                 {can.manage && (
-                    <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3">
-                        <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 px-4 py-3">
+                        <div className="min-w-0 space-y-0.5">
                             <Label
                                 htmlFor="auto_deactivate"
                                 className="cursor-pointer text-sm font-medium"
@@ -320,16 +327,18 @@ export default function AcademicYearsIndex({
                                 manual terlebih dulu.
                             </p>
                         </div>
-                        <SmoothSwitch
-                            id="auto_deactivate"
-                            checked={settings.auto_deactivate}
-                            onCheckedChange={handleAutoDeactivate}
-                        />
+                        <div className="shrink-0">
+                            <SmoothSwitch
+                                id="auto_deactivate"
+                                checked={settings.auto_deactivate}
+                                onCheckedChange={handleAutoDeactivate}
+                            />
+                        </div>
                     </div>
                 )}
 
                 <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
                             {query.trim() ? (
                                 <span>
@@ -387,9 +396,9 @@ export default function AcademicYearsIndex({
                         </div>
                     </div>
 
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                    <Table className="max-lg:block">
+                        <TableHeader className="max-lg:hidden">
+                            <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
                                 <TableHead className="pl-4">
                                     Tahun Ajaran
                                 </TableHead>
@@ -403,12 +412,12 @@ export default function AcademicYearsIndex({
                                 )}
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody className="max-lg:block">
                             {academicYears.length === 0 ? (
-                                <TableRow>
+                                <TableRow className="border-b-0 max-lg:block">
                                     <TableCell
                                         colSpan={can.manage ? 5 : 4}
-                                        className="px-4 py-2"
+                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
                                     >
                                         <Empty className="gap-3 p-6 md:p-6">
                                             <EmptyHeader>
@@ -427,25 +436,33 @@ export default function AcademicYearsIndex({
                                             </EmptyHeader>
                                             {can.manage && (
                                                 <EmptyContent>
-                                                    <Button
-                                                        size="sm"
-                                                        onClick={
-                                                            openCreateDialog
-                                                        }
-                                                    >
-                                                        <Plus className="size-4" />
-                                                        Tambah Tahun Ajaran
-                                                    </Button>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button
+                                                                size="icon"
+                                                                className="size-8"
+                                                                onClick={
+                                                                    openCreateDialog
+                                                                }
+                                                                aria-label="Tambah Tahun Ajaran"
+                                                            >
+                                                                <Plus className="size-4" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            Tambah Tahun Ajaran
+                                                        </TooltipContent>
+                                                    </Tooltip>
                                                 </EmptyContent>
                                             )}
                                         </Empty>
                                     </TableCell>
                                 </TableRow>
                             ) : filtered.length === 0 ? (
-                                <TableRow>
+                                <TableRow className="border-b-0 max-lg:block">
                                     <TableCell
                                         colSpan={can.manage ? 5 : 4}
-                                        className="px-4 py-2"
+                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
                                     >
                                         <Empty className="gap-3 p-6 md:p-6">
                                             <EmptyHeader>
@@ -478,11 +495,14 @@ export default function AcademicYearsIndex({
                                     const isReferenced =
                                         year.students_count > 0;
                                     return (
-                                        <TableRow key={year.id} className="transition-colors hover:bg-muted/30">
-                                            <TableCell className="pl-4">
+                                        <TableRow
+                                            key={year.id}
+                                            className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
+                                        >
+                                            <TableCell className="py-3 pl-4 max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
                                                 <span
                                                     className={
-                                                        'block max-w-[200px] truncate font-medium' +
+                                                        'block max-w-[200px] truncate font-medium max-lg:max-w-none max-lg:break-words max-lg:whitespace-normal' +
                                                         (year.archived_at
                                                             ? ' text-muted-foreground'
                                                             : '')
@@ -492,40 +512,58 @@ export default function AcademicYearsIndex({
                                                     {year.name}
                                                 </span>
                                             </TableCell>
-                                            <TableCell>
-                                                {formatDate(year.start_date)} —{' '}
-                                                {formatDate(year.end_date)}
-                                            </TableCell>
-                                            <TableCell>
-                                                <StatusBadge
-                                                    status={
-                                                        year.archived_at
-                                                            ? 'warning'
-                                                            : year.is_active
-                                                              ? 'active'
-                                                              : 'inactive'
-                                                    }
-                                                    label={
-                                                        year.archived_at
-                                                            ? 'Arsip'
-                                                            : year.is_active
-                                                              ? 'Aktif'
-                                                              : 'Nonaktif'
-                                                    }
-                                                    showDot={false}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <span className="tabular-nums">
-                                                    {year.students_count}
-                                                </span>{' '}
-                                                <span className="text-xs text-muted-foreground">
-                                                    siswa
+                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                    Periode
                                                 </span>
+                                                <div className="min-w-0">
+                                                    {formatDate(
+                                                        year.start_date,
+                                                    )}{' '}
+                                                    —{' '}
+                                                    {formatDate(year.end_date)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                    Status
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <StatusBadge
+                                                        status={
+                                                            year.archived_at
+                                                                ? 'warning'
+                                                                : year.is_active
+                                                                  ? 'active'
+                                                                  : 'inactive'
+                                                        }
+                                                        label={
+                                                            year.archived_at
+                                                                ? 'Arsip'
+                                                                : year.is_active
+                                                                  ? 'Aktif'
+                                                                  : 'Nonaktif'
+                                                        }
+                                                        showDot={false}
+                                                    />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                    Jumlah siswa
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <span className="tabular-nums">
+                                                        {year.students_count}
+                                                    </span>{' '}
+                                                    <span className="text-xs text-muted-foreground">
+                                                        siswa
+                                                    </span>
+                                                </div>
                                             </TableCell>
                                             {can.manage && (
-                                                <TableCell className="pr-4 text-right">
-                                                    <div className="flex items-center justify-end gap-1">
+                                                <TableCell className="py-3 pr-4 text-right max-lg:mt-3 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-2 max-lg:px-0 max-lg:pt-0 max-lg:pb-0 max-lg:text-left">
+                                                    <div className="flex flex-wrap items-center justify-end gap-1 max-lg:justify-start">
                                                         {year.archived_at ? (
                                                             <span
                                                                 className="inline-flex"
@@ -726,7 +764,7 @@ export default function AcademicYearsIndex({
                                 <InputError message={form.errors.name} />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="start_date">
                                         Tanggal Mulai
@@ -777,7 +815,7 @@ export default function AcademicYearsIndex({
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-muted/30 px-3 py-2.5">
+                            <div className="flex items-center justify-between gap-4 rounded-md bg-muted/40 px-3 py-2.5">
                                 <div className="space-y-0.5">
                                     <Label
                                         htmlFor="is_active"
@@ -801,29 +839,48 @@ export default function AcademicYearsIndex({
                             <InputError message={form.errors.is_active} />
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setDialogOpen(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                size="sm"
-                                disabled={form.processing}
-                            >
-                                {form.processing ? (
-                                    <>
-                                        <Loader2 className="size-4 animate-spin" />
-                                        Menyimpan...
-                                    </>
-                                ) : (
-                                    'Simpan'
-                                )}
-                            </Button>
+                        <DialogFooter className="flex-row justify-end gap-2">
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        className="size-8"
+                                        onClick={() => setDialogOpen(false)}
+                                        aria-label="Batal"
+                                    >
+                                        <X className="size-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Batal</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="submit"
+                                        size="icon"
+                                        className="size-8"
+                                        disabled={form.processing}
+                                        aria-label={
+                                            form.processing
+                                                ? 'Menyimpan...'
+                                                : 'Simpan'
+                                        }
+                                    >
+                                        {form.processing ? (
+                                            <Loader2 className="size-4 animate-spin" />
+                                        ) : (
+                                            <Check className="size-4" />
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    {form.processing
+                                        ? 'Menyimpan...'
+                                        : 'Simpan'}
+                                </TooltipContent>
+                            </Tooltip>
                         </DialogFooter>
                     </form>
                 </DialogContent>

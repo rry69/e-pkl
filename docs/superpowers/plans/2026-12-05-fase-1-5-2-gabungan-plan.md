@@ -63,11 +63,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 1: Baseline, permission, dan pengaturan operasional
 
 **Files:**
+
 - Create: migration settings operasional bila key belum didukung oleh `Setting`.
 - Modify: `app/Models/Setting.php`, settings controller/request/page, `config/pkl.php` consumer, permission enum/seeder, routes.
 - Test: `tests/Feature/AdminSettingTest.php`, `tests/Feature/DomainPermissionTest.php`, `tests/Feature/AttendanceManagementTest.php`.
 
 **Interfaces:**
+
 - Produces settings ter-resolve untuk `work_days`, `work_start`, `work_end`, `late_grace_minutes`, `max_accuracy_m`, default radius, dan daftar holidays.
 - Existing attendance/journal/monitoring code membaca resolver yang sama; tidak boleh ada aturan kalender kedua.
 
@@ -82,11 +84,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 2: Notifikasi in-app dan pengingat
 
 **Files:**
+
 - Create: migration/table notification jika Laravel database notifications belum tersedia, notification classes, controller, request bila perlu, page/component, scheduler command.
 - Modify: `app/Models/User.php`, dashboard/sidebar, routes, permission seeder.
 - Test: `tests/Feature/NotificationManagementTest.php`, tests pada approval/validation controllers.
 
 **Interfaces:**
+
 - Notification payload minimal: `type`, `title`, `body`, `url`, `read_at`, `created_at`, dan source ID bila aman.
 - Endpoint: daftar terpaginated, mark one read, mark all read; semua endpoint scoped ke user login.
 
@@ -100,11 +104,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 3: Ekspor absensi dan jurnal
 
 **Files:**
+
 - Create: `app/Exports/*Attendance*`, `app/Exports/*Journal*`, export controller/request, export page/component, routes.
 - Modify: permission enum/seeder and sidebar.
 - Test: `tests/Feature/ExportManagementTest.php`, export unit tests if query mapping is non-trivial.
 
 **Interfaces:**
+
 - Filter contract: academic year/period, date range, class, major, place, student, status; optional filters must not widen authorization scope.
 - Workbook contains separate worksheets for attendance and journal when both are requested; empty result returns a clear UI response, not a misleading blank file.
 
@@ -118,11 +124,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 4: Target jurnal dan progres
 
 **Files:**
+
 - Create: `journal_targets` migration/model/factory/request/controller, progress support/helper, routes/page components.
 - Modify: journal index/review, dashboard, placement/year models if relations are required, permission enum/seeder.
 - Test: `tests/Feature/JournalTargetTest.php`, `tests/Feature/DashboardTest.php`, `tests/Feature/JournalManagementTest.php`.
 
 **Interfaces:**
+
 - Target belongs to a placement; default may be initialized from active-year setting but stored per placement so existing placements remain stable.
 - Progress result returns `target`, `validated_count`, `percentage` capped at 100 for display, and `remaining`; raw count remains available.
 
@@ -136,11 +144,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 5: Penilaian berbobot
 
 **Files:**
+
 - Create: assessment/aspect migrations, models, enums, factories, requests, policy/support calculator, controllers, routes, pages, audit model/table if no reusable audit exists.
 - Modify: `Placement`, dashboard, permission enum/seeder, PRD permission documentation.
 - Test: `tests/Feature/AssessmentManagementTest.php`, `tests/Unit/AssessmentCalculatorTest.php`.
 
 **Interfaces:**
+
 - Store separate field and school components per placement; aspects have name, score, weight, and evaluator.
 - Calculator accepts component scores and component weights, validates total weight 100, and returns raw weighted result plus display-rounded result. Default is field 60, school 40.
 - Field evaluator is assigned `supervisor_id`; school evaluator is assigned `teacher_id`; admin can manage all.
@@ -155,11 +165,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 6: Dokumen PDF, gated by official templates
 
 **Files:**
+
 - First create: template contract/spec document under `docs/superpowers/specs/` and test fixtures only after school supplies templates.
 - Then create: documents migration/model/factory, number generator, policy, PDF views, controller/routes/pages, and audit records.
 - Test: `tests/Feature/DocumentManagementTest.php`, PDF rendering smoke test.
 
 **Interfaces:**
+
 - Document types: introduction letter, completion letter, certificate. Each stores type, placement/student, unique document number, rendered file path, issuer, issued timestamp, and source-data snapshot/version.
 - Generation is on demand or explicit issue action; download is authorized and reissue creates a traceable new version rather than silently replacing history.
 
@@ -173,11 +185,13 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 7: Laporan lanjutan dan arsip tahunan
 
 **Files:**
+
 - Create: report query/controller/export/page components, archive policy/actions, indexes/migration only when query evidence requires them.
 - Modify: academic-year and placement views, sidebar, permission enum/seeder, export integration.
 - Test: `tests/Feature/ReportArchiveTest.php`, query/performance tests for representative 500-student fixtures.
 
 **Interfaces:**
+
 - Reports filter by academic year, class, major, place, teacher, supervisor, placement status, attendance totals, validated journal totals, and assessment result.
 - Archived year is read-only by default; current admin may explicitly reopen/close only through a protected action with audit record.
 
@@ -191,6 +205,7 @@ Setiap task selesai dengan test terarah, test suite terkait, `vendor/bin/pint --
 ### Task 8: Documentation, browser verification, and release gate
 
 **Files:**
+
 - Modify: `README.md`, `docs/PRD-e-PKL.md`, `docs/PERMISSIONS.md`, `docs/PANDUAN-PENGUJIAN.md`.
 - Create: `database/seeders/ManualTestSeeder.php` and its feature test; deployment and backup/recovery notes if absent, live-test checklist, and release notes.
 - Build: `public/build` after all frontend changes.

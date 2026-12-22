@@ -38,7 +38,9 @@ export default function StudentsCreate({
         nis: '',
         gender: 'L',
         phone: '',
-        academic_year_id: defaultAcademicYearId ? String(defaultAcademicYearId) : '',
+        academic_year_id: defaultAcademicYearId
+            ? String(defaultAcademicYearId)
+            : '',
         classroom_id: '',
         major_id: '',
         is_active: true,
@@ -53,7 +55,7 @@ export default function StudentsCreate({
         <>
             <Head title="Tambah Peserta PKL" />
 
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-4xl mx-auto w-full">
+            <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <Button asChild variant="ghost" size="icon">
@@ -62,9 +64,12 @@ export default function StudentsCreate({
                             </Link>
                         </Button>
                         <div>
-                            <h1 className="text-2xl font-bold tracking-tight">Tambah Peserta PKL</h1>
+                            <h1 className="text-2xl font-bold tracking-tight">
+                                Tambah Peserta PKL
+                            </h1>
                             <p className="text-sm text-muted-foreground">
-                                Akun pengguna login akan digenerate otomatis menggunakan NISN.
+                                Akun pengguna login akan digenerate otomatis
+                                menggunakan NISN.
                             </p>
                         </div>
                     </div>
@@ -73,23 +78,26 @@ export default function StudentsCreate({
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-xs">
                         <div className="border-b border-border pb-4">
-                            <h2 className="text-lg font-semibold flex items-center gap-2">
+                            <h2 className="flex items-center gap-2 text-lg font-semibold">
                                 <UserPlus className="size-5 text-primary" />
                                 Informasi Pribadi & Akun
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                NISN akan digunakan sebagai username default untuk login siswa.
+                                NISN akan digunakan sebagai username default
+                                untuk login siswa.
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="name">Nama Lengkap *</Label>
                                 <Input
                                     id="name"
                                     placeholder="Contoh: Muhammad Farhan"
                                     value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('name', e.target.value)
+                                    }
                                     required
                                 />
                                 <InputError message={form.errors.name} />
@@ -101,7 +109,9 @@ export default function StudentsCreate({
                                     id="nisn"
                                     placeholder="Contoh: 0051234567"
                                     value={form.data.nisn}
-                                    onChange={(e) => form.setData('nisn', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('nisn', e.target.value)
+                                    }
                                     required
                                 />
                                 <InputError message={form.errors.nisn} />
@@ -113,7 +123,9 @@ export default function StudentsCreate({
                                     id="nis"
                                     placeholder="Contoh: 21221004"
                                     value={form.data.nis}
-                                    onChange={(e) => form.setData('nis', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('nis', e.target.value)
+                                    }
                                 />
                                 <InputError message={form.errors.nis} />
                             </div>
@@ -122,88 +134,122 @@ export default function StudentsCreate({
                                 <Label htmlFor="gender">Jenis Kelamin *</Label>
                                 <Select
                                     value={form.data.gender}
-                                    onValueChange={(val: 'L' | 'P') => form.setData('gender', val)}
+                                    onValueChange={(val: 'L' | 'P') =>
+                                        form.setData('gender', val)
+                                    }
                                 >
                                     <SelectTrigger id="gender">
                                         <SelectValue placeholder="Pilih Jenis Kelamin" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="L">Laki-laki</SelectItem>
-                                        <SelectItem value="P">Perempuan</SelectItem>
+                                        <SelectItem value="L">
+                                            Laki-laki
+                                        </SelectItem>
+                                        <SelectItem value="P">
+                                            Perempuan
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <InputError message={form.errors.gender} />
                             </div>
 
                             <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="phone">No. Handphone / WhatsApp (Opsional)</Label>
+                                <Label htmlFor="phone">
+                                    No. Handphone / WhatsApp (Opsional)
+                                </Label>
                                 <Input
                                     id="phone"
                                     placeholder="Contoh: 081234567890"
                                     value={form.data.phone}
-                                    onChange={(e) => form.setData('phone', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('phone', e.target.value)
+                                    }
                                 />
                                 <InputError message={form.errors.phone} />
                             </div>
                         </div>
 
                         <div className="border-b border-border pt-4 pb-2">
-                            <h2 className="text-base font-semibold">Penempatan Akademik</h2>
+                            <h2 className="text-base font-semibold">
+                                Penempatan Akademik
+                            </h2>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <div className="space-y-2">
-                                <Label htmlFor="academic_year_id">Tahun Ajaran *</Label>
+                                <Label htmlFor="academic_year_id">
+                                    Tahun Ajaran *
+                                </Label>
                                 <Select
                                     value={form.data.academic_year_id}
-                                    onValueChange={(val) => form.setData('academic_year_id', val)}
+                                    onValueChange={(val) =>
+                                        form.setData('academic_year_id', val)
+                                    }
                                 >
                                     <SelectTrigger id="academic_year_id">
                                         <SelectValue placeholder="Pilih Tahun Ajaran" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {academicYears.map((ay) => (
-                                            <SelectItem key={ay.id} value={String(ay.id)}>
-                                                {ay.name} {ay.is_active ? '(Aktif)' : ''}
+                                            <SelectItem
+                                                key={ay.id}
+                                                value={String(ay.id)}
+                                            >
+                                                {ay.name}{' '}
+                                                {ay.is_active ? '(Aktif)' : ''}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <InputError message={form.errors.academic_year_id} />
+                                <InputError
+                                    message={form.errors.academic_year_id}
+                                />
                             </div>
 
                             <div className="space-y-2">
                                 <Label htmlFor="classroom_id">Kelas *</Label>
                                 <Select
                                     value={form.data.classroom_id}
-                                    onValueChange={(val) => form.setData('classroom_id', val)}
+                                    onValueChange={(val) =>
+                                        form.setData('classroom_id', val)
+                                    }
                                 >
                                     <SelectTrigger id="classroom_id">
                                         <SelectValue placeholder="Pilih Kelas" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {classrooms.map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>
+                                            <SelectItem
+                                                key={c.id}
+                                                value={String(c.id)}
+                                            >
                                                 {c.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <InputError message={form.errors.classroom_id} />
+                                <InputError
+                                    message={form.errors.classroom_id}
+                                />
                             </div>
 
                             <div className="space-y-2">
                                 <Label htmlFor="major_id">Jurusan *</Label>
                                 <Select
                                     value={form.data.major_id}
-                                    onValueChange={(val) => form.setData('major_id', val)}
+                                    onValueChange={(val) =>
+                                        form.setData('major_id', val)
+                                    }
                                 >
                                     <SelectTrigger id="major_id">
                                         <SelectValue placeholder="Pilih Jurusan" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {majors.map((m) => (
-                                            <SelectItem key={m.id} value={String(m.id)}>
+                                            <SelectItem
+                                                key={m.id}
+                                                value={String(m.id)}
+                                            >
                                                 {m.name}
                                             </SelectItem>
                                         ))}
@@ -215,17 +261,23 @@ export default function StudentsCreate({
 
                         <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-4">
                             <div>
-                                <Label htmlFor="is_active" className="cursor-pointer font-medium">
+                                <Label
+                                    htmlFor="is_active"
+                                    className="cursor-pointer font-medium"
+                                >
                                     Status Akun Aktif
                                 </Label>
                                 <p className="text-xs text-muted-foreground">
-                                    Akun yang aktif dapat login ke sistem untuk mengisi jurnal dan absensi.
+                                    Akun yang aktif dapat login ke sistem untuk
+                                    mengisi jurnal dan absensi.
                                 </p>
                             </div>
                             <SmoothSwitch
                                 id="is_active"
                                 checked={form.data.is_active}
-                                onCheckedChange={(checked) => form.setData('is_active', checked)}
+                                onCheckedChange={(checked) =>
+                                    form.setData('is_active', checked)
+                                }
                             />
                         </div>
                     </div>
@@ -234,9 +286,15 @@ export default function StudentsCreate({
                         <Button asChild variant="outline">
                             <Link href="/students">Batal</Link>
                         </Button>
-                        <Button type="submit" disabled={form.processing} className="gap-2">
+                        <Button
+                            type="submit"
+                            disabled={form.processing}
+                            className="gap-2"
+                        >
                             <Save className="size-4" />
-                            {form.processing ? 'Menyimpan...' : 'Simpan Peserta'}
+                            {form.processing
+                                ? 'Menyimpan...'
+                                : 'Simpan Peserta'}
                         </Button>
                     </div>
                 </form>

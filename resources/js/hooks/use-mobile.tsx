@@ -1,27 +1,38 @@
 import { useSyncExternalStore } from 'react';
 
 const MOBILE_BREAKPOINT = 768;
+// Sidebar switches to the off-canvas drawer below the desktop breakpoint.
+const SIDEBAR_DRAWER_BREAKPOINT = 1280;
+// Data tables switch to stacked cards below the desktop layout.
+const COMPACT_BREAKPOINT = 1024;
 
-const mql =
-    typeof window === 'undefined'
-        ? undefined
-        : window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+function createMediaQuery(query: string) {
+    const mql =
+        typeof window === 'undefined' ? undefined : window.matchMedia(query);
 
-function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
-    if (!mql) {
-        return () => {};
-    }
+    return {
+        subscribe(callback: () => void) {
+            if (!mql) {
+                return () => {};
+            }
 
-    mql.addEventListener('change', callback);
+            mql.addEventListener('change', callback);
 
-    return () => {
-        mql.removeEventListener('change', callback);
+            return () => {
+                mql.removeEventListener('change', callback);
+            };
+        },
+        getSnapshot: (): boolean => mql?.matches ?? false,
     };
 }
 
-function isSmallerThanBreakpoint(): boolean {
-    return mql?.matches ?? false;
-}
+const mobileQuery = createMediaQuery(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+const sidebarDrawerQuery = createMediaQuery(
+    `(max-width: ${SIDEBAR_DRAWER_BREAKPOINT - 1}px)`,
+);
+const compactQuery = createMediaQuery(
+    `(max-width: ${COMPACT_BREAKPOINT - 1}px)`,
+);
 
 function getServerSnapshot(): boolean {
     return false;
@@ -29,8 +40,24 @@ function getServerSnapshot(): boolean {
 
 export function useIsMobile(): boolean {
     return useSyncExternalStore(
-        mediaQueryListener,
-        isSmallerThanBreakpoint,
+        mobileQuery.subscribe,
+        mobileQuery.getSnapshot,
+        getServerSnapshot,
+    );
+}
+
+export function useIsSidebarDrawer(): boolean {
+    return useSyncExternalStore(
+        sidebarDrawerQuery.subscribe,
+        sidebarDrawerQuery.getSnapshot,
+        getServerSnapshot,
+    );
+}
+
+export function useIsCompact(): boolean {
+    return useSyncExternalStore(
+        compactQuery.subscribe,
+        compactQuery.getSnapshot,
         getServerSnapshot,
     );
 }

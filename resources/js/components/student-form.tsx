@@ -105,7 +105,9 @@ export function StudentForm({
                     <Label htmlFor="gender">Jenis Kelamin *</Label>
                     <Select
                         value={form.data.gender}
-                        onValueChange={(val: 'L' | 'P') => form.setData('gender', val)}
+                        onValueChange={(val: 'L' | 'P') =>
+                            form.setData('gender', val)
+                        }
                     >
                         <SelectTrigger id="gender">
                             <SelectValue placeholder="Pilih Jenis Kelamin" />
@@ -119,7 +121,9 @@ export function StudentForm({
                 </div>
 
                 <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="phone">No. Handphone / WhatsApp (Opsional)</Label>
+                    <Label htmlFor="phone">
+                        No. Handphone / WhatsApp (Opsional)
+                    </Label>
                     <Input
                         id="phone"
                         value={form.data.phone}
@@ -134,7 +138,9 @@ export function StudentForm({
                     <Label htmlFor="academic_year_id">Tahun Ajaran *</Label>
                     <Select
                         value={form.data.academic_year_id}
-                        onValueChange={(val) => form.setData('academic_year_id', val)}
+                        onValueChange={(val) =>
+                            form.setData('academic_year_id', val)
+                        }
                     >
                         <SelectTrigger id="academic_year_id">
                             <SelectValue placeholder="Pilih Tahun Ajaran" />
@@ -154,7 +160,9 @@ export function StudentForm({
                     <Label htmlFor="classroom_id">Kelas *</Label>
                     <Select
                         value={form.data.classroom_id}
-                        onValueChange={(val) => form.setData('classroom_id', val)}
+                        onValueChange={(val) =>
+                            form.setData('classroom_id', val)
+                        }
                     >
                         <SelectTrigger id="classroom_id">
                             <SelectValue placeholder="Pilih Kelas" />
@@ -162,7 +170,8 @@ export function StudentForm({
                         <SelectContent>
                             {classrooms.map((c) => (
                                 <SelectItem key={c.id} value={String(c.id)}>
-                                    {c.name} {c.is_active === false ? '(Nonaktif)' : ''}
+                                    {c.name}{' '}
+                                    {c.is_active === false ? '(Nonaktif)' : ''}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -182,7 +191,8 @@ export function StudentForm({
                         <SelectContent>
                             {majors.map((m) => (
                                 <SelectItem key={m.id} value={String(m.id)}>
-                                    {m.name} {m.is_active === false ? '(Nonaktif)' : ''}
+                                    {m.name}{' '}
+                                    {m.is_active === false ? '(Nonaktif)' : ''}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -193,7 +203,10 @@ export function StudentForm({
 
             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-4">
                 <div>
-                    <Label htmlFor="is_active" className="cursor-pointer font-medium">
+                    <Label
+                        htmlFor="is_active"
+                        className="cursor-pointer font-medium"
+                    >
                         Status Akun Aktif
                     </Label>
                     <p className="text-xs text-muted-foreground">
@@ -203,7 +216,9 @@ export function StudentForm({
                 <SmoothSwitch
                     id="is_active"
                     checked={form.data.is_active}
-                    onCheckedChange={(checked) => form.setData('is_active', checked)}
+                    onCheckedChange={(checked) =>
+                        form.setData('is_active', checked)
+                    }
                 />
             </div>
 
@@ -217,7 +232,11 @@ export function StudentForm({
                         <Link href="/students">Batal</Link>
                     </Button>
                 )}
-                <Button type="submit" disabled={form.processing} className="gap-2">
+                <Button
+                    type="submit"
+                    disabled={form.processing}
+                    className="gap-2"
+                >
                     <Save className="size-4" />
                     {form.processing ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </Button>

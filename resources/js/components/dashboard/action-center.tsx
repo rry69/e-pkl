@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { ArrowUpRight } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import Counter from '@/components/animata/text/counter';
@@ -15,6 +16,11 @@ import {
 } from '@/components/ui/empty';
 import SectionHeader from '@/components/dashboard/section-header';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 export type ActionItem = {
     key: string;
     label: string;
@@ -134,7 +140,9 @@ export default function ActionCenter({
     if (tinggi > 0) {
         summaryParts.push(
             <span key="tinggi">
-                <strong className="font-bold text-foreground">{tinggi}</strong>{' '}
+                <strong className="font-semibold text-foreground">
+                    {tinggi}
+                </strong>{' '}
                 {own
                     ? 'perlu Anda selesaikan sekarang'
                     : 'perlu ditangani sekarang'}
@@ -144,7 +152,9 @@ export default function ActionCenter({
     if (sedang > 0) {
         summaryParts.push(
             <span key="sedang">
-                <strong className="font-bold text-foreground">{sedang}</strong>{' '}
+                <strong className="font-semibold text-foreground">
+                    {sedang}
+                </strong>{' '}
                 {own ? 'masih menunggu giliran Anda' : 'menunggu giliran'}
             </span>,
         );
@@ -152,7 +162,9 @@ export default function ActionCenter({
     if (rendah > 0) {
         summaryParts.push(
             <span key="rendah">
-                <strong className="font-bold text-foreground">{rendah}</strong>{' '}
+                <strong className="font-semibold text-foreground">
+                    {rendah}
+                </strong>{' '}
                 prioritas rendah
             </span>,
         );
@@ -177,8 +189,8 @@ export default function ActionCenter({
     }));
 
     return (
-        <Card id="action-center" className="gap-3 py-5">
-            <CardHeader className="px-4 sm:px-6">
+        <Card id="action-center" className="gap-2 py-3 sm:py-4">
+            <CardHeader className="px-3 sm:px-4">
                 <SectionHeader
                     title={own ? 'Kewajiban Saya' : 'Pusat Tindakan'}
                     description={
@@ -203,19 +215,19 @@ export default function ActionCenter({
                             <div className="shrink-0">
                                 <div
                                     aria-hidden="true"
-                                    className="flex items-baseline gap-2.5 md:block md:text-right"
+                                    className="flex items-baseline gap-2 md:block md:text-right"
                                 >
-                                    <span className="block text-[42px] leading-[0.95] font-extrabold tracking-tight tabular-nums md:text-[52px]">
+                                    <span className="block text-xl leading-none font-bold tracking-tight tabular-nums sm:text-2xl">
                                         {reduceMotion ? (
                                             total
                                         ) : (
                                             <Counter
                                                 targetValue={total}
-                                                className="text-[42px] leading-[0.95] font-extrabold tracking-tight md:text-[52px]"
+                                                className="text-xl leading-none font-bold tracking-tight sm:text-2xl"
                                             />
                                         )}
                                     </span>
-                                    <span className="block text-[12.5px] font-semibold text-muted-foreground md:mt-1.5">
+                                    <span className="block text-[11px] font-semibold text-muted-foreground md:mt-1">
                                         {totalLabel}
                                     </span>
                                 </div>
@@ -227,9 +239,9 @@ export default function ActionCenter({
                     }
                 />
             </CardHeader>
-            <CardContent className="px-4 sm:px-6">
+            <CardContent className="px-3 sm:px-4">
                 {showTabs && (
-                    <div className="mb-4">
+                    <div className="mb-3">
                         <DashboardSegmentedToggle<'ringkasan' | 'daftar'>
                             ariaLabel={`Bagian ${own ? 'Kewajiban Saya' : 'Pusat Tindakan'}`}
                             value={activeTab}
@@ -244,7 +256,7 @@ export default function ActionCenter({
                 )}
 
                 {!hasItems ? (
-                    <Empty className="border px-5 py-6 md:p-6">
+                    <Empty className="px-3 py-4 md:p-5">
                         <EmptyHeader className="max-w-none items-start gap-1 text-left">
                             <EmptyTitle className="text-sm font-medium text-foreground">
                                 Tidak ada tindakan tertunda
@@ -272,12 +284,12 @@ export default function ActionCenter({
                                     className={tabPanelClass}
                                 >
                                     {rings.length > 0 && (
-                                        <div className="mt-2">
+                                        <div className="mt-1">
                                             <AppleActivityCard
                                                 title="Komposisi prioritas"
                                                 titleAs="h3"
                                                 activities={rings}
-                                                className="w-full max-w-none border-0 bg-transparent p-4 shadow-none sm:p-6"
+                                                className="w-full max-w-none border-0 bg-transparent p-2 shadow-none sm:p-4"
                                             />
                                         </div>
                                     )}
@@ -288,85 +300,107 @@ export default function ActionCenter({
                                     id="action-center-panel-daftar"
                                     className={tabPanelClass}
                                 >
-                        {groups.map((group) => {
-                            const meta = priorityMeta[group.priority];
-                            const groupTotal = group.items.reduce(
-                                (sum, item) => sum + item.count,
-                                0,
-                            );
+                                    {groups.map((group) => {
+                                        const meta =
+                                            priorityMeta[group.priority];
+                                        const groupTotal = group.items.reduce(
+                                            (sum, item) => sum + item.count,
+                                            0,
+                                        );
 
-                            return (
-                                <section
-                                    key={group.priority}
-                                    aria-label={meta.name}
-                                    className="mt-7"
-                                >
-                                    <div className="mb-0.5 flex items-baseline justify-between gap-4">
-                                        <p
-                                            className={`text-[13px] font-semibold ${meta.nameClass}`}
-                                        >
-                                            {meta.name}
-                                            {meta.hint && (
-                                                <span className="hidden font-normal text-muted-foreground md:inline">
-                                                    {' '}
-                                                    ({meta.hint})
-                                                </span>
-                                            )}
-                                        </p>
-                                        <p className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                                            <strong className="font-semibold text-foreground">
-                                                {groupTotal}
-                                            </strong>{' '}
-                                            item
-                                        </p>
-                                    </div>
-                                    <ul className="border-t border-border">
-                                        {group.items.map((item) => {
-                                            const description =
-                                                descriptionByKey[item.key];
-                                            const cta = ctaFor(item);
-
-                                            return (
-                                                <li
-                                                    key={item.key}
-                                                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-border py-3 first:border-t-0 md:grid-cols-[minmax(0,1fr)_2.5rem_11rem] md:gap-x-4 md:gap-y-0 md:py-[14px]"
-                                                >
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm leading-[1.45] font-medium text-foreground">
-                                                            {item.label}
-                                                        </p>
-                                                        {description && (
-                                                            <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
-                                                                {description}
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                    <p className="text-right text-[15px] font-semibold text-foreground tabular-nums md:text-base">
-                                                        <span className="sr-only">
-                                                            Jumlah{' '}
-                                                        </span>
-                                                        {item.count}
-                                                    </p>
-                                                    <Button
-                                                        asChild
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="col-span-full h-8 w-full bg-transparent px-3 text-[13px] font-medium whitespace-nowrap shadow-none md:col-span-1"
+                                        return (
+                                            <section
+                                                key={group.priority}
+                                                aria-label={meta.name}
+                                                className="mt-4"
+                                            >
+                                                <div className="mb-0.5 flex items-baseline justify-between gap-4">
+                                                    <p
+                                                        className={`text-xs font-semibold ${meta.nameClass}`}
                                                     >
-                                                        <Link href={item.url}>
-                                                            {cta}
-                                                            <span className="sr-only">
-                                                                : {item.label}
+                                                        {meta.name}
+                                                        {meta.hint && (
+                                                            <span className="hidden font-normal text-muted-foreground md:inline">
+                                                                {' '}
+                                                                ({meta.hint})
                                                             </span>
-                                                        </Link>
-                                                    </Button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                </section>
-                            );
-                        })}
+                                                        )}
+                                                    </p>
+                                                    <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                                        <strong className="font-semibold text-foreground">
+                                                            {groupTotal}
+                                                        </strong>{' '}
+                                                        item
+                                                    </p>
+                                                </div>
+                                                <ul className="border-t border-border">
+                                                    {group.items.map((item) => {
+                                                        const description =
+                                                            descriptionByKey[
+                                                                item.key
+                                                            ];
+                                                        const cta =
+                                                            ctaFor(item);
+
+                                                        return (
+                                                            <li
+                                                                key={item.key}
+                                                                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 border-t border-border py-2 first:border-t-0 md:grid-cols-[minmax(0,1fr)_2.5rem_2.25rem] md:gap-x-3 md:py-2.5"
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <p className="text-[13px] leading-[1.4] font-medium text-foreground">
+                                                                        {
+                                                                            item.label
+                                                                        }
+                                                                    </p>
+                                                                    {description && (
+                                                                        <p className="mt-0.5 text-xs leading-[1.4] text-muted-foreground">
+                                                                            {
+                                                                                description
+                                                                            }
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-right text-sm font-semibold text-foreground tabular-nums">
+                                                                    <span className="sr-only">
+                                                                        Jumlah{' '}
+                                                                    </span>
+                                                                    {item.count}
+                                                                </p>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            asChild
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="size-9 text-muted-foreground hover:text-foreground"
+                                                                        >
+                                                                            <Link
+                                                                                href={
+                                                                                    item.url
+                                                                                }
+                                                                                aria-label={`${cta}: ${item.label}`}
+                                                                            >
+                                                                                <ArrowUpRight
+                                                                                    aria-hidden="true"
+                                                                                    className="size-4"
+                                                                                />
+                                                                            </Link>
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="left">
+                                                                        {cta}
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            </section>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </motion.div>

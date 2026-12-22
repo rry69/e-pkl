@@ -14,9 +14,11 @@ import {
     ChevronLeft,
     ChevronRight,
     ClipboardCheck,
+    Filter,
     Lock,
     Save,
     Search,
+    X,
 } from 'lucide-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { HoldButton } from '@/components/kokonutui/hold-button';
@@ -83,7 +85,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import InputError from '@/components/input-error';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsCompact } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 type ComponentKey = 'lapangan' | 'sekolah';
 type AspectKey = 'kedisiplinan' | 'keterampilan' | 'tanggung_jawab' | 'sikap';
@@ -243,7 +245,7 @@ export default function AssessmentsIndex({
     filterOptions,
 }: Props) {
     const { can } = usePermissions();
-    const isMobile = useIsMobile();
+    const isCompact = useIsCompact();
     const canField = can('assessments.field');
     const canSchool = can('assessments.school');
     // Filter penilai hanya relevan jika daftar bisa memuat penilai lain:
@@ -253,8 +255,8 @@ export default function AssessmentsIndex({
     const showSupervisorFilter = canManage || canSchool;
     const filterGridClass =
         showTeacherFilter && showSupervisorFilter
-            ? 'sm:grid-cols-2 lg:grid-cols-4'
-            : 'sm:grid-cols-2 lg:grid-cols-3';
+            ? 'grid-cols-2 lg:grid-cols-4'
+            : 'grid-cols-2 lg:grid-cols-3';
     // Komponen utama per role: guru melihat Sekolah dulu, pembimbing lapangan
     // melihat Lapangan dulu. Admin dan pemegang dua izin tidak diprioritaskan.
     const primary: ComponentKey | null =
@@ -292,6 +294,8 @@ export default function AssessmentsIndex({
               ? effectiveSummary.my_lapangan_pending
               : null;
     const [search, setSearch] = useState(filters.search);
+    const [filterPanel, setFilterPanel] = useState<boolean | null>(null);
+    const filterOpen = filterPanel ?? !isCompact;
     const deferredSearch = useDeferredValue(search);
     const normalizedSearch = deferredSearch.trim().toLowerCase();
     const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -440,6 +444,12 @@ export default function AssessmentsIndex({
         filters.teacher_id ||
         filters.supervisor_id,
     );
+    const activeFilterCount = [
+        filters.assessment_status,
+        filters.placement_status,
+        filters.teacher_id,
+        filters.supervisor_id,
+    ].filter(Boolean).length;
     const paginationItems: Array<number | null> = (() => {
         if (lastPage <= 7) {
             return Array.from({ length: lastPage }, (_, i) => i + 1);
@@ -653,20 +663,20 @@ export default function AssessmentsIndex({
             ) : (
                 <>
                     <span className="text-sm text-muted-foreground">—</span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[11px] whitespace-nowrap text-muted-foreground">
                         {row.progress.final_count}/2 final
                     </span>
                 </>
             )}
         </div>
     );
-    const openButton = (row: Row, fullWidth = false) => {
+    const openButton = (row: Row) => {
         const mine = primary ? row.components[primary].can_edit : false;
         return (
             <Button
                 type="button"
                 size="sm"
-                className={fullWidth ? 'w-full' : undefined}
+                className="justify-self-start"
                 aria-haspopup="dialog"
                 onClick={() => setExpandedId(row.placement_id)}
             >
@@ -688,28 +698,27 @@ export default function AssessmentsIndex({
                         </p>
                     </div>
                 </div>
-                <Card
-                    className="gap-0 overflow-hidden py-0 shadow-xs"
+                <div
+                    role="group"
                     aria-label="Ringkasan penilaian"
+                    className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4"
                 >
-                    <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
-                        {stats.map((stat) => (
-                            <KpiStatCard
-                                key={stat.label}
-                                label={stat.label}
-                                tip={stat.tip}
-                                value={stat.value}
-                                variant={stat.variant}
-                                percent={stat.percent}
-                                bars={stat.bars}
-                                valueClass={stat.valueClass}
-                                footerNote={stat.hint}
-                                footerTone={stat.tone}
-                                chartTone={stat.tone}
-                            />
-                        ))}
-                    </div>
-                </Card>
+                    {stats.map((stat) => (
+                        <KpiStatCard
+                            key={stat.label}
+                            label={stat.label}
+                            tip={stat.tip}
+                            value={stat.value}
+                            variant={stat.variant}
+                            percent={stat.percent}
+                            bars={stat.bars}
+                            valueClass={stat.valueClass}
+                            footerNote={stat.hint}
+                            footerTone={stat.tone}
+                            chartTone={stat.tone}
+                        />
+                    ))}
+                </div>
                 {myPending !== null && myPending > 0 && actionableRow && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
                         <p className="text-sm">
@@ -735,211 +744,275 @@ export default function AssessmentsIndex({
                 )}
                 <Card className="gap-0 rounded-xl border border-border bg-card py-0 shadow-xs">
                     <CardContent className="p-4">
-                        <div className="grid gap-3">
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                                <div className="grid flex-1 gap-1.5">
-                                    <Label htmlFor="assessment-search">
-                                        Cari siswa atau tempat
-                                    </Label>
-                                    <div className="relative">
-                                        <Search
-                                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                            aria-hidden
-                                        />
-                                        <Input
-                                            id="assessment-search"
-                                            value={search}
-                                            onChange={(event) =>
-                                                setSearch(event.target.value)
-                                            }
-                                            placeholder="Nama siswa, NIS, atau tempat magang"
-                                            className="pl-9"
-                                        />
-                                    </div>
-                                </div>
-                                {hasFilters && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        onClick={clearFilters}
-                                        className="sm:shrink-0"
-                                    >
-                                        Bersihkan
-                                    </Button>
+                        <Collapsible
+                            open={filterOpen}
+                            onOpenChange={setFilterPanel}
+                        >
+                            <div
+                                className={cn(
+                                    'flex flex-wrap items-center justify-between gap-2',
+                                    filterOpen &&
+                                        'mb-3 border-b border-border/60 pb-3',
                                 )}
-                            </div>
-                            <div className={`grid gap-3 ${filterGridClass}`}>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="assessment-status">
-                                        Status penilaian
-                                    </Label>
-                                    <Select
-                                        value={
-                                            filters.assessment_status || 'all'
-                                        }
-                                        onValueChange={(value) =>
-                                            visit({
-                                                assessment_status:
-                                                    value === 'all'
-                                                        ? undefined
-                                                        : value,
-                                            })
-                                        }
-                                    >
-                                        <SelectTrigger
-                                            id="assessment-status"
-                                            className="w-full"
+                            >
+                                <h2 className="text-sm font-semibold text-foreground">
+                                    Cari &amp; Filter Penilaian
+                                </h2>
+                                <div className="flex items-center gap-2">
+                                    <CollapsibleTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-8 text-xs text-muted-foreground hover:text-foreground"
                                         >
-                                            <SelectValue placeholder="Semua status" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua status penilaian
-                                            </SelectItem>
-                                            <SelectItem value="belum">
-                                                Belum ada final
-                                            </SelectItem>
-                                            <SelectItem value="sebagian">
-                                                Sebagian final
-                                            </SelectItem>
-                                            <SelectItem value="lengkap">
-                                                Kedua komponen final
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="placement-status">
-                                        Status penempatan
-                                    </Label>
-                                    <Select
-                                        value={
-                                            filters.placement_status || 'all'
-                                        }
-                                        onValueChange={(value) =>
-                                            visit({
-                                                placement_status:
-                                                    value === 'all'
-                                                        ? undefined
-                                                        : value,
-                                            })
-                                        }
-                                    >
-                                        <SelectTrigger
-                                            id="placement-status"
-                                            className="w-full"
-                                        >
-                                            <SelectValue placeholder="Semua status" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                Semua status penempatan
-                                            </SelectItem>
-                                            <SelectItem value="aktif">
-                                                Aktif
-                                            </SelectItem>
-                                            <SelectItem value="selesai">
-                                                Selesai
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {showTeacherFilter && (
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor="teacher-filter">
-                                            Guru pembimbing
-                                        </Label>
-                                        <Select
-                                            value={
-                                                filters.teacher_id
-                                                    ? String(filters.teacher_id)
-                                                    : 'all'
-                                            }
-                                            onValueChange={(value) =>
-                                                visit({
-                                                    teacher_id:
-                                                        value === 'all'
-                                                            ? undefined
-                                                            : value,
-                                                })
-                                            }
-                                        >
-                                            <SelectTrigger
-                                                id="teacher-filter"
-                                                className="w-full"
-                                            >
-                                                <SelectValue placeholder="Semua guru" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all">
-                                                    Semua guru pembimbing
-                                                </SelectItem>
-                                                {filterOptions.teachers.map(
-                                                    (teacher) => (
-                                                        <SelectItem
-                                                            key={teacher.id}
-                                                            value={String(
-                                                                teacher.id,
-                                                            )}
-                                                        >
-                                                            {teacher.name}
-                                                        </SelectItem>
-                                                    ),
+                                            <Filter className="mr-1 size-3.5" />
+                                            Filter
+                                            {activeFilterCount > 0 && (
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="ml-1 h-5 min-w-5 justify-center px-1.5 text-[11px] tabular-nums"
+                                                >
+                                                    {activeFilterCount}
+                                                </Badge>
+                                            )}
+                                            <ChevronDown
+                                                aria-hidden
+                                                className={cn(
+                                                    'size-3.5 transition-transform motion-reduce:transition-none',
+                                                    filterOpen && 'rotate-180',
                                                 )}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-                                {showSupervisorFilter && (
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor="supervisor-filter">
-                                            Pembimbing lapangan
-                                        </Label>
-                                        <Select
-                                            value={
-                                                filters.supervisor_id
-                                                    ? String(
-                                                          filters.supervisor_id,
-                                                      )
-                                                    : 'all'
-                                            }
-                                            onValueChange={(value) =>
-                                                visit({
-                                                    supervisor_id:
-                                                        value === 'all'
-                                                            ? undefined
-                                                            : value,
-                                                })
-                                            }
+                                            />
+                                        </Button>
+                                    </CollapsibleTrigger>
+                                    {filterOpen && hasFilters && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={clearFilters}
+                                            className="h-8 text-xs text-muted-foreground hover:text-foreground"
                                         >
-                                            <SelectTrigger
-                                                id="supervisor-filter"
-                                                className="w-full"
-                                            >
-                                                <SelectValue placeholder="Semua pembimbing" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all">
-                                                    Semua pembimbing lapangan
-                                                </SelectItem>
-                                                {filterOptions.supervisors.map(
-                                                    (supervisor) => (
-                                                        <SelectItem
-                                                            key={supervisor.id}
-                                                            value={String(
-                                                                supervisor.id,
-                                                            )}
-                                                        >
-                                                            {supervisor.name}
-                                                        </SelectItem>
-                                                    ),
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
+                                            <X className="mr-1 size-3.5" />
+                                            Reset
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                            <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
+                                <div className="grid gap-3">
+                                    <div className="grid flex-1 gap-1.5">
+                                        <Label htmlFor="assessment-search">
+                                            Cari siswa atau tempat
+                                        </Label>
+                                        <div className="relative">
+                                            <Search
+                                                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                                aria-hidden
+                                            />
+                                            <Input
+                                                id="assessment-search"
+                                                value={search}
+                                                onChange={(event) =>
+                                                    setSearch(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="Nama siswa, NIS, atau tempat magang"
+                                                className="pl-9"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div
+                                        className={`grid gap-3 ${filterGridClass}`}
+                                    >
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="assessment-status">
+                                                Status penilaian
+                                            </Label>
+                                            <Select
+                                                value={
+                                                    filters.assessment_status ||
+                                                    'all'
+                                                }
+                                                onValueChange={(value) =>
+                                                    visit({
+                                                        assessment_status:
+                                                            value === 'all'
+                                                                ? undefined
+                                                                : value,
+                                                    })
+                                                }
+                                            >
+                                                <SelectTrigger
+                                                    id="assessment-status"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua status" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua status penilaian
+                                                    </SelectItem>
+                                                    <SelectItem value="belum">
+                                                        Belum ada final
+                                                    </SelectItem>
+                                                    <SelectItem value="sebagian">
+                                                        Sebagian final
+                                                    </SelectItem>
+                                                    <SelectItem value="lengkap">
+                                                        Kedua komponen final
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="placement-status">
+                                                Status penempatan
+                                            </Label>
+                                            <Select
+                                                value={
+                                                    filters.placement_status ||
+                                                    'all'
+                                                }
+                                                onValueChange={(value) =>
+                                                    visit({
+                                                        placement_status:
+                                                            value === 'all'
+                                                                ? undefined
+                                                                : value,
+                                                    })
+                                                }
+                                            >
+                                                <SelectTrigger
+                                                    id="placement-status"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue placeholder="Semua status" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        Semua status penempatan
+                                                    </SelectItem>
+                                                    <SelectItem value="aktif">
+                                                        Aktif
+                                                    </SelectItem>
+                                                    <SelectItem value="selesai">
+                                                        Selesai
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        {showTeacherFilter && (
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="teacher-filter">
+                                                    Guru pembimbing
+                                                </Label>
+                                                <Select
+                                                    value={
+                                                        filters.teacher_id
+                                                            ? String(
+                                                                  filters.teacher_id,
+                                                              )
+                                                            : 'all'
+                                                    }
+                                                    onValueChange={(value) =>
+                                                        visit({
+                                                            teacher_id:
+                                                                value === 'all'
+                                                                    ? undefined
+                                                                    : value,
+                                                        })
+                                                    }
+                                                >
+                                                    <SelectTrigger
+                                                        id="teacher-filter"
+                                                        className="w-full"
+                                                    >
+                                                        <SelectValue placeholder="Semua guru" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="all">
+                                                            Semua guru
+                                                            pembimbing
+                                                        </SelectItem>
+                                                        {filterOptions.teachers.map(
+                                                            (teacher) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        teacher.id
+                                                                    }
+                                                                    value={String(
+                                                                        teacher.id,
+                                                                    )}
+                                                                >
+                                                                    {
+                                                                        teacher.name
+                                                                    }
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+                                        {showSupervisorFilter && (
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="supervisor-filter">
+                                                    Pembimbing lapangan
+                                                </Label>
+                                                <Select
+                                                    value={
+                                                        filters.supervisor_id
+                                                            ? String(
+                                                                  filters.supervisor_id,
+                                                              )
+                                                            : 'all'
+                                                    }
+                                                    onValueChange={(value) =>
+                                                        visit({
+                                                            supervisor_id:
+                                                                value === 'all'
+                                                                    ? undefined
+                                                                    : value,
+                                                        })
+                                                    }
+                                                >
+                                                    <SelectTrigger
+                                                        id="supervisor-filter"
+                                                        className="w-full"
+                                                    >
+                                                        <SelectValue placeholder="Semua pembimbing" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="all">
+                                                            Semua pembimbing
+                                                            lapangan
+                                                        </SelectItem>
+                                                        {filterOptions.supervisors.map(
+                                                            (supervisor) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        supervisor.id
+                                                                    }
+                                                                    value={String(
+                                                                        supervisor.id,
+                                                                    )}
+                                                                >
+                                                                    {
+                                                                        supervisor.name
+                                                                    }
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
                     </CardContent>
                 </Card>
                 {filteredRows.length === 0 ? (
@@ -971,10 +1044,10 @@ export default function AssessmentsIndex({
                             </EmptyContent>
                         )}
                     </Empty>
-                ) : isMobile ? (
+                ) : isCompact ? (
                     <div
                         key={renderCurrentPage}
-                        className={`grid gap-3 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
+                        className={`grid gap-3 [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none md:grid-cols-2 ${pageAnimClass}`}
                     >
                         {visibleRows.map((row) => {
                             return (
@@ -989,26 +1062,30 @@ export default function AssessmentsIndex({
                                                     <StudentIdentity
                                                         student={row.student}
                                                     />
-                                                    <p className="mt-1 text-xs text-muted-foreground">
+                                                    <p className="mt-1 text-xs break-words text-muted-foreground">
                                                         {row.place}
                                                         {row.academic_year
                                                             ? ` (${row.academic_year})`
                                                             : ''}
                                                     </p>
                                                 </div>
-                                                <StatusBadge
-                                                    status={
-                                                        row.status === 'selesai'
-                                                            ? 'active'
-                                                            : 'warning'
-                                                    }
-                                                    label={
-                                                        row.status === 'selesai'
-                                                            ? 'Selesai'
-                                                            : 'Aktif'
-                                                    }
-                                                    showDot={false}
-                                                />
+                                                <div className="shrink-0">
+                                                    <StatusBadge
+                                                        status={
+                                                            row.status ===
+                                                            'selesai'
+                                                                ? 'active'
+                                                                : 'warning'
+                                                        }
+                                                        label={
+                                                            row.status ===
+                                                            'selesai'
+                                                                ? 'Selesai'
+                                                                : 'Aktif'
+                                                        }
+                                                        showDot={false}
+                                                    />
+                                                </div>
                                             </div>
                                             <div className="grid grid-cols-2 gap-2">
                                                 {orderedKeys.map((key) => (
@@ -1023,8 +1100,8 @@ export default function AssessmentsIndex({
                                                     </div>
                                                 ))}
                                             </div>
-                                            <div className="flex items-end justify-between gap-3">
-                                                <div className="grid flex-1 gap-1">
+                                            <div className="flex items-end justify-between gap-3 border-t pt-3">
+                                                <div className="grid min-w-0 flex-1 gap-1">
                                                     <Progress
                                                         value={
                                                             row.progress.percent
@@ -1034,15 +1111,15 @@ export default function AssessmentsIndex({
                                                         }
                                                         className="h-1.5"
                                                     />
-                                                    <span className="text-[11px] text-muted-foreground">
+                                                    <span className="text-[11px] leading-snug text-muted-foreground">
                                                         {row.progress.label}
                                                     </span>
                                                 </div>
-                                                <div className="text-right">
+                                                <div className="shrink-0 text-right">
                                                     {finalCell(row)}
                                                 </div>
                                             </div>
-                                            {openButton(row, true)}
+                                            {openButton(row)}
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -1052,11 +1129,11 @@ export default function AssessmentsIndex({
                 ) : (
                     <Card
                         key={renderCurrentPage}
-                        className={`overflow-hidden rounded-xl border border-border bg-card shadow-xs [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
+                        className={`gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
                     >
                         <Table>
                             <TableHeader>
-                                <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                                <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
                                     <TableHead className="pl-4">
                                         Siswa
                                     </TableHead>
@@ -1072,7 +1149,10 @@ export default function AssessmentsIndex({
                             <TableBody>
                                 {visibleRows.map((row) => {
                                     return (
-                                        <TableRow key={row.placement_id} className="transition-colors hover:bg-muted/30">
+                                        <TableRow
+                                            key={row.placement_id}
+                                            className="border-b-0 transition-colors hover:bg-muted/40"
+                                        >
                                             <TableCell className="pl-4">
                                                 <StudentIdentity
                                                     student={row.student}
@@ -1135,9 +1215,9 @@ export default function AssessmentsIndex({
                         </span>
                         <Pagination
                             aria-label="Navigasi halaman penilaian"
-                            className="mx-0 w-auto justify-end"
+                            className="mx-0 w-auto justify-end max-sm:w-full max-sm:justify-center"
                         >
-                            <PaginationContent>
+                            <PaginationContent className="flex-wrap">
                                 <PaginationItem>
                                     <PaginationLink
                                         href="#"
@@ -1206,7 +1286,7 @@ export default function AssessmentsIndex({
                         if (!open) closeRow();
                     }}
                 >
-                    <DialogContent className="max-h-[85dvh] gap-4 overflow-y-auto sm:max-w-4xl">
+                    <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] gap-4 overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
                         {expandedRow && (
                             <>
                                 <DialogHeader className="gap-3 pr-8">
@@ -1659,14 +1739,14 @@ function AssessmentGrid({
     };
     const cell = 'border-t border-l p-2.5 sm:p-3';
     const labelCell =
-        'border-t p-2.5 text-[11px] leading-snug font-medium text-muted-foreground sm:p-3 sm:text-xs';
+        'border-t p-2.5 text-[11px] leading-snug font-medium text-muted-foreground max-sm:col-span-2 sm:p-3 sm:text-xs';
     return (
         <div className="overflow-hidden rounded-xl border bg-background">
-            <div className="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="p-2.5 text-[11px] font-medium text-muted-foreground sm:p-3 sm:text-xs">
+            <div className="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_minmax(0,1fr)] max-sm:grid-cols-2 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="p-2.5 text-[11px] font-medium text-muted-foreground max-sm:col-span-2 sm:p-3 sm:text-xs">
                     Aspek
                 </div>
-                {orderedKeys.map((key) => {
+                {orderedKeys.map((key, index) => {
                     const data = row.components[key];
                     const isPrimary = primary === key;
                     return (
@@ -1674,6 +1754,7 @@ function AssessmentGrid({
                             key={key}
                             className={cn(
                                 'grid content-start gap-1 border-l p-2.5 sm:p-3',
+                                index === 0 && 'max-sm:border-l-0',
                                 isPrimary && data.can_edit && 'bg-primary/5',
                             )}
                         >
@@ -1718,11 +1799,17 @@ function AssessmentGrid({
                             </span>
                             <span>{aspect.weight}%</span>
                         </div>
-                        {orderedKeys.map((key) => {
+                        {orderedKeys.map((key, index) => {
                             const data = row.components[key];
                             const controller = controllers[key];
                             return (
-                                <div key={key} className={cell}>
+                                <div
+                                    key={key}
+                                    className={cn(
+                                        cell,
+                                        index === 0 && 'max-sm:border-l-0',
+                                    )}
+                                >
                                     {data.status === 'final' ? (
                                         <div className="flex h-9 items-center rounded-md bg-muted/50 px-3 text-sm font-medium tabular-nums">
                                             {data.aspects?.[aspect.key] ?? '-'}
@@ -1778,7 +1865,7 @@ function AssessmentGrid({
                     </Fragment>
                 ))}
                 <div className={labelCell}>Nilai komponen (otomatis)</div>
-                {orderedKeys.map((key) => {
+                {orderedKeys.map((key, index) => {
                     const data = row.components[key];
                     const controller = controllers[key];
                     return (
@@ -1787,6 +1874,7 @@ function AssessmentGrid({
                             className={cn(
                                 cell,
                                 'flex items-center justify-between gap-2 bg-muted/30',
+                                index === 0 && 'max-sm:border-l-0',
                             )}
                         >
                             <span className="text-[11px] text-muted-foreground sm:text-xs">
@@ -1805,11 +1893,17 @@ function AssessmentGrid({
                     );
                 })}
                 <div className={labelCell}>Catatan penilai</div>
-                {orderedKeys.map((key) => {
+                {orderedKeys.map((key, index) => {
                     const data = row.components[key];
                     const controller = controllers[key];
                     return (
-                        <div key={key} className={cell}>
+                        <div
+                            key={key}
+                            className={cn(
+                                cell,
+                                index === 0 && 'max-sm:border-l-0',
+                            )}
+                        >
                             {data.status === 'final' ? (
                                 data.note ? (
                                     <p className="text-xs text-muted-foreground">
@@ -1847,14 +1941,18 @@ function AssessmentGrid({
                         </div>
                     );
                 })}
-                <div className="border-t p-2.5 sm:p-3" />
-                {orderedKeys.map((key) => {
+                <div className="border-t p-2.5 max-sm:hidden sm:p-3" />
+                {orderedKeys.map((key, index) => {
                     const data = row.components[key];
                     const controller = controllers[key];
                     return (
                         <div
                             key={key}
-                            className={cn(cell, 'grid content-start gap-2')}
+                            className={cn(
+                                cell,
+                                'grid content-start gap-2',
+                                index === 0 && 'max-sm:border-l-0',
+                            )}
                         >
                             {data.status === 'final' ? (
                                 <>
@@ -1895,7 +1993,7 @@ function AssessmentGrid({
                                             ).score
                                         }
                                     />
-                                    <div className="flex gap-2">
+                                    <div className="flex gap-2 max-sm:flex-col">
                                         <Button
                                             type="submit"
                                             form={controller.formId}
@@ -1975,7 +2073,7 @@ function ComponentDialogs({
     return (
         <>
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex flex-wrap items-center gap-2">
                             Konfirmasi Finalisasi Nilai
@@ -1988,7 +2086,7 @@ function ComponentDialogs({
                             melanjutkan.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <dl className="grid gap-2 text-sm">
+                    <dl className="grid gap-2 text-sm max-sm:break-words max-sm:[&>div]:grid max-sm:[&>div]:gap-0.5">
                         <div className="flex justify-between gap-4">
                             <dt className="text-muted-foreground">
                                 Nama siswa
@@ -2057,7 +2155,7 @@ function ComponentDialogs({
             </AlertDialog>
             {data.can_correct && (
                 <AlertDialog open={correctOpen} onOpenChange={setCorrectOpen}>
-                    <AlertDialogContent>
+                    <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">
                         <form
                             onSubmit={submitCorrection}
                             className="grid gap-4"
@@ -2076,7 +2174,7 @@ function ComponentDialogs({
                                     penilaian.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
-                            <dl className="grid gap-2 text-sm">
+                            <dl className="grid gap-2 text-sm max-sm:break-words max-sm:[&>div]:grid max-sm:[&>div]:gap-0.5">
                                 <div className="flex justify-between gap-4">
                                     <dt className="text-muted-foreground">
                                         Nama siswa

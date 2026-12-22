@@ -93,34 +93,34 @@
 
 ### Keputusan default
 
-| Topik | Keputusan | Alasan |
-|---|---|---|
-| Status check-in | `hadir`, `terlambat`, `luar_radius`, `perlu_koreksi` | Empat hasil nyata check-in; izin/sakit/alpha dihitung saat monitoring |
-| Jendela check-in | `work_start - 60` sampai `work_end` (06.00–15.00) | Config `checkin_open_minutes_before`; di luar jendela memakai koreksi |
-| Check-out | Bebas setelah check-in sampai 23.59 hari yang sama | Pulang cepat/lembur dicatat, tidak mengubah status |
-| Prioritas status | Akurasi → radius → terlambat | Satu status per baris; sinyal buruk tidak boleh lolos sebagai hadir |
-| Terlambat | Check-in setelah `work_start + late_grace_minutes` | Toleransi dapat diubah di config tanpa migrasi |
-| Luar radius | Tetap disimpan sebagai `luar_radius`, bukan ditolak | Histori percobaan check-in jadi bukti untuk koreksi |
-| Akurasi GPS | Di atas `max_accuracy_m` menjadi `perlu_koreksi` | Sinyal buruk tidak otomatis dianggap hadir |
-| Rekap status | `terlambat` hadir; `luar_radius`/`perlu_koreksi` alpha sampai koreksi; izin/sakit hadir | Sesuai BR-06 dan BR-08 |
-| Koreksi disetujui | Status hari itu menjadi `hadir`, `source = correction`; jam lama dipertahankan | Guru memutuskan, bukan peserta |
-| Koreksi yang boleh | Hanya tanpa absensi, `luar_radius`, atau `perlu_koreksi` | `hadir`/`terlambat` tidak perlu diubah |
-| Izin disetujui | Dihitung hadir di rekap dengan label `izin`/`sakit` | Sesuai BR-08 |
-| Izin vs check-in | Izin disetujui memblokir check-in hari itu | Mencegah data kontradiktif |
-| Mundur izin | Maksimal 7 hari ke belakang | Config `max_leave_backdate_days`; sakit bisa dilaporkan terlambat |
-| Lampiran | Opsional, pdf/jpg/jpeg/png maksimal 5 MB | Tidak membebani pengajuan yang tidak punya surat |
-| Alpha | Dihitung untuk hari kerja yang sudah lewat (bukan hari ini) tanpa absensi/izin | Tidak perlu cron penanda alpha |
-| Hari libur | Hari non-kerja (`work_days`) dan `pkl.holidays` tidak dihitung alpha | Menghindari alpha palsu pada libur nasional |
-| Jurnal per hari | Boleh lebih dari satu entri | Sesuai FR-E2 |
-| Foto jurnal | Maksimal 3, jpg/jpeg/png, maksimal 5 MB per file; hanya saat create | Sesuai FR-E1; edit teks saja agar sederhana |
-| Validasi jurnal | Guru binaan atau admin; pembimbing lapangan hanya komentar | Sesuai FR-E3/E7 |
-| Komentar | Terlihat peserta pemilik jurnal sebagai read-only | Umpan balik pembimbing harus sampai ke peserta |
-| Penghapusan jurnal | Hanya pemilik dan status `menunggu`/`ditolak` | Histori validasi tidak boleh hilang |
-| Penempatan selesai | Halaman peserta read-only; tidak ada check-in/jurnal baru | Histori tetap dapat diakses |
-| Monitoring | Staf saja; tanggal lampau mengikuti periode penempatan | Peserta memakai `/attendance`; rekap historis tetap benar |
-| Review absensi | Guru/admin memutuskan; pembimbing read-only lewat `attendance.view` | Permission tetap dipakai dan scope tetap ketat |
-| Status harian | Enum `DailyStatus`, bukan string lepas | Menghindari drift antara helper, controller, dan UI |
-| File | Disk `local`, route ber-otorisasi | File tidak dapat diakses langsung |
+| Topik              | Keputusan                                                                               | Alasan                                                                |
+| ------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Status check-in    | `hadir`, `terlambat`, `luar_radius`, `perlu_koreksi`                                    | Empat hasil nyata check-in; izin/sakit/alpha dihitung saat monitoring |
+| Jendela check-in   | `work_start - 60` sampai `work_end` (06.00–15.00)                                       | Config `checkin_open_minutes_before`; di luar jendela memakai koreksi |
+| Check-out          | Bebas setelah check-in sampai 23.59 hari yang sama                                      | Pulang cepat/lembur dicatat, tidak mengubah status                    |
+| Prioritas status   | Akurasi → radius → terlambat                                                            | Satu status per baris; sinyal buruk tidak boleh lolos sebagai hadir   |
+| Terlambat          | Check-in setelah `work_start + late_grace_minutes`                                      | Toleransi dapat diubah di config tanpa migrasi                        |
+| Luar radius        | Tetap disimpan sebagai `luar_radius`, bukan ditolak                                     | Histori percobaan check-in jadi bukti untuk koreksi                   |
+| Akurasi GPS        | Di atas `max_accuracy_m` menjadi `perlu_koreksi`                                        | Sinyal buruk tidak otomatis dianggap hadir                            |
+| Rekap status       | `terlambat` hadir; `luar_radius`/`perlu_koreksi` alpha sampai koreksi; izin/sakit hadir | Sesuai BR-06 dan BR-08                                                |
+| Koreksi disetujui  | Status hari itu menjadi `hadir`, `source = correction`; jam lama dipertahankan          | Guru memutuskan, bukan peserta                                        |
+| Koreksi yang boleh | Hanya tanpa absensi, `luar_radius`, atau `perlu_koreksi`                                | `hadir`/`terlambat` tidak perlu diubah                                |
+| Izin disetujui     | Dihitung hadir di rekap dengan label `izin`/`sakit`                                     | Sesuai BR-08                                                          |
+| Izin vs check-in   | Izin disetujui memblokir check-in hari itu                                              | Mencegah data kontradiktif                                            |
+| Mundur izin        | Maksimal 7 hari ke belakang                                                             | Config `max_leave_backdate_days`; sakit bisa dilaporkan terlambat     |
+| Lampiran           | Opsional, pdf/jpg/jpeg/png maksimal 5 MB                                                | Tidak membebani pengajuan yang tidak punya surat                      |
+| Alpha              | Dihitung untuk hari kerja yang sudah lewat (bukan hari ini) tanpa absensi/izin          | Tidak perlu cron penanda alpha                                        |
+| Hari libur         | Hari non-kerja (`work_days`) dan `pkl.holidays` tidak dihitung alpha                    | Menghindari alpha palsu pada libur nasional                           |
+| Jurnal per hari    | Boleh lebih dari satu entri                                                             | Sesuai FR-E2                                                          |
+| Foto jurnal        | Maksimal 3, jpg/jpeg/png, maksimal 5 MB per file; hanya saat create                     | Sesuai FR-E1; edit teks saja agar sederhana                           |
+| Validasi jurnal    | Guru binaan atau admin; pembimbing lapangan hanya komentar                              | Sesuai FR-E3/E7                                                       |
+| Komentar           | Terlihat peserta pemilik jurnal sebagai read-only                                       | Umpan balik pembimbing harus sampai ke peserta                        |
+| Penghapusan jurnal | Hanya pemilik dan status `menunggu`/`ditolak`                                           | Histori validasi tidak boleh hilang                                   |
+| Penempatan selesai | Halaman peserta read-only; tidak ada check-in/jurnal baru                               | Histori tetap dapat diakses                                           |
+| Monitoring         | Staf saja; tanggal lampau mengikuti periode penempatan                                  | Peserta memakai `/attendance`; rekap historis tetap benar             |
+| Review absensi     | Guru/admin memutuskan; pembimbing read-only lewat `attendance.view`                     | Permission tetap dipakai dan scope tetap ketat                        |
+| Status harian      | Enum `DailyStatus`, bukan string lepas                                                  | Menghindari drift antara helper, controller, dan UI                   |
+| File               | Disk `local`, route ber-otorisasi                                                       | File tidak dapat diakses langsung                                     |
 
 ---
 
@@ -370,15 +370,15 @@ Route::get('monitoring/{placement}', [MonitoringController::class, 'show'])
 
 ### Permission baru
 
-| Permission | Default role | Arti |
-|---|---|---|
-| `attendance.check` | Peserta | Check-in/out, ajukan izin dan koreksi milik sendiri |
-| `attendance.view` | Guru, Pembimbing Lapangan | Buka review absensi binaan read-only (tanpa tombol keputusan) |
-| `attendance.decide` | Guru | Putuskan izin/koreksi |
-| `journals.write` | Peserta | Tulis, ubah, hapus jurnal sendiri |
-| `journals.review` | Guru | Validasi/tolak jurnal binaan |
-| `journals.comment` | Pembimbing Lapangan | Baca dan komentari jurnal binaan |
-| `monitoring.view` | Guru, Pembimbing Lapangan | Buka dashboard monitoring harian |
+| Permission          | Default role              | Arti                                                          |
+| ------------------- | ------------------------- | ------------------------------------------------------------- |
+| `attendance.check`  | Peserta                   | Check-in/out, ajukan izin dan koreksi milik sendiri           |
+| `attendance.view`   | Guru, Pembimbing Lapangan | Buka review absensi binaan read-only (tanpa tombol keputusan) |
+| `attendance.decide` | Guru                      | Putuskan izin/koreksi                                         |
+| `journals.write`    | Peserta                   | Tulis, ubah, hapus jurnal sendiri                             |
+| `journals.review`   | Guru                      | Validasi/tolak jurnal binaan                                  |
+| `journals.comment`  | Pembimbing Lapangan       | Baca dan komentari jurnal binaan                              |
+| `monitoring.view`   | Guru, Pembimbing Lapangan | Buka dashboard monitoring harian                              |
 
 Admin selalu menerima seluruh katalog. Migration `000014` memberi permission baru ke role yang sudah ada tanpa menimpa permission kustom.
 
@@ -409,6 +409,7 @@ Admin selalu menerima seluruh katalog. Migration `000014` memberi permission bar
 ### Task 1: Skema, Enum, Model, dan Factory
 
 **Files:**
+
 - Create: `database/migrations/2026_12_04_000009_create_attendances_table.php`
 - Create: `database/migrations/2026_12_04_000010_create_attendance_corrections_table.php`
 - Create: `database/migrations/2026_12_04_000011_create_leaves_table.php`
@@ -421,6 +422,7 @@ Admin selalu menerima seluruh katalog. Migration `000014` memberi permission bar
 - Test: `tests/Feature/AttendanceManagementTest.php`, `tests/Feature/JournalManagementTest.php`
 
 **Interfaces:**
+
 - `attendances` unique `(placement_id, date)`; index `(date, check_in_status)`.
 - `attendance_corrections` dan `leaves` menyimpan status pengajuan serta jejak keputusan.
 - `journals.photos` berupa JSON array path; `journal_comments` many-to-one ke jurnal.
@@ -474,12 +476,14 @@ git commit -m "feat: tambah skema absensi dan jurnal"
 ### Task 2: Permission, Konfigurasi, dan Helper Jarak/Status
 
 **Files:**
+
 - Modify: `app/Enums/Permission.php`, `database/seeders/RolePermissionSeeder.php`
 - Create: `database/migrations/2026_12_04_000014_grant_attendance_journal_permissions_to_default_roles.php`
 - Create: `config/pkl.php`, `app/Support/Geo.php`, `app/Support/AttendanceDay.php`
 - Test: `tests/Feature/DomainPermissionTest.php`, `tests/Feature/AttendanceManagementTest.php`
 
 **Interfaces:**
+
 - Tujuh permission baru dengan grup `Absensi`, `Jurnal`, dan `Monitoring`.
 - Config `pkl`: `work_days` (default `[1,2,3,4,5]`), `work_start` `07:00`, `work_end` `15:00`, `late_grace_minutes` `15`, `checkin_open_minutes_before` `60`, `max_accuracy_m` `100`, `max_leave_days` `30`, `max_leave_backdate_days` `7`, `journal_photo_limit` `3`, `attachment_max_kb` `5120`, `holidays` `[]`.
 - `Geo::distanceMeters()` dan `AttendanceDay::resolve(..., ?Attendance, ?Leave)` dipakai Task 3–7.
@@ -520,6 +524,7 @@ git commit -m "feat: tambah permission dan helper absensi"
 ### Task 3: Check-in dan Check-out GPS
 
 **Files:**
+
 - Create: `app/Http/Controllers/AttendanceController.php`
 - Create: `app/Http/Requests/Attendance/CheckInRequest.php`, `CheckOutRequest.php`
 - Create: `resources/js/pages/attendance/index.tsx`
@@ -527,6 +532,7 @@ git commit -m "feat: tambah permission dan helper absensi"
 - Test: `tests/Feature/AttendanceManagementTest.php`
 
 **Interfaces:**
+
 - `index()` mengirim `placement`, `today`, `attendance`, `leaveToday`, `history` (30 hari terakhir sampai `min(hari ini, end_date)`, beririsan dengan periode penempatan), `requests`, `workdays`, `window`, `config`, `canCorrect`, `isReadOnly`.
 - `checkIn()` menerima `latitude`, `longitude`, `accuracy`; `checkOut()` menerima tiga field yang sama.
 - Error key: `latitude`, `longitude`, `accuracy`, `attendance`.
@@ -567,6 +573,7 @@ git commit -m "feat: tambah check-in dan check-out absensi GPS"
 ### Task 4: Izin, Koreksi, dan Keputusan Guru
 
 **Files:**
+
 - Create: `app/Http/Controllers/AttendanceCorrectionController.php`, `LeaveController.php`
 - Modify: `app/Http/Controllers/AttendanceController.php`
 - Create: `app/Http/Requests/Attendance/StoreCorrectionRequest.php`, `DecideCorrectionRequest.php`, `StoreLeaveRequest.php`, `DecideLeaveRequest.php`
@@ -575,6 +582,7 @@ git commit -m "feat: tambah check-in dan check-out absensi GPS"
 - Test: `tests/Feature/AttendanceManagementTest.php`
 
 **Interfaces:**
+
 - Koreksi: `date`, `reason`, `attachment` opsional (pdf/jpg/jpeg/png, 5 MB); keputusan `decision_note` opsional untuk setujui, wajib untuk tolak.
 - Izin: `type`, `start_date`, `end_date`, `reason`, `attachment` opsional (format dan batas sama); `start_date` paling lambat 7 hari lalu dan rentang maksimal 30 hari.
 - `attendance.review` mengirim `corrections` dan `leaves` (masing-masing dipaginasi 20), `canDecide`, `isReadOnly`; pembimbing mendapat `canDecide = false`.
@@ -615,6 +623,7 @@ git commit -m "feat: tambah izin dan koreksi absensi"
 ### Task 5: Jurnal Harian, Foto, dan Validasi Guru
 
 **Files:**
+
 - Create: `app/Http/Controllers/JournalController.php`
 - Create: `app/Http/Requests/Journals/StoreJournalRequest.php`, `UpdateJournalRequest.php`, `RejectJournalRequest.php`
 - Create: `resources/js/pages/journals/index.tsx`, `resources/js/pages/journals/review.tsx`
@@ -622,6 +631,7 @@ git commit -m "feat: tambah izin dan koreksi absensi"
 - Test: `tests/Feature/JournalManagementTest.php`
 
 **Interfaces:**
+
 - Peserta: `index()` mengirim `placement`, `journals` (termasuk komentar, dipaginasi 15), `canWrite`, `isReadOnly`.
 - Staf: `reviewIndex()` mengirim `journals` (dipaginasi 20), filter, `canReview`, `canComment`; `canComment = can('journals.comment')` sehingga guru tidak mendapat tombol komentar.
 - `photos` maksimal 3, jpg/jpeg/png, 5 MB per file; hanya saat store; disimpan di disk `local` folder `journals`.
@@ -664,12 +674,14 @@ git commit -m "feat: tambah jurnal harian dan validasi guru"
 ### Task 6: Komentar Pembimbing Lapangan
 
 **Files:**
+
 - Create: `app/Http/Controllers/JournalCommentController.php`
 - Create: `app/Http/Requests/Journals/StoreJournalCommentRequest.php`
 - Modify: `resources/js/pages/journals/review.tsx`, `routes/web.php`
 - Test: `tests/Feature/JournalManagementTest.php`
 
 **Interfaces:**
+
 - `body` wajib 3–500 karakter.
 - Hanya admin atau pembimbing lapangan penempatan yang boleh menulis komentar; guru hanya memvalidasi/menolak.
 - Peserta pemilik jurnal boleh membaca komentar pada payload `/journals`; peserta tidak boleh menulis komentar.
@@ -706,6 +718,7 @@ git commit -m "feat: tambah komentar jurnal pembimbing lapangan"
 ### Task 7: Monitoring Harian, Dashboard, dan Navigasi
 
 **Files:**
+
 - Create: `app/Http/Controllers/MonitoringController.php`
 - Create: `resources/js/pages/monitoring/index.tsx`, `resources/js/pages/monitoring/show.tsx`
 - Modify: `app/Http/Controllers/DashboardController.php`, `resources/js/pages/dashboard.tsx`, `resources/js/components/app-sidebar.tsx`
@@ -713,6 +726,7 @@ git commit -m "feat: tambah komentar jurnal pembimbing lapangan"
 - Test: `tests/Feature/MonitoringTest.php`, `tests/Feature/DashboardTest.php`
 
 **Interfaces:**
+
 - `monitoring.index` mengirim `date`, `rows` (dipaginasi 50), `summary`, `options`, `canDecide` (false untuk pembimbing).
 - `monitoring.show` mengirim `date`, `placement`, `days` (30 hari terakhir sampai tanggal terpilih, dibatasi periode penempatan dan hari ini), `summary` total hadir/terlambat/izin/sakit/alpha, dan `canDecide`.
 - Dashboard `assigned` mengirim ringkasan hari ini + maksimal 5 peserta; `own` mengirim status absensi dan jumlah jurnal hari ini; `all` mengirim ringkasan seluruh sekolah. Ringkasan memakai `DailyStatus` yang sama dengan monitoring.
@@ -756,6 +770,7 @@ git commit -m "feat: tambah monitoring harian dan dashboard binaan"
 ### Task 8: Dokumentasi, Build, dan Verifikasi Penuh
 
 **Files:**
+
 - Modify: `docs/PRD-e-PKL.md`, `docs/PERMISSIONS.md`, `docs/PANDUAN-PENGUJIAN.md`, `README.md`
 - Modify only files that fail verification.
 
@@ -774,6 +789,7 @@ Tandai Fase 1.4 selesai hanya setelah verifikasi; sebut ringkas fitur dan perint
 - [ ] **Step 4: Verifikasi backend**
 
 Run:
+
 ```bash
 php artisan migrate:fresh --seed
 php artisan test
@@ -781,15 +797,18 @@ vendor/bin/phpstan analyse --no-progress
 vendor/bin/pint --test
 git diff --check
 ```
+
 Expected: seluruh test lulus; PHPStan tidak menambah temuan baru dari baseline 31; Pint dan diff check bersih.
 
 - [ ] **Step 5: Verifikasi frontend dan build**
 
 Run:
+
 ```bash
 npm run types:check
 npm run build
 ```
+
 Expected: keduanya exit 0; `public/build` berubah sesuai aset baru.
 
 - [ ] **Step 6: Verifikasi browser**

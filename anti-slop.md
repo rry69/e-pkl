@@ -1,4 +1,3 @@
-
 # **MASTER CHECKLIST: ANTI-AI SLOP DESIGN**
 
 ## **1. Design philosophy & creative direction**

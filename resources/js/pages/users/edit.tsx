@@ -24,7 +24,12 @@ export default function UsersEdit({ user, roles, places, isSelf }: Props) {
                     </p>
                 </div>
 
-            <UserForm user={user} roles={roles} places={places} isSelf={isSelf} />
+                <UserForm
+                    user={user}
+                    roles={roles}
+                    places={places}
+                    isSelf={isSelf}
+                />
             </div>
         </>
     );

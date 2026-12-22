@@ -36,7 +36,8 @@ export default function Login({ status }: Props) {
 
     setLayoutProps({
         title: 'Masuk ke Akun',
-        description: 'Masukkan nama pengguna dan kata sandi Anda untuk melanjutkan',
+        description:
+            'Masukkan nama pengguna dan kata sandi Anda untuk melanjutkan',
     });
 
     return (
@@ -74,16 +75,21 @@ export default function Login({ status }: Props) {
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-[clamp(1rem,4vw,1.25rem)]"
                 onStart={() => setFormError(null)}
                 onNetworkError={() => setFormError(NETWORK_ERROR_MESSAGE)}
-                onHttpException={(response) => setFormError(httpErrorMessage(response.status))}
+                onHttpException={(response) =>
+                    setFormError(httpErrorMessage(response.status))
+                }
             >
                 {({ processing, errors }) => (
                     <>
                         <div className="grid gap-4">
                             <div className="grid gap-2">
-                                <Label htmlFor="username" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="username"
+                                    className="text-sm font-medium"
+                                >
                                     Nama pengguna
                                 </Label>
                                 <div className="relative">
@@ -95,17 +101,29 @@ export default function Login({ status }: Props) {
                                         autoFocus
                                         autoComplete="username"
                                         placeholder="NISN, NIP, atau nama pengguna"
-                                        className="h-10 pl-9.5 text-sm"
-                                        aria-invalid={errors.username ? 'true' : undefined}
-                                        aria-describedby={errors.username ? 'username-error' : undefined}
+                                        className="h-11 pl-9.5 sm:h-10"
+                                        aria-invalid={
+                                            errors.username ? 'true' : undefined
+                                        }
+                                        aria-describedby={
+                                            errors.username
+                                                ? 'username-error'
+                                                : undefined
+                                        }
                                     />
-                                    <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                                    <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                                 </div>
-                                <InputError id="username-error" message={errors.username} />
+                                <InputError
+                                    id="username-error"
+                                    message={errors.username}
+                                />
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="password" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="password"
+                                    className="text-sm font-medium"
+                                >
                                     Kata sandi
                                 </Label>
                                 <PasswordInput
@@ -114,15 +132,24 @@ export default function Login({ status }: Props) {
                                     required
                                     autoComplete="current-password"
                                     placeholder="Masukkan kata sandi"
-                                    className="h-10 text-sm"
+                                    className="h-11 sm:h-10"
                                     startIcon={Lock}
-                                    aria-invalid={errors.password ? 'true' : undefined}
-                                    aria-describedby={errors.password ? 'password-error' : undefined}
+                                    aria-invalid={
+                                        errors.password ? 'true' : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'password-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError id="password-error" message={errors.password} />
+                                <InputError
+                                    id="password-error"
+                                    message={errors.password}
+                                />
                             </div>
 
-                            <div className="flex items-center space-x-2.5 pt-0.5">
+                            <div className="flex min-h-11 items-center space-x-2.5 pt-0.5 sm:min-h-0">
                                 <Checkbox
                                     id="remember"
                                     name="remember"
@@ -130,7 +157,7 @@ export default function Login({ status }: Props) {
                                 />
                                 <Label
                                     htmlFor="remember"
-                                    className="cursor-pointer text-xs font-normal text-muted-foreground hover:text-foreground select-none"
+                                    className="cursor-pointer text-xs font-normal text-muted-foreground select-none hover:text-foreground"
                                 >
                                     Ingat saya di perangkat ini
                                 </Label>
@@ -139,7 +166,7 @@ export default function Login({ status }: Props) {
                             <Button
                                 type="submit"
                                 size="lg"
-                                className="mt-1 h-10 w-full font-medium shadow-xs"
+                                className="mt-1 h-11 w-full font-medium shadow-xs sm:h-10"
                                 disabled={processing}
                                 data-test="login-button"
                             >
@@ -156,7 +183,9 @@ export default function Login({ status }: Props) {
 
                         <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-center text-xs text-muted-foreground">
                             <span>Lupa kata sandi? Hubungi </span>
-                            <span className="font-medium text-foreground">admin sekolah</span>
+                            <span className="font-medium text-foreground">
+                                admin sekolah
+                            </span>
                             <span> atau guru pembimbing Anda.</span>
                         </div>
                     </>
@@ -176,7 +205,7 @@ function ThemeToggle() {
             onClick={() => updateAppearance(isDark ? 'light' : 'dark')}
             aria-label={isDark ? 'Gunakan mode terang' : 'Gunakan mode gelap'}
             title={isDark ? 'Mode terang' : 'Mode gelap'}
-            className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
         >
             {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </button>

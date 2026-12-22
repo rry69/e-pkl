@@ -15,12 +15,14 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import type { SidebarNavItem } from '@/types';
 
 function NavCollapsibleItem({ item }: { item: SidebarNavItem }) {
     const { isCurrentUrl } = useCurrentUrl();
+    const { setOpenMobile } = useSidebar();
     const hasActiveChild =
         item.items?.some((subItem) => isCurrentUrl(subItem.href)) ?? false;
     const [isOpen, setIsOpen] = useState(hasActiveChild);
@@ -56,7 +58,11 @@ function NavCollapsibleItem({ item }: { item: SidebarNavItem }) {
                                     asChild
                                     isActive={isCurrentUrl(subItem.href)}
                                 >
-                                    <Link href={subItem.href} prefetch>
+                                    <Link
+                                        href={subItem.href}
+                                        prefetch
+                                        onClick={() => setOpenMobile(false)}
+                                    >
                                         <span>{subItem.title}</span>
                                     </Link>
                                 </SidebarMenuSubButton>
@@ -77,6 +83,7 @@ export function NavMain({
     label?: string;
 }) {
     const { isCurrentUrl } = useCurrentUrl();
+    const { setOpenMobile } = useSidebar();
 
     return (
         <SidebarGroup className="px-2 py-0">
@@ -100,7 +107,11 @@ export function NavMain({
                                 isActive={isCurrentUrl(item.href)}
                                 tooltip={{ children: item.title }}
                             >
-                                <Link href={item.href} prefetch>
+                                <Link
+                                    href={item.href}
+                                    prefetch
+                                    onClick={() => setOpenMobile(false)}
+                                >
                                     {item.icon && <item.icon />}
                                     <span>{item.title}</span>
                                 </Link>

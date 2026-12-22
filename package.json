@@ -1,7 +1,24 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
+    "name": "manajemen-magang-pkl",
+    "version": "1.0.0",
     "private": true,
+    "description": "Sistem manajemen Praktik Kerja Lapangan (PKL) untuk satu SMK. Requirement lengkap ada di [docs/PRD-e-PKL.md](docs/PRD-e-PKL.md).",
+    "keywords": [],
+    "homepage": "https://github.com/rry69/e-pkl#readme",
+    "bugs": {
+        "url": "https://github.com/rry69/e-pkl/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/rry69/e-pkl.git"
+    },
+    "directories": {
+        "doc": "docs",
+        "test": "tests"
+    },
     "type": "module",
+    "main": "index.js",
     "scripts": {
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",
@@ -71,22 +88,5 @@
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
-    },
-    "name": "manajemen-magang-pkl",
-    "version": "1.0.0",
-    "description": "Sistem manajemen Praktik Kerja Lapangan (PKL) untuk satu SMK. Requirement lengkap ada di [docs/PRD-e-PKL.md](docs/PRD-e-PKL.md).",
-    "main": "index.js",
-    "directories": {
-        "doc": "docs",
-        "test": "tests"
-    },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/rry69/e-pkl.git"
-    },
-    "keywords": [],
-    "bugs": {
-        "url": "https://github.com/rry69/e-pkl/issues"
-    },
-    "homepage": "https://github.com/rry69/e-pkl#readme"
+    }
 }

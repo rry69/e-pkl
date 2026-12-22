@@ -48,11 +48,15 @@ export default function PasskeyVerify({
                 <Button
                     type="button"
                     variant="outline"
-                    className="h-10 w-full text-sm font-medium shadow-xs"
+                    className="h-11 w-full text-sm font-medium shadow-xs sm:h-10"
                     onClick={verify}
                     disabled={isLoading}
                 >
-                    {isLoading ? <Spinner className="size-4" /> : <KeyRound className="size-4 text-muted-foreground" />}
+                    {isLoading ? (
+                        <Spinner className="size-4" />
+                    ) : (
+                        <KeyRound className="size-4 text-muted-foreground" />
+                    )}
                     {isLoading
                         ? (loadingLabel ?? 'Memverifikasi passkey...')
                         : (label ?? 'Masuk dengan passkey')}
@@ -67,7 +71,12 @@ export default function PasskeyVerify({
                     <Separator className="w-full" />
                 </div>
                 <div className="relative flex justify-center text-xs">
-                    <span className={cn('px-2.5 text-xs text-muted-foreground', separatorBg)}>
+                    <span
+                        className={cn(
+                            'px-2.5 text-xs text-muted-foreground',
+                            separatorBg,
+                        )}
+                    >
                         {separator ?? 'Atau masuk dengan nama pengguna'}
                     </span>
                 </div>
