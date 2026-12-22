@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeClosed } from 'iconoir-react';
 import type { ComponentProps, Ref } from 'react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
@@ -37,7 +37,7 @@ export default function PasswordInput({
                 }
             >
                 {showPassword ? (
-                    <EyeOff className="size-4" />
+                    <EyeClosed className="size-4" />
                 ) : (
                     <Eye className="size-4" />
                 )}

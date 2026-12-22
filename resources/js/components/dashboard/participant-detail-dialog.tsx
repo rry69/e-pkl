@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Xmark } from 'iconoir-react';
 import MonitoringFullDetail from '@/components/dashboard/monitoring-full-detail';
 import { Button } from '@/components/ui/button';
 import {
@@ -98,7 +98,7 @@ export default function ParticipantDetailDialog({
                             aria-label="Tutup dialog"
                             className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-2.5 sm:right-2.5 sm:size-9"
                         >
-                            <X className="size-4" aria-hidden="true" />
+                            <Xmark className="size-4" aria-hidden="true" />
                         </Button>
                     </DialogClose>
                 </div>

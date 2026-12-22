@@ -10,7 +10,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, NavArrowLeft, NavArrowRight } from 'iconoir-react';
 import {
     AnimatePresence,
     animate,
@@ -231,7 +231,7 @@ function RowView({
                 />
             )}
             {row.to && (
-                <ChevronRight
+                <NavArrowRight
                     aria-hidden="true"
                     className="-mr-1 size-4 shrink-0 text-zinc-400 dark:text-zinc-500"
                 />
@@ -430,7 +430,7 @@ export function StackPanel({ pages, root, className }: StackPanelProps) {
                                 transition={{ duration: 0.18 }}
                                 type="button"
                             >
-                                <ChevronLeft
+                                <NavArrowLeft
                                     aria-hidden="true"
                                     className="size-4 shrink-0"
                                 />

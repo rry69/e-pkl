@@ -1,6 +1,6 @@
 import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
 import { Link } from '@inertiajs/react';
-import { ArrowUpRight, Eye } from 'lucide-react';
+import { ArrowUpRight, Eye } from 'iconoir-react';
 import type { ReactNode } from 'react';
 import AppleActivityCard, {
     type ActivityData,

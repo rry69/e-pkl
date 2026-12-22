@@ -10,7 +10,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { RotateCw, Upload, X } from 'lucide-react';
+import { RefreshDouble, Upload, Xmark } from 'iconoir-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     type ChangeEvent,
@@ -453,7 +453,10 @@ const QueueRow = ({
                             onClick={() => onRetry(item.id)}
                             type="button"
                         >
-                            <RotateCw aria-hidden="true" className="size-3" />
+                            <RefreshDouble
+                                aria-hidden="true"
+                                className="size-3"
+                            />
                             Coba lagi
                         </button>
                     )}
@@ -465,7 +468,7 @@ const QueueRow = ({
                         onClick={() => onRemove(item.id)}
                         type="button"
                     >
-                        <X aria-hidden="true" className="size-3.5" />
+                        <Xmark aria-hidden="true" className="size-3.5" />
                     </button>
                 </div>
 

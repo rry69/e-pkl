@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle, WarningCircle, XmarkCircle } from 'iconoir-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,17 +53,17 @@ const statusBadgeConfig = {
     active: {
         className:
             'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-        Icon: CheckCircle2,
+        Icon: CheckCircle,
     },
     inactive: {
         className:
             'border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400',
-        Icon: XCircle,
+        Icon: XmarkCircle,
     },
     warning: {
         className:
             'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-        Icon: AlertCircle,
+        Icon: WarningCircle,
     },
 } as const;
 
@@ -158,7 +158,7 @@ export default function MonitoringFullDetail({
     if (failed) {
         return (
             <Alert variant="destructive" className="mt-5">
-                <AlertCircle />
+                <WarningCircle />
                 <AlertTitle>Gagal memuat rekap 30 hari.</AlertTitle>
                 <AlertDescription>
                     <Button

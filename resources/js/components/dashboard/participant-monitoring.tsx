@@ -21,7 +21,6 @@ import { Input } from '@/components/ui/input';
 import {
     Pagination,
     PaginationContent,
-    PaginationEllipsis,
     PaginationItem,
     PaginationLink,
 } from '@/components/ui/pagination';
@@ -48,11 +47,12 @@ import {
 } from '@/components/ui/select';
 import {
     ArrowUpRight,
-    ChevronLeft,
-    ChevronRight,
     Eye,
     Filter,
-} from 'lucide-react';
+    MoreHoriz,
+    NavArrowLeft,
+    NavArrowRight,
+} from 'iconoir-react';
 import ParticipantDetailDialog from '@/components/dashboard/participant-detail-dialog';
 import { UserAvatar } from '@/components/user-avatar';
 import { DashboardSegmentedToggle } from '@/components/dashboard/dashboard-segmented-toggle';
@@ -1736,7 +1736,7 @@ export default function ParticipantMonitoring({
                                                                     );
                                                                 }}
                                                             >
-                                                                <ChevronLeft aria-hidden="true" />
+                                                                <NavArrowLeft aria-hidden="true" />
                                                             </PaginationLink>
                                                         </PaginationItem>
                                                         {paginationItems.map(
@@ -1746,7 +1746,16 @@ export default function ParticipantMonitoring({
                                                                     <PaginationItem
                                                                         key={`ellipsis-${i}`}
                                                                     >
-                                                                        <PaginationEllipsis />
+                                                                        <span
+                                                                            aria-hidden
+                                                                            className="flex size-9 items-center justify-center"
+                                                                        >
+                                                                            <MoreHoriz className="size-4" />
+                                                                            <span className="sr-only">
+                                                                                More
+                                                                                pages
+                                                                            </span>
+                                                                        </span>
                                                                     </PaginationItem>
                                                                 ) : (
                                                                     <PaginationItem
@@ -1802,7 +1811,7 @@ export default function ParticipantMonitoring({
                                                                     );
                                                                 }}
                                                             >
-                                                                <ChevronRight aria-hidden="true" />
+                                                                <NavArrowRight aria-hidden="true" />
                                                             </PaginationLink>
                                                         </PaginationItem>
                                                     </PaginationContent>

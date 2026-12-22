@@ -10,7 +10,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { CheckCircle, WarningTriangle, Xmark } from 'iconoir-react';
 import {
     type KeyboardEvent,
     type PointerEvent,
@@ -567,12 +567,12 @@ export default function UptimeCard({
                 <p className="text-sm font-medium">{title}</p>
                 {openIssues.length ? (
                     <p className="flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400">
-                        <TriangleAlert aria-hidden className="size-4" />
+                        <WarningTriangle aria-hidden className="size-4" />
                         {openIssues.length} DUDI ada catatan hari ini
                     </p>
                 ) : (
                     <p className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
-                        <CircleCheck aria-hidden className="size-4" />
+                        <CheckCircle aria-hidden className="size-4" />
                         Tidak ada masalah tercatat hari ini
                     </p>
                 )}
@@ -702,7 +702,7 @@ export default function UptimeCard({
                                     }}
                                     type="button"
                                 >
-                                    <X aria-hidden className="size-3.5" />
+                                    <Xmark aria-hidden className="size-3.5" />
                                 </button>
                             </div>
                             {!logIncident ? (

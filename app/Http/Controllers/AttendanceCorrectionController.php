@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\AttendanceStatus;
 use App\Http\Requests\Attendance\DecideCorrectionRequest;
 use App\Http\Requests\Attendance\StoreCorrectionRequest;
+use App\Models\AttendanceAttachmentUpload;
 use App\Models\AttendanceCorrection;
 use App\Models\Placement;
 use App\Models\User;
@@ -80,8 +81,11 @@ final class AttendanceCorrectionController extends Controller
             ]);
         }
 
-        $attachmentPath = null;
-        if ($request->hasFile('attachment')) {
+        $uploadId = $request->filled('attachment_uploads.0')
+            ? (int) $request->input('attachment_uploads.0')
+            : null;
+        $attachmentPath = AttendanceAttachmentUpload::consume($uploadId, $student->user_id, 'corrections');
+        if ($attachmentPath === null && $request->hasFile('attachment')) {
             $attachmentPath = $request->file('attachment')->store('corrections', 'local');
         }
 

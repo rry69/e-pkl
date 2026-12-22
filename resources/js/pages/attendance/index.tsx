@@ -1,15 +1,19 @@
 import { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
-    AlertCircle,
     Calendar,
-    CheckCircle2,
+    CheckCircle,
     Clock,
-    FileText,
     MapPin,
-    Upload,
-} from 'lucide-react';
+    PageEdit,
+    RefreshDouble,
+    WarningCircle,
+} from 'iconoir-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
+import {
+    FileUploader,
+    type FileUploadSummary,
+} from '@/components/file-uploader';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -26,7 +30,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DateWheelPicker } from '@/components/ui/date-wheel-picker';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -51,6 +55,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import InputError from '@/components/input-error';
+import { Textarea } from '@/components/ui/textarea';
 
 type Placement = {
     id: number;
@@ -137,6 +142,9 @@ type Props = {
     config: {
         max_accuracy_m: number;
         late_grace_minutes: number;
+        max_leave_days: number;
+        max_leave_backdate_days: number;
+        attachment_max_kb: number;
     };
     canCorrect: boolean;
     isReadOnly: boolean;
@@ -152,6 +160,19 @@ const formatDate = (val: string): string => {
     if (!val) return '-';
     return `${val.slice(8, 10)}/${val.slice(5, 7)}/${val.slice(0, 4)}`;
 };
+
+const shiftISODate = (value: string, days: number): string => {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + days))
+        .toISOString()
+        .slice(0, 10);
+};
+
+const emptyUploadSummary = (): FileUploadSummary => ({
+    ids: [],
+    uploading: false,
+    hasError: false,
+});
 
 export default function AttendanceIndex({
     placement,
@@ -169,15 +190,19 @@ export default function AttendanceIndex({
     const [gpsError, setGpsError] = useState<string | null>(null);
     const [openCorrection, setOpenCorrection] = useState(false);
     const [openLeave, setOpenLeave] = useState(false);
+    const [correctionUpload, setCorrectionUpload] =
+        useState<FileUploadSummary>(emptyUploadSummary);
+    const [leaveUpload, setLeaveUpload] =
+        useState<FileUploadSummary>(emptyUploadSummary);
 
     const correctionForm = useForm<{
         date: string;
         reason: string;
-        attachment: File | null;
+        attachment_uploads: number[];
     }>({
         date: today,
         reason: '',
-        attachment: null,
+        attachment_uploads: [],
     });
 
     const leaveForm = useForm<{
@@ -185,13 +210,13 @@ export default function AttendanceIndex({
         start_date: string;
         end_date: string;
         reason: string;
-        attachment: File | null;
+        attachment_uploads: number[];
     }>({
         type: 'izin',
         start_date: today,
         end_date: today,
         reason: '',
-        attachment: null,
+        attachment_uploads: [],
     });
 
     const handleGpsCheckIn = () => {
@@ -274,24 +299,64 @@ export default function AttendanceIndex({
         );
     };
 
+    const closeCorrection = () => {
+        setOpenCorrection(false);
+        correctionForm.reset();
+        correctionForm.clearErrors();
+        setCorrectionUpload(emptyUploadSummary());
+    };
+
+    const closeLeave = () => {
+        setOpenLeave(false);
+        leaveForm.reset();
+        leaveForm.clearErrors();
+        setLeaveUpload(emptyUploadSummary());
+    };
+
     const submitCorrection = (e: FormEvent) => {
         e.preventDefault();
+        if (
+            correctionForm.processing ||
+            correctionUpload.uploading ||
+            correctionUpload.hasError
+        ) {
+            return;
+        }
+        correctionForm.transform((data) => ({
+            ...data,
+            attachment_uploads: correctionUpload.ids,
+        }));
         correctionForm.post('/attendance/corrections', {
-            onSuccess: () => {
-                setOpenCorrection(false);
-                correctionForm.reset();
-            },
+            preserveScroll: true,
+            onSuccess: closeCorrection,
         });
     };
 
     const submitLeave = (e: FormEvent) => {
         e.preventDefault();
+        if (
+            leaveForm.processing ||
+            leaveUpload.uploading ||
+            leaveUpload.hasError
+        ) {
+            return;
+        }
+        leaveForm.transform((data) => ({
+            ...data,
+            attachment_uploads: leaveUpload.ids,
+        }));
         leaveForm.post('/leaves', {
-            onSuccess: () => {
-                setOpenLeave(false);
-                leaveForm.reset();
-            },
+            preserveScroll: true,
+            onSuccess: closeLeave,
         });
+    };
+
+    const handleLeaveStart = (date: string) => {
+        leaveForm.setData((previous) => ({
+            ...previous,
+            start_date: date,
+            end_date: previous.end_date < date ? date : previous.end_date,
+        }));
     };
 
     if (!placement) {
@@ -318,6 +383,46 @@ export default function AttendanceIndex({
             </>
         );
     }
+
+    const maxAttachmentKb = config.attachment_max_kb || 5120;
+    const maxAttachmentMb = Math.max(1, Math.round(maxAttachmentKb / 1024));
+    const maxAttachmentBytes = maxAttachmentKb * 1024;
+    const backdatedLimit = shiftISODate(
+        today,
+        -(config.max_leave_backdate_days || 7),
+    );
+    const minLeaveStart =
+        placement.start_date > backdatedLimit
+            ? placement.start_date
+            : backdatedLimit;
+    const maxCorrectionDate =
+        today < placement.end_date ? today : placement.end_date;
+    const leaveRangeMax = shiftISODate(
+        leaveForm.data.start_date || today,
+        (config.max_leave_days || 30) - 1,
+    );
+    const leaveEndMax =
+        leaveRangeMax < placement.end_date ? leaveRangeMax : placement.end_date;
+    const isValidAttachment = (file: File): boolean => {
+        const validType =
+            ['application/pdf', 'image/jpeg', 'image/png'].includes(
+                file.type,
+            ) || /\.(pdf|jpe?g|png)$/i.test(file.name);
+        return validType && file.size <= maxAttachmentBytes;
+    };
+    const correctionErrors = correctionForm.errors as Record<
+        string,
+        string | undefined
+    >;
+    const correctionAttachmentError =
+        correctionErrors.attachment_uploads ??
+        correctionErrors['attachment_uploads.0'] ??
+        correctionErrors.attachment;
+    const leaveErrors = leaveForm.errors as Record<string, string | undefined>;
+    const leaveAttachmentError =
+        leaveErrors.attachment_uploads ??
+        leaveErrors['attachment_uploads.0'] ??
+        leaveErrors.attachment;
 
     return (
         <>
@@ -365,7 +470,7 @@ export default function AttendanceIndex({
 
                             {gpsError && (
                                 <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                                    <AlertCircle className="h-4 w-4 shrink-0" />
+                                    <WarningCircle className="h-4 w-4 shrink-0" />
                                     <span>{gpsError}</span>
                                 </div>
                             )}
@@ -465,7 +570,7 @@ export default function AttendanceIndex({
                                                 </div>
                                             ) : (
                                                 <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                                    <CheckCircle className="h-4 w-4 text-green-600" />
                                                     Check-out tercatat pada
                                                     pukul{' '}
                                                     <strong>
@@ -510,7 +615,7 @@ export default function AttendanceIndex({
                                 onClick={() => setOpenCorrection(true)}
                                 disabled={!canCorrect}
                             >
-                                <FileText className="h-4 w-4" />
+                                <PageEdit className="h-4 w-4" />
                                 Ajukan Koreksi Absensi
                             </Button>
                             <p className="text-xs text-muted-foreground">
@@ -729,9 +834,11 @@ export default function AttendanceIndex({
             {/* Modal Koreksi */}
             <Dialog
                 open={openCorrection}
-                onOpenChange={(val: boolean) => setOpenCorrection(val)}
+                onOpenChange={(val: boolean) =>
+                    val ? setOpenCorrection(true) : closeCorrection()
+                }
             >
-                <DialogContent>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Ajukan Koreksi Absensi</DialogTitle>
                         <DialogDescription>
@@ -739,25 +846,23 @@ export default function AttendanceIndex({
                             di luar radius, atau kendala akurasi GPS.
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={submitCorrection} className="space-y-4">
-                        <div className="space-y-1.5">
+                    <form onSubmit={submitCorrection} className="grid gap-4">
+                        <div className="grid gap-2">
                             <Label htmlFor="c_date">Tanggal</Label>
-                            <Input
+                            <DateWheelPicker
                                 id="c_date"
-                                type="date"
                                 value={correctionForm.data.date}
-                                onChange={(e) =>
-                                    correctionForm.setData(
-                                        'date',
-                                        e.target.value,
-                                    )
+                                onChange={(date) =>
+                                    correctionForm.setData('date', date)
                                 }
+                                min={placement.start_date}
+                                max={maxCorrectionDate}
                             />
                             <InputError message={correctionForm.errors.date} />
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="grid gap-2">
                             <Label htmlFor="c_reason">Alasan Koreksi</Label>
-                            <textarea
+                            <Textarea
                                 id="c_reason"
                                 rows={3}
                                 placeholder="Jelaskan alasan atau kendala teknis..."
@@ -768,44 +873,73 @@ export default function AttendanceIndex({
                                         e.target.value,
                                     )
                                 }
-                                className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                             <InputError
                                 message={correctionForm.errors.reason}
                             />
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="c_att">
-                                Lampiran Bukti (Opsional, PDF/JPG/PNG max 5MB)
+                        <div className="grid gap-2">
+                            <Label htmlFor="correction-attachment-trigger">
+                                Lampiran Bukti (opsional)
                             </Label>
-                            <Input
-                                id="c_att"
-                                type="file"
+                            <FileUploader
+                                id="correction-attachment"
+                                endpoint="/attendance/attachments"
+                                fieldName="attachment"
                                 accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={(e) =>
-                                    correctionForm.setData(
-                                        'attachment',
-                                        e.target.files?.[0] || null,
-                                    )
-                                }
+                                maxFiles={1}
+                                validateFile={isValidAttachment}
+                                invalidMessage={`Format harus PDF/JPG/JPEG/PNG dan ukuran maksimal ${maxAttachmentMb} MB.`}
+                                onChange={setCorrectionUpload}
+                                disabled={correctionForm.processing}
+                                itemLabel="lampiran"
+                                fieldLabel="Lampiran bukti (opsional)"
+                                pickLabel="Pilih lampiran"
+                                addLabel="Tambah lampiran"
+                                fullLabel="Batas 1 lampiran tercapai"
+                                listLabel="Daftar lampiran koreksi"
                             />
-                            <InputError
-                                message={correctionForm.errors.attachment}
-                            />
+                            <p
+                                id="correction-attachment-hint"
+                                className="text-xs text-muted-foreground"
+                            >
+                                Maksimal 1 lampiran, format PDF/JPG/JPEG/PNG,
+                                ukuran maksimal {maxAttachmentMb} MB. Lampiran
+                                diunggah otomatis dan dapat diunggah ulang jika
+                                gagal.
+                            </p>
+                            <InputError message={correctionAttachmentError} />
                         </div>
                         <DialogFooter>
                             <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setOpenCorrection(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
                                 type="submit"
-                                disabled={correctionForm.processing}
+                                title={
+                                    correctionUpload.uploading
+                                        ? 'Menunggu lampiran selesai diunggah'
+                                        : correctionUpload.hasError
+                                          ? 'Perbaiki atau hapus lampiran yang gagal'
+                                          : 'Kirim pengajuan'
+                                }
+                                disabled={
+                                    correctionForm.processing ||
+                                    correctionUpload.uploading ||
+                                    correctionUpload.hasError
+                                }
                             >
-                                Kirim Pengajuan
+                                {correctionForm.processing ||
+                                correctionUpload.uploading ? (
+                                    <>
+                                        <RefreshDouble
+                                            className="size-4 animate-spin motion-reduce:animate-none"
+                                            aria-hidden="true"
+                                        />
+                                        {correctionUpload.uploading
+                                            ? 'Mengunggah...'
+                                            : 'Mengirim...'}
+                                    </>
+                                ) : (
+                                    'Kirim Pengajuan'
+                                )}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -815,9 +949,11 @@ export default function AttendanceIndex({
             {/* Modal Izin / Sakit */}
             <Dialog
                 open={openLeave}
-                onOpenChange={(val: boolean) => setOpenLeave(val)}
+                onOpenChange={(val: boolean) =>
+                    val ? setOpenLeave(true) : closeLeave()
+                }
             >
-                <DialogContent>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Ajukan Izin atau Sakit</DialogTitle>
                         <DialogDescription>
@@ -825,8 +961,8 @@ export default function AttendanceIndex({
                             pelaksanaan PKL.
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={submitLeave} className="space-y-4">
-                        <div className="space-y-1.5">
+                    <form onSubmit={submitLeave} className="grid gap-4">
+                        <div className="grid gap-2">
                             <Label htmlFor="l_type">Jenis Pengajuan</Label>
                             <Select
                                 value={leaveForm.data.type}
@@ -845,44 +981,41 @@ export default function AttendanceIndex({
                             <InputError message={leaveForm.errors.type} />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
+                            <div className="grid gap-2">
                                 <Label htmlFor="l_start">Tanggal Mulai</Label>
-                                <Input
+                                <DateWheelPicker
                                     id="l_start"
-                                    type="date"
                                     value={leaveForm.data.start_date}
-                                    onChange={(e) =>
-                                        leaveForm.setData(
-                                            'start_date',
-                                            e.target.value,
-                                        )
-                                    }
+                                    onChange={handleLeaveStart}
+                                    min={minLeaveStart}
+                                    max={placement.end_date}
                                 />
                                 <InputError
                                     message={leaveForm.errors.start_date}
                                 />
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="grid gap-2">
                                 <Label htmlFor="l_end">Tanggal Selesai</Label>
-                                <Input
+                                <DateWheelPicker
                                     id="l_end"
-                                    type="date"
                                     value={leaveForm.data.end_date}
-                                    onChange={(e) =>
-                                        leaveForm.setData(
-                                            'end_date',
-                                            e.target.value,
-                                        )
+                                    onChange={(date) =>
+                                        leaveForm.setData('end_date', date)
                                     }
+                                    min={
+                                        leaveForm.data.start_date ||
+                                        minLeaveStart
+                                    }
+                                    max={leaveEndMax}
                                 />
                                 <InputError
                                     message={leaveForm.errors.end_date}
                                 />
                             </div>
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="grid gap-2">
                             <Label htmlFor="l_reason">Alasan</Label>
-                            <textarea
+                            <Textarea
                                 id="l_reason"
                                 rows={3}
                                 placeholder="Tuliskan alasan permohonan izin/sakit..."
@@ -890,40 +1023,71 @@ export default function AttendanceIndex({
                                 onChange={(e) =>
                                     leaveForm.setData('reason', e.target.value)
                                 }
-                                className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                             <InputError message={leaveForm.errors.reason} />
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="l_att">
-                                Lampiran Surat Dokter / Izin (Opsional, max 5MB)
+                        <div className="grid gap-2">
+                            <Label htmlFor="leave-attachment-trigger">
+                                Lampiran Surat Dokter / Izin (opsional)
                             </Label>
-                            <Input
-                                id="l_att"
-                                type="file"
+                            <FileUploader
+                                id="leave-attachment"
+                                endpoint="/attendance/attachments"
+                                fieldName="attachment"
                                 accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={(e) =>
-                                    leaveForm.setData(
-                                        'attachment',
-                                        e.target.files?.[0] || null,
-                                    )
-                                }
+                                maxFiles={1}
+                                validateFile={isValidAttachment}
+                                invalidMessage={`Format harus PDF/JPG/JPEG/PNG dan ukuran maksimal ${maxAttachmentMb} MB.`}
+                                onChange={setLeaveUpload}
+                                disabled={leaveForm.processing}
+                                itemLabel="lampiran"
+                                fieldLabel="Lampiran surat dokter / izin (opsional)"
+                                pickLabel="Pilih lampiran"
+                                addLabel="Tambah lampiran"
+                                fullLabel="Batas 1 lampiran tercapai"
+                                listLabel="Daftar lampiran izin atau sakit"
                             />
-                            <InputError message={leaveForm.errors.attachment} />
+                            <p
+                                id="leave-attachment-hint"
+                                className="text-xs text-muted-foreground"
+                            >
+                                Maksimal 1 lampiran, format PDF/JPG/JPEG/PNG,
+                                ukuran maksimal {maxAttachmentMb} MB. Lampiran
+                                diunggah otomatis dan dapat diunggah ulang jika
+                                gagal.
+                            </p>
+                            <InputError message={leaveAttachmentError} />
                         </div>
                         <DialogFooter>
                             <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setOpenLeave(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
                                 type="submit"
-                                disabled={leaveForm.processing}
+                                title={
+                                    leaveUpload.uploading
+                                        ? 'Menunggu lampiran selesai diunggah'
+                                        : leaveUpload.hasError
+                                          ? 'Perbaiki atau hapus lampiran yang gagal'
+                                          : 'Kirim permohonan'
+                                }
+                                disabled={
+                                    leaveForm.processing ||
+                                    leaveUpload.uploading ||
+                                    leaveUpload.hasError
+                                }
                             >
-                                Kirim Permohonan
+                                {leaveForm.processing ||
+                                leaveUpload.uploading ? (
+                                    <>
+                                        <RefreshDouble
+                                            className="size-4 animate-spin motion-reduce:animate-none"
+                                            aria-hidden="true"
+                                        />
+                                        {leaveUpload.uploading
+                                            ? 'Mengunggah...'
+                                            : 'Mengirim...'}
+                                    </>
+                                ) : (
+                                    'Kirim Permohonan'
+                                )}
                             </Button>
                         </DialogFooter>
                     </form>

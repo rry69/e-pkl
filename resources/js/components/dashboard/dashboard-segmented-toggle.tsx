@@ -1,11 +1,11 @@
 import { motion } from 'motion/react';
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, SVGProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface SegmentedToggleItem<T extends string = string> {
     id: T;
     label: string;
-    icon?: LucideIcon;
+    icon?: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 export function DashboardSegmentedToggle<T extends string = string>({

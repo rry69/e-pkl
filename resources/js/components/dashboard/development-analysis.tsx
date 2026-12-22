@@ -4,11 +4,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Counter from '@/components/animata/text/counter';
 import {
     ArrowUpRight,
-    ChevronLeft,
-    ChevronRight,
     Eye,
     Filter,
-} from 'lucide-react';
+    MoreHoriz,
+    NavArrowLeft,
+    NavArrowRight,
+} from 'iconoir-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import SectionHeader from '@/components/dashboard/section-header';
@@ -17,7 +18,6 @@ import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import {
     Pagination,
     PaginationContent,
-    PaginationEllipsis,
     PaginationItem,
     PaginationLink,
 } from '@/components/ui/pagination';
@@ -1908,7 +1908,7 @@ export default function DevelopmentAnalysis({
                                                                     );
                                                                 }}
                                                             >
-                                                                <ChevronLeft aria-hidden="true" />
+                                                                <NavArrowLeft aria-hidden="true" />
                                                             </PaginationLink>
                                                         </PaginationItem>
                                                         {paginationItems.map(
@@ -1918,7 +1918,16 @@ export default function DevelopmentAnalysis({
                                                                     <PaginationItem
                                                                         key={`ellipsis-${i}`}
                                                                     >
-                                                                        <PaginationEllipsis />
+                                                                        <span
+                                                                            aria-hidden
+                                                                            className="flex size-9 items-center justify-center"
+                                                                        >
+                                                                            <MoreHoriz className="size-4" />
+                                                                            <span className="sr-only">
+                                                                                More
+                                                                                pages
+                                                                            </span>
+                                                                        </span>
                                                                     </PaginationItem>
                                                                 ) : (
                                                                     <PaginationItem
@@ -1980,7 +1989,7 @@ export default function DevelopmentAnalysis({
                                                                     );
                                                                 }}
                                                             >
-                                                                <ChevronRight aria-hidden="true" />
+                                                                <NavArrowRight aria-hidden="true" />
                                                             </PaginationLink>
                                                         </PaginationItem>
                                                     </PaginationContent>

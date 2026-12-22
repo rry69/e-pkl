@@ -1,6 +1,14 @@
 import { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { RotateCcw } from 'lucide-react';
+import {
+    Book,
+    Calendar,
+    GraduationCap,
+    MapPin,
+    Plus,
+    Undo,
+    User,
+} from 'iconoir-react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -159,6 +167,7 @@ export default function MyPlacement({
                     </div>
                     {canSubmit && (
                         <Button type="button" onClick={openSubmit}>
+                            <Plus className="size-4" aria-hidden="true" />
                             Ajukan penempatan
                         </Button>
                     )}
@@ -185,7 +194,11 @@ export default function MyPlacement({
                                 </h2>
                                 <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
                                     <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                            <Calendar
+                                                className="size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
                                             Periode PKL
                                         </dt>
                                         <dd className="mt-0.5 font-medium tabular-nums">
@@ -196,7 +209,11 @@ export default function MyPlacement({
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                            <Book
+                                                className="size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
                                             Tahun ajaran
                                         </dt>
                                         <dd className="mt-0.5 font-medium">
@@ -208,7 +225,11 @@ export default function MyPlacement({
                             </div>
                             <dl className="grid content-start gap-4 border-t border-border pt-4 text-sm md:col-span-5 md:border-t-0 md:border-l md:border-border md:pt-0 md:pl-6">
                                 <div>
-                                    <dt className="text-xs text-muted-foreground">
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <GraduationCap
+                                            className="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
                                         Guru pembimbing
                                     </dt>
                                     <dd className="mt-0.5 font-medium">
@@ -217,7 +238,11 @@ export default function MyPlacement({
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs text-muted-foreground">
+                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <User
+                                            className="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
                                         Pembimbing lapangan
                                     </dt>
                                     <dd className="mt-0.5 font-medium">
@@ -261,7 +286,10 @@ export default function MyPlacement({
                                         size="sm"
                                         onClick={() => withdraw(placement.id)}
                                     >
-                                        <RotateCcw className="size-3.5" />
+                                        <Undo
+                                            className="size-3.5"
+                                            aria-hidden="true"
+                                        />
                                         Tarik pengajuan
                                     </Button>
                                 )}
@@ -270,6 +298,12 @@ export default function MyPlacement({
                     </section>
                 ) : (
                     <section className="rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center shadow-xs">
+                        <span
+                            aria-hidden="true"
+                            className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full border border-border bg-muted/50 text-muted-foreground"
+                        >
+                            <MapPin className="size-5" />
+                        </span>
                         <h2 className="text-base font-semibold tracking-tight">
                             Belum ada pengajuan penempatan
                         </h2>

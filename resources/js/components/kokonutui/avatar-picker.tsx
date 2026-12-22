@@ -10,7 +10,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { ArrowRight, Dices } from 'lucide-react';
+import { ArrowRight, DiceFive } from 'iconoir-react';
 import {
     type AnimationPlaybackControls,
     animate,
@@ -1157,7 +1157,10 @@ export default function AvatarPicker({
                                 className="grid place-items-center"
                                 style={{ transform: diceRotate }}
                             >
-                                <Dices aria-hidden="true" className="size-4" />
+                                <DiceFive
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
                             </motion.span>
                         </button>
                     </div>

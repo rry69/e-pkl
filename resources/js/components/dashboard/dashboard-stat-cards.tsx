@@ -1,4 +1,4 @@
-import { BookOpen } from 'lucide-react';
+import { OpenBook } from 'iconoir-react';
 
 import LiquidGauge from '@/components/kokonutui/liquid-gauge';
 import SpendingRing, {
@@ -107,7 +107,7 @@ export default function DashboardStatCards({
 
                     <div className="col-span-2 flex h-full flex-col rounded-xl bg-muted/40 p-3 text-card-foreground sm:p-4">
                         <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
-                            <BookOpen className="size-3.5 shrink-0 sm:size-4" />
+                            <OpenBook className="size-3.5 shrink-0 sm:size-4" />
                             Jurnal &amp; Penilaian
                         </p>
                         <div className="mt-2 flex flex-wrap items-baseline gap-1.5">

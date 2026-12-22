@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Trash, Xmark } from 'iconoir-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import AvatarPicker, {
     type AvatarValue,
@@ -470,7 +470,7 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                             type="button"
                             variant="ghost"
                         >
-                            <Trash2 className="size-4" />
+                            <Trash className="size-4" />
                             Hapus avatar generated
                         </Button>
                     )}
@@ -508,7 +508,7 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                                     type="button"
                                     variant="ghost"
                                 >
-                                    <X className="size-4" />
+                                    <Xmark className="size-4" />
                                 </Button>
                             </div>
                             <div
@@ -647,7 +647,7 @@ export function ChangeProfilePhoto({ user }: { user: User }) {
                             type="button"
                             variant="ghost"
                         >
-                            <Trash2 className="size-4" />
+                            <Trash className="size-4" />
                             Hapus foto
                         </Button>
                     )}

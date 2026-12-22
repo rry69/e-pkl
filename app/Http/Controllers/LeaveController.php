@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ApprovalStatus;
 use App\Http\Requests\Attendance\DecideLeaveRequest;
 use App\Http\Requests\Attendance\StoreLeaveRequest;
+use App\Models\AttendanceAttachmentUpload;
 use App\Models\Leave;
 use App\Models\Placement;
 use App\Models\User;
@@ -88,8 +89,11 @@ final class LeaveController extends Controller
             ]);
         }
 
-        $attachmentPath = null;
-        if ($request->hasFile('attachment')) {
+        $uploadId = $request->filled('attachment_uploads.0')
+            ? (int) $request->input('attachment_uploads.0')
+            : null;
+        $attachmentPath = AttendanceAttachmentUpload::consume($uploadId, $student->user_id, 'leaves');
+        if ($attachmentPath === null && $request->hasFile('attachment')) {
             $attachmentPath = $request->file('attachment')->store('leaves', 'local');
         }
 

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import { Camera, Settings } from 'lucide-react';
+import { Camera, Settings } from 'iconoir-react';
 import { ChangeProfilePhoto } from '@/components/change-profile-photo';
 import ProfileDropdown from '@/components/kokonutui/profile-dropdown';
 import {

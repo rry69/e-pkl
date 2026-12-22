@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle, WarningCircle, XmarkCircle } from 'iconoir-react';
 import { cn } from '@/lib/utils';
 
 interface StatusBadgeProps {
@@ -21,28 +21,28 @@ export function StatusBadge({
         active: {
             bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
             dot: 'bg-emerald-500',
-            icon: CheckCircle2,
+            icon: CheckCircle,
             text: label || 'Aktif',
             pulse: true,
         },
         inactive: {
             bg: 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20',
             dot: 'bg-zinc-400',
-            icon: XCircle,
+            icon: XmarkCircle,
             text: label || 'Tidak Aktif',
             pulse: false,
         },
         warning: {
             bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
             dot: 'bg-amber-500',
-            icon: AlertCircle,
+            icon: WarningCircle,
             text: label || 'Terkunci',
             pulse: false,
         },
         danger: {
             bg: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20',
             dot: 'bg-rose-500',
-            icon: XCircle,
+            icon: XmarkCircle,
             text: label || 'Bermasalah',
             pulse: false,
         },

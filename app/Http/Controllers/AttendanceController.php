@@ -56,6 +56,9 @@ final class AttendanceController extends Controller
                 'config' => [
                     'max_accuracy_m' => PklSettings::maxAccuracyMeters(),
                     'late_grace_minutes' => PklSettings::lateGraceMinutes(),
+                    'max_leave_days' => (int) config('pkl.max_leave_days', 30),
+                    'max_leave_backdate_days' => (int) config('pkl.max_leave_backdate_days', 7),
+                    'attachment_max_kb' => (int) config('pkl.attachment_max_kb', 5120),
                 ],
                 'canCorrect' => false,
                 'isReadOnly' => true,
@@ -182,6 +185,9 @@ final class AttendanceController extends Controller
             'config' => [
                 'max_accuracy_m' => PklSettings::maxAccuracyMeters(),
                 'late_grace_minutes' => PklSettings::lateGraceMinutes(),
+                'max_leave_days' => (int) config('pkl.max_leave_days', 30),
+                'max_leave_backdate_days' => (int) config('pkl.max_leave_backdate_days', 7),
+                'attachment_max_kb' => (int) config('pkl.attachment_max_kb', 5120),
             ],
             'canCorrect' => $canCorrect,
             'isReadOnly' => $isReadOnly,

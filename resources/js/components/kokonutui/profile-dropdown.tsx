@@ -15,18 +15,18 @@
 
 import {
     Check,
-    ChevronLeft,
-    ChevronRight,
-    ChevronsUpDown,
+    Computer,
     CreditCard,
+    DataTransferBoth,
+    HalfMoon,
     LogOut,
-    Monitor,
-    Moon,
+    NavArrowLeft,
+    NavArrowRight,
     Plus,
     Settings,
-    Sun,
+    SunLight,
     User,
-} from 'lucide-react';
+} from 'iconoir-react';
 import {
     animate,
     motion,
@@ -161,9 +161,9 @@ const STATUSES: {
 ];
 
 const THEMES = [
-    { id: 'light', label: 'Light', Icon: Sun },
-    { id: 'dark', label: 'Dark', Icon: Moon },
-    { id: 'system', label: 'System', Icon: Monitor },
+    { id: 'light', label: 'Light', Icon: SunLight },
+    { id: 'dark', label: 'Dark', Icon: HalfMoon },
+    { id: 'system', label: 'System', Icon: Computer },
 ] as const;
 
 const AVATAR_TONES = [
@@ -1025,7 +1025,7 @@ export default function ProfileDropdown({
                                 uid={uid}
                             />
                         </span>
-                        <ChevronsUpDown
+                        <DataTransferBoth
                             aria-hidden="true"
                             className={cn(
                                 'size-4 shrink-0 text-zinc-400 transition-opacity duration-150 dark:text-zinc-500',
@@ -1189,7 +1189,7 @@ export default function ProfileDropdown({
                                                   <span className="flex-1">
                                                       Switch account
                                                   </span>
-                                                  <ChevronRight className="size-4 text-zinc-400 dark:text-zinc-500" />
+                                                  <NavArrowRight className="size-4 text-zinc-400 dark:text-zinc-500" />
                                               </button>
                                           ) : null}
                                           <Separator />
@@ -1231,7 +1231,7 @@ export default function ProfileDropdown({
                                               tabIndex={-1}
                                               type="button"
                                           >
-                                              <ChevronLeft className="size-4 text-zinc-400 dark:text-zinc-500" />
+                                              <NavArrowLeft className="size-4 text-zinc-400 dark:text-zinc-500" />
                                               <span className="sr-only">
                                                   Back to{' '}
                                               </span>

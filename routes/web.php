@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AssessmentController;
+use App\Http\Controllers\AttendanceAttachmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\ClassroomController;
@@ -153,6 +154,8 @@ Route::middleware('auth')->group(function () {
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
         Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
+        Route::post('attendance/attachments', [AttendanceAttachmentController::class, 'store'])->name('attendance.attachments.store');
+        Route::delete('attendance/attachments/{attendanceAttachmentUpload}', [AttendanceAttachmentController::class, 'destroy'])->name('attendance.attachments.destroy');
         Route::post('attendance/corrections', [AttendanceCorrectionController::class, 'store'])->name('attendance.corrections.store');
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
     });

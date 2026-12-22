@@ -8,10 +8,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     CalendarCheck,
     Clock,
-    LayoutDashboard,
-    Layers,
-    NotebookPen,
-} from 'lucide-react';
+    Journal,
+    StatsUpSquare,
+    ViewGrid,
+} from 'iconoir-react';
 import AppleActivityCard, {
     type ActivityData,
 } from '@/components/kokonutui/apple-activity-card';
@@ -344,10 +344,10 @@ export default function Dashboard({
                 {
                     id: 'all',
                     label: 'Semua Tampilan',
-                    icon: LayoutDashboard,
+                    icon: ViewGrid,
                 },
                 { id: 'today', label: 'Hari Ini', icon: CalendarCheck },
-                { id: 'cumulative', label: 'Kumulatif', icon: Layers },
+                { id: 'cumulative', label: 'Kumulatif', icon: StatsUpSquare },
             ]}
         />
     );
@@ -551,7 +551,7 @@ export default function Dashboard({
                                                             href="/journals"
                                                             aria-label="Tulis Jurnal Harian"
                                                         >
-                                                            <NotebookPen
+                                                            <Journal
                                                                 aria-hidden="true"
                                                                 className="size-4"
                                                             />
