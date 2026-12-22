@@ -8,6 +8,7 @@ use App\Http\Requests\Journals\StoreJournalRequest;
 use App\Http\Requests\Journals\UpdateJournalRequest;
 use App\Models\Journal;
 use App\Models\JournalAudit;
+use App\Models\JournalPhotoUpload;
 use App\Models\Placement;
 use App\Models\User;
 use App\Support\ArchiveGuard;
@@ -196,27 +197,67 @@ final class JournalController extends Controller
             ]);
         }
 
-        $photoPaths = [];
-        if ($request->hasFile('photos')) {
-            foreach ($request->file('photos') as $photoFile) {
-                $photoPaths[] = $photoFile->store('journals', 'local');
+        $uploadIds = array_map('intval', $request->input('photo_uploads', []));
+
+        $journal = DB::transaction(function () use ($request, $placement, $date, $uploadIds, $student): Journal {
+            $photoPaths = [];
+
+            if ($uploadIds !== []) {
+                $uploads = JournalPhotoUpload::query()
+                    ->where('user_id', $student->user_id)
+                    ->whereIn('id', $uploadIds)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                if ($uploads->count() !== count($uploadIds)) {
+                    throw ValidationException::withMessages([
+                        'photo_uploads' => 'Foto belum selesai diunggah atau tidak valid. Silakan unggah ulang.',
+                    ]);
+                }
+
+                foreach ($uploadIds as $uploadId) {
+                    $upload = $uploads->get($uploadId);
+                    $target = 'journals/'.basename($upload->path);
+
+                    if (! Storage::disk('local')->exists($upload->path)) {
+                        throw ValidationException::withMessages([
+                            'photo_uploads' => 'File foto sementara tidak ditemukan. Silakan unggah ulang.',
+                        ]);
+                    }
+
+                    Storage::disk('local')->move($upload->path, $target);
+                    $photoPaths[] = $target;
+                }
             }
-        }
 
-        $journal = Journal::create([
-            'placement_id' => $placement->id,
-            'date' => $date,
-            'title' => $request->input('title'),
-            'description' => $request->input('description'),
-            'photos' => ! empty($photoPaths) ? $photoPaths : null,
-            'status' => JournalStatus::Menunggu,
-        ]);
+            if ($request->hasFile('photos')) {
+                foreach ($request->file('photos') as $photoFile) {
+                    $photoPaths[] = $photoFile->store('journals', 'local');
+                }
+            }
 
-        JournalAudit::create([
-            'journal_id' => $journal->id,
-            'user_id' => $student->user_id,
-            'action' => 'submitted',
-        ]);
+            $journal = Journal::create([
+                'placement_id' => $placement->id,
+                'date' => $date,
+                'title' => $request->input('title'),
+                'description' => $request->input('description'),
+                'photos' => ! empty($photoPaths) ? $photoPaths : null,
+                'status' => JournalStatus::Menunggu,
+            ]);
+
+            JournalAudit::create([
+                'journal_id' => $journal->id,
+                'user_id' => $student->user_id,
+                'action' => 'submitted',
+            ]);
+
+            if ($uploadIds !== []) {
+                JournalPhotoUpload::whereIn('id', $uploadIds)->delete();
+            }
+
+            return $journal;
+        });
 
         $dateLabel = Carbon::parse($date)->translatedFormat('d M Y');
         foreach (array_filter([$placement->teacher, $placement->supervisor]) as $reviewer) {

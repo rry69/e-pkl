@@ -9,13 +9,14 @@ use App\Enums\LeaveType;
 use App\Models\Attendance;
 use App\Models\Leave;
 use App\Models\Placement;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 final class AttendanceDay
 {
     public static function resolve(
         Placement $placement,
-        Carbon $date,
+        CarbonInterface $date,
         ?Attendance $attendance = null,
         ?Leave $leave = null,
     ): DailyStatus {
@@ -54,7 +55,7 @@ final class AttendanceDay
      * future days never are. Uses the operational work_end setting rather
      * than a hardcoded hour.
      */
-    public static function isDue(Carbon $date): bool
+    public static function isDue(CarbonInterface $date): bool
     {
         $day = $date->toDateString();
         $today = Carbon::today()->toDateString();

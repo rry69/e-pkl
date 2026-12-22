@@ -120,7 +120,7 @@ final class AttendanceController extends Controller
                 'check_out_at' => $att?->check_out_at?->format('H:i'),
                 'note' => $att?->note,
             ];
-            $cursor->subDay();
+            $cursor = $cursor->subDay();
         }
 
         $corrections = $placement->corrections()->latest()->take(15)->get();

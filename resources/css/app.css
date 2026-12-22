@@ -17,6 +17,8 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
 
+    --color-brand: #1e3756;
+
     --color-background: var(--background);
     --color-foreground: var(--foreground);
 

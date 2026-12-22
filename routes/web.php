@@ -11,6 +11,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\JournalCommentController;
 use App\Http\Controllers\JournalController;
+use App\Http\Controllers\JournalPhotoController;
 use App\Http\Controllers\JournalTargetController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MajorController;
@@ -172,6 +173,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('permission:journals.write')->group(function () {
         Route::get('journals', [JournalController::class, 'index'])->name('journals.index');
+        Route::post('journals/photos', [JournalPhotoController::class, 'store'])->name('journals.photos.store');
+        Route::delete('journals/photos/{journalPhotoUpload}', [JournalPhotoController::class, 'destroy'])->name('journals.photos.destroy');
         Route::post('journals', [JournalController::class, 'store'])->name('journals.store');
         Route::patch('journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
         Route::delete('journals/{journal}', [JournalController::class, 'destroy'])->name('journals.destroy');

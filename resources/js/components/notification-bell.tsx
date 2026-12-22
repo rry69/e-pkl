@@ -18,6 +18,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import type { NotificationItem } from '@/types';
 
@@ -55,6 +56,7 @@ export function NotificationBell() {
     const notifications = usePage().props.notifications;
     const unread = notifications?.unread_count ?? 0;
     const recent = notifications?.recent ?? [];
+    const isMobile = useIsMobile();
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const [pinned, setPinned] = useState(false);
@@ -63,14 +65,15 @@ export function NotificationBell() {
     const listRef = useRef<HTMLOListElement>(null);
 
     const items = recent.filter((item) => !dismissed.has(item.id));
-    const expanded = (hovered || focused || pinned) && items.length > 1;
+    const expanded =
+        !isMobile && (hovered || focused || pinned) && items.length > 1;
     const itemsKey = items.map((item) => item.id).join('|');
 
     // Measure each card so the stack and the expanded list can share one
     // layout: every card moves between the two offsets instead of remounting.
     useLayoutEffect(() => {
         const list = listRef.current;
-        if (!list) {
+        if (!list || isMobile) {
             return;
         }
         const measure = (entries: { id?: string; height: number }[]) => {
@@ -104,7 +107,7 @@ export function NotificationBell() {
             observer.observe(card);
         }
         return () => observer.disconnect();
-    }, [itemsKey]);
+    }, [itemsKey, isMobile]);
 
     const heightOf = (id: string) => heights[id] ?? FALLBACK_HEIGHT;
 
@@ -217,7 +220,7 @@ export function NotificationBell() {
                                 </span>
                             )}
                         </p>
-                        {items.length > 1 && (
+                        {!isMobile && items.length > 1 && (
                             <button
                                 type="button"
                                 aria-expanded={expanded}
@@ -233,6 +236,21 @@ export function NotificationBell() {
                         <p className="py-8 text-center text-sm text-muted-foreground">
                             Belum ada notifikasi.
                         </p>
+                    ) : isMobile ? (
+                        <ol className="-mx-1 flex max-h-[min(60vh,24rem)] flex-col gap-3 overflow-y-auto overscroll-contain px-2 py-2">
+                            {items.map((item) => (
+                                <li key={item.id}>
+                                    <NotificationCard
+                                        item={item}
+                                        muted={false}
+                                        showDismiss
+                                        dismissVisible
+                                        onSelect={handleSelect}
+                                        onDismiss={dismiss}
+                                    />
+                                </li>
+                            ))}
+                        </ol>
                     ) : (
                         <ol
                             ref={listRef}
@@ -321,6 +339,7 @@ function NotificationCard({
     item,
     muted,
     showDismiss,
+    dismissVisible = false,
     onSelect,
     onDismiss,
 }: {
@@ -329,6 +348,8 @@ function NotificationCard({
      * fades out instead of poking through. */
     muted: boolean;
     showDismiss: boolean;
+    /** Mobile has no hover, so its dismiss control stays visible. */
+    dismissVisible?: boolean;
     onSelect: (item: NotificationItem) => void;
     onDismiss: (item: NotificationItem) => void;
 }) {
@@ -380,7 +401,10 @@ function NotificationCard({
                         onDismiss(item);
                     }}
                     className={cn(
-                        'absolute -top-2 -left-2 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity duration-150 group-hover/card:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        'absolute -top-2 -left-2 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-opacity duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        dismissVisible
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100',
                         muted && 'hidden',
                     )}
                 >

@@ -1,4 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { dashboard, login } from '@/routes';
 
 export default function Welcome() {
@@ -9,15 +10,18 @@ export default function Welcome() {
             <Head title="Selamat datang" />
 
             <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-6 text-center">
-                <div className="max-w-md space-y-3">
-                    <h1 className="text-3xl font-semibold tracking-tight">
-                        e-PKL
-                    </h1>
-                    <p className="text-muted-foreground">
-                        Sistem manajemen Praktik Kerja Lapangan SMK. Kelola
-                        peserta, pembimbing, penempatan, absensi, dan jurnal
-                        dalam satu tempat.
-                    </p>
+                <div className="flex flex-col items-center gap-4">
+                    <AppLogoIcon className="size-16" />
+                    <div className="max-w-md space-y-3">
+                        <h1 className="text-3xl font-semibold tracking-tight">
+                            e-PKL
+                        </h1>
+                        <p className="text-muted-foreground">
+                            Sistem manajemen Praktik Kerja Lapangan SMK. Kelola
+                            peserta, pembimbing, penempatan, absensi, dan jurnal
+                            dalam satu tempat.
+                        </p>
+                    </div>
                 </div>
 
                 <div className="flex items-center gap-3">

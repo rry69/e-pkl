@@ -1,14 +1,14 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import {
-    LayoutGrid,
-    ShieldCheck,
-    School,
-    BriefcaseBusiness,
     CalendarCheck,
-    BarChart3,
-    FileText,
-} from 'lucide-react';
+    GraduationCap,
+    Page,
+    ShieldCheck,
+    StatsReport,
+    Suitcase,
+    ViewGrid,
+} from 'iconoir-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -180,14 +180,14 @@ export function AppSidebar() {
         {
             title: 'Dashboard',
             href: dashboard(),
-            icon: LayoutGrid,
+            icon: ViewGrid,
         },
         ...(can('reports.view') || can('exports.view')
             ? [
                   {
                       title: 'Laporan & Ekspor',
                       href: '/reports',
-                      icon: BarChart3,
+                      icon: StatsReport,
                   },
               ]
             : []),
@@ -196,7 +196,7 @@ export function AppSidebar() {
                   {
                       title: 'Dokumen PKL',
                       href: '/documents',
-                      icon: FileText,
+                      icon: Page,
                   },
               ]
             : []),
@@ -213,7 +213,7 @@ export function AppSidebar() {
             ? [
                   {
                       title: 'Data Akademik',
-                      icon: School,
+                      icon: GraduationCap,
                       items: academicItems,
                   },
               ]
@@ -222,7 +222,7 @@ export function AppSidebar() {
             ? [
                   {
                       title: 'Program PKL',
-                      icon: BriefcaseBusiness,
+                      icon: Suitcase,
                       items: pklItems,
                   },
               ]
@@ -231,7 +231,7 @@ export function AppSidebar() {
                     {
                         title: 'Penempatan Saya',
                         href: '/my-placement',
-                        icon: BriefcaseBusiness,
+                        icon: Suitcase,
                     },
                 ]
               : []),

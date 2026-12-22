@@ -109,9 +109,7 @@ export default function ErrorPage({ status }: { status: ErrorStatus }) {
                         aria-label="Kembali ke beranda e-PKL SMK"
                         className="inline-flex items-center gap-2.5 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
-                        <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                            <AppLogoIcon className="size-5 fill-current" />
-                        </span>
+                        <AppLogoIcon className="size-8" />
                         <span className="flex flex-col leading-tight">
                             <span className="text-sm font-semibold tracking-tight text-foreground">
                                 e-PKL SMK

@@ -35,6 +35,21 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from '@/components/ui/empty';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import InputError from '@/components/input-error';
 
 type Placement = {
@@ -508,59 +523,111 @@ export default function AttendanceIndex({
                 </div>
 
                 {/* Histori 30 Hari Terakhir */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">
-                            Riwayat 30 Hari Terakhir
-                        </CardTitle>
-                        <CardDescription>
-                            Menampilkan status kehadiran harian Anda
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[600px] text-sm">
-                                <thead>
-                                    <tr className="border-b text-left text-xs text-muted-foreground">
-                                        <th className="px-3 py-2">Tanggal</th>
-                                        <th className="px-3 py-2">Status</th>
-                                        <th className="px-3 py-2">Masuk</th>
-                                        <th className="px-3 py-2">Pulang</th>
-                                        <th className="px-3 py-2">Catatan</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {history.map((day) => (
-                                        <tr
-                                            key={day.date}
-                                            className="border-b last:border-0 hover:bg-muted/50"
-                                        >
-                                            <td className="px-3 py-2 font-medium">
+                <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                        <div>
+                            <h2 className="text-sm font-semibold">
+                                Riwayat 30 Hari Terakhir
+                            </h2>
+                            <p className="text-xs text-muted-foreground">
+                                Menampilkan status kehadiran harian Anda
+                            </p>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground tabular-nums">
+                                {history.length}
+                            </span>{' '}
+                            hari
+                        </p>
+                    </div>
+
+                    <Table className="max-lg:block">
+                        <TableHeader className="max-lg:hidden">
+                            <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
+                                <TableHead className="pl-4">Tanggal</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Masuk</TableHead>
+                                <TableHead>Pulang</TableHead>
+                                <TableHead className="pr-4">Catatan</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="max-lg:block">
+                            {history.length === 0 ? (
+                                <TableRow className="border-b-0 max-lg:block">
+                                    <TableCell
+                                        colSpan={5}
+                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
+                                    >
+                                        <Empty className="gap-3 p-6 md:p-6">
+                                            <EmptyHeader>
+                                                <EmptyMedia variant="icon">
+                                                    <Calendar />
+                                                </EmptyMedia>
+                                                <EmptyTitle className="text-sm">
+                                                    Belum ada riwayat kehadiran
+                                                </EmptyTitle>
+                                                <EmptyDescription className="text-xs whitespace-normal">
+                                                    Riwayat kehadiran harian
+                                                    akan muncul di sini setelah
+                                                    masa PKL berjalan.
+                                                </EmptyDescription>
+                                            </EmptyHeader>
+                                        </Empty>
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                history.map((day) => (
+                                    <TableRow
+                                        key={day.date}
+                                        className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
+                                    >
+                                        <TableCell className="py-3 pl-4 max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
+                                            <span className="block font-medium tabular-nums">
                                                 {formatDate(day.date)}
-                                            </td>
-                                            <td className="px-3 py-2">
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                Status
+                                            </span>
+                                            <div className="min-w-0">
                                                 <StatusBadge
                                                     status={badgeMap(
                                                         day.badge_variant,
                                                     )}
                                                     label={day.status_label}
                                                 />
-                                            </td>
-                                            <td className="px-3 py-2">
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                Masuk
+                                            </span>
+                                            <div className="min-w-0 tabular-nums">
                                                 {day.check_in_at || '-'}
-                                            </td>
-                                            <td className="px-3 py-2">
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
+                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                Pulang
+                                            </span>
+                                            <div className="min-w-0 tabular-nums">
                                                 {day.check_out_at || '-'}
-                                            </td>
-                                            <td className="px-3 py-2 text-xs text-muted-foreground">
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="py-3 pr-4 whitespace-normal max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5">
+                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                                                Catatan
+                                            </span>
+                                            <div className="min-w-0 text-xs text-muted-foreground">
                                                 {day.note || '-'}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </CardContent>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
                 </Card>
 
                 {/* Daftar Pengajuan Berjalan */}

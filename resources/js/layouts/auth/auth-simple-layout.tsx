@@ -18,9 +18,7 @@ export default function AuthSimpleLayout({
                         className="group flex flex-col items-center gap-2.5 rounded-xl p-1 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Kembali ke beranda e-PKL"
                     >
-                        <div className="flex size-[clamp(2.5rem,11vw,2.75rem)] items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs transition-transform group-hover:scale-105">
-                            <AppLogoIcon className="size-6 fill-current" />
-                        </div>
+                        <AppLogoIcon className="size-11 transition-transform group-hover:scale-105" />
                         <div className="space-y-0.5">
                             <span className="text-lg font-bold tracking-tight text-foreground">
                                 e-PKL SMK

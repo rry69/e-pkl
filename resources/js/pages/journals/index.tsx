@@ -1,14 +1,12 @@
-import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, MouseEvent, useEffect, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import {
-    ChevronLeft,
-    ChevronRight,
-    Pencil,
-    Plus,
-    Trash2,
-    X,
-} from 'lucide-react';
+import { FloppyDisk } from 'iconoir-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import InputError from '@/components/input-error';
+import {
+    JournalPhotoUploader,
+    type JournalPhotoUploadSummary,
+} from '@/components/journal-photo-uploader';
 import {
     Pagination,
     PaginationContent,
@@ -25,8 +23,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DateWheelPicker } from '@/components/ui/date-wheel-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 
 type Placement = {
@@ -116,6 +116,10 @@ const formatTimestampDate = (value: string): string => {
         ? value.slice(0, 10)
         : jakartaDate.format(date);
 };
+// Server compares journal dates against today in Asia/Jakarta.
+const todayISO = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+}).format(new Date());
 
 export default function JournalsIndex({
     placement,
@@ -134,27 +138,28 @@ export default function JournalsIndex({
         }
     }, [highlightJournalId]);
     const [selected, setSelected] = useState<Journal | null>(null);
+    const [uploadSummary, setUploadSummary] =
+        useState<JournalPhotoUploadSummary>({
+            ids: [],
+            uploading: false,
+            hasError: false,
+        });
     const create = useForm<{
         date: string;
         title: string;
         description: string;
-        photos: File[];
+        photo_uploads: number[];
     }>({
         date: '',
         title: '',
         description: '',
-        photos: [],
+        photo_uploads: [],
     });
     const edit = useForm<{ date: string; title: string; description: string }>({
         date: '',
         title: '',
         description: '',
     });
-
-    const previews = useMemo(
-        () => create.data.photos.map((file) => URL.createObjectURL(file)),
-        [create.data.photos],
-    );
 
     const openCreate = () => {
         create.reset();
@@ -174,12 +179,23 @@ export default function JournalsIndex({
     const close = () => {
         setOpen(null);
         setSelected(null);
+        create.reset();
+        create.clearErrors();
+        edit.reset();
+        edit.clearErrors();
+        setUploadSummary({ ids: [], uploading: false, hasError: false });
     };
 
     const submitCreate = (event: FormEvent) => {
         event.preventDefault();
+        if (uploadSummary.uploading || uploadSummary.hasError) {
+            return;
+        }
+        create.transform((data) => ({
+            ...data,
+            photo_uploads: uploadSummary.ids,
+        }));
         create.post('/journals', {
-            forceFormData: true,
             preserveScroll: true,
             onSuccess: close,
         });
@@ -199,6 +215,12 @@ export default function JournalsIndex({
     };
 
     const percentage = Math.min(100, Math.max(0, progress.percentage));
+    const createErrors = create.errors as Record<string, string | undefined>;
+    const photoError =
+        createErrors.photo_uploads ??
+        createErrors['photo_uploads.0'] ??
+        createErrors.photos ??
+        createErrors['photos.0'];
 
     return (
         <>
@@ -674,13 +696,14 @@ export default function JournalsIndex({
                     <form onSubmit={submitCreate} className="grid gap-4">
                         <div className="grid gap-2">
                             <Label htmlFor="journal-date">Tanggal</Label>
-                            <Input
+                            <DateWheelPicker
                                 id="journal-date"
-                                type="date"
                                 value={create.data.date}
-                                onChange={(event) =>
-                                    create.setData('date', event.target.value)
+                                onChange={(date) =>
+                                    create.setData('date', date)
                                 }
+                                min={placement?.start_date}
+                                max={todayISO}
                             />
                             <InputError message={create.errors.date} />
                         </div>
@@ -717,74 +740,53 @@ export default function JournalsIndex({
                             <InputError message={create.errors.description} />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="journal-photos">
+                            <Label htmlFor="journal-photos-trigger">
                                 Foto (opsional)
                             </Label>
-                            <Input
-                                id="journal-photos"
-                                type="file"
-                                accept="image/jpeg,image/png"
-                                multiple
-                                onChange={(event) =>
-                                    create.setData(
-                                        'photos',
-                                        Array.from(
-                                            event.target.files ?? [],
-                                        ).slice(0, 3),
-                                    )
-                                }
+                            <JournalPhotoUploader
+                                onChange={setUploadSummary}
+                                disabled={create.processing}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p
+                                id="journal-photos-hint"
+                                className="text-xs text-muted-foreground"
+                            >
                                 Maksimal 3 foto, format jpg/jpeg/png, ukuran
-                                maksimal 5 MB per foto.
+                                maksimal 5 MB per foto. Foto diunggah otomatis
+                                dan dapat diunggah ulang jika gagal.
                             </p>
-                            <InputError message={create.errors.photos} />
-                            <InputError message={create.errors['photos.0']} />
+                            <InputError message={photoError} />
                         </div>
-                        {previews.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                                {previews.map((url, index) => (
-                                    <div key={url} className="relative">
-                                        <img
-                                            src={url}
-                                            alt={`Pratinjau foto ${index + 1}`}
-                                            className="size-16 rounded-md border object-cover"
-                                        />
-                                        <Button
-                                            type="button"
-                                            size="icon"
-                                            variant="ghost"
-                                            className="absolute -top-2 -right-2 size-6 rounded-full border bg-card shadow-xs"
-                                            aria-label={`Hapus foto ${index + 1}`}
-                                            onClick={() =>
-                                                create.setData(
-                                                    'photos',
-                                                    create.data.photos.filter(
-                                                        (_, position) =>
-                                                            position !== index,
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            <X className="size-3" />
-                                        </Button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
                         <DialogFooter>
                             <Button
-                                type="button"
-                                variant="outline"
-                                onClick={close}
-                                disabled={create.processing}
+                                type="submit"
+                                size="icon"
+                                aria-label="Simpan jurnal"
+                                title={
+                                    uploadSummary.uploading
+                                        ? 'Menunggu foto selesai diunggah'
+                                        : uploadSummary.hasError
+                                          ? 'Perbaiki atau hapus foto yang gagal'
+                                          : 'Simpan jurnal'
+                                }
+                                disabled={
+                                    create.processing ||
+                                    uploadSummary.uploading ||
+                                    uploadSummary.hasError
+                                }
                             >
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={create.processing}>
-                                {create.processing
-                                    ? 'Menyimpan...'
-                                    : 'Simpan jurnal'}
+                                {create.processing ||
+                                uploadSummary.uploading ? (
+                                    <Spinner
+                                        aria-label={
+                                            uploadSummary.uploading
+                                                ? 'Mengunggah foto'
+                                                : 'Menyimpan'
+                                        }
+                                    />
+                                ) : (
+                                    <FloppyDisk aria-hidden="true" />
+                                )}
                             </Button>
                         </DialogFooter>
                     </form>
