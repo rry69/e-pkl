@@ -13,10 +13,12 @@ import {
     Search,
     X,
 } from 'lucide-react';
+import { RefreshDouble, Xmark } from 'iconoir-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
+import { DateWheelPicker } from '@/components/ui/date-wheel-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -209,6 +211,120 @@ export default function AcademicYearsIndex({
         }
     };
 
+    const renderYearActions = (year: AcademicYearRow) => {
+        const isReferenced = year.students_count > 0;
+
+        return (
+            <>
+                {year.archived_at ? (
+                    <span
+                        className="inline-flex"
+                        title="Tahun ajaran terarsip tidak dapat diubah — buka arsip terlebih dahulu"
+                    >
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            disabled
+                            aria-label={'Ubah ' + year.name + ' (terarsip)'}
+                        >
+                            <Pencil className="size-3.5" />
+                        </Button>
+                    </span>
+                ) : (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => openEditDialog(year)}
+                                aria-label={'Ubah ' + year.name}
+                            >
+                                <Pencil className="size-3.5" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Ubah</TooltipContent>
+                    </Tooltip>
+                )}
+
+                {year.archived_at ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => openAction('reopen', year)}
+                                aria-label={'Buka arsip ' + year.name}
+                            >
+                                <ArchiveRestore className="size-3.5" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Buka Arsip</TooltipContent>
+                    </Tooltip>
+                ) : year.is_active ? (
+                    <span
+                        className="inline-flex"
+                        title="Nonaktifkan tahun ajaran sebelum diarsipkan"
+                    >
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            disabled
+                            aria-label={
+                                'Arsipkan ' + year.name + ' (nonaktifkan dulu)'
+                            }
+                        >
+                            <Archive className="size-3.5" />
+                        </Button>
+                    </span>
+                ) : (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => openAction('archive', year)}
+                                aria-label={'Arsipkan ' + year.name}
+                            >
+                                <Archive className="size-3.5" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Arsipkan</TooltipContent>
+                    </Tooltip>
+                )}
+
+                {isReferenced || year.archived_at ? (
+                    <span
+                        className="inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+                        title={
+                            year.archived_at
+                                ? 'Tahun ajaran terarsip tidak dapat dihapus'
+                                : 'Data terkait ada, histori terkunci'
+                        }
+                    >
+                        <Lock className="size-3.5" />
+                        Terkunci
+                    </span>
+                ) : (
+                    <HoldButton
+                        className="w-28 shrink-0"
+                        size="sm"
+                        variant="red"
+                        holdingLabel="Tahan..."
+                        completeLabel="Dihapus"
+                        onHoldComplete={() => handleDelete(year)}
+                    >
+                        Hapus
+                    </HoldButton>
+                )}
+            </>
+        );
+    };
+
     return (
         <>
             <Head title="Manajemen Tahun Ajaran" />
@@ -396,357 +512,278 @@ export default function AcademicYearsIndex({
                         </div>
                     </div>
 
-                    <Table className="max-lg:block">
-                        <TableHeader className="max-lg:hidden">
-                            <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
-                                <TableHead className="pl-4">
-                                    Tahun Ajaran
-                                </TableHead>
-                                <TableHead>Periode</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Jumlah Siswa</TableHead>
+                    {academicYears.length === 0 ? (
+                        <div className="px-4 pb-4">
+                            <Empty className="gap-3 p-6 md:p-6">
+                                <EmptyHeader>
+                                    <EmptyMedia variant="icon">
+                                        <Calendar />
+                                    </EmptyMedia>
+                                    <EmptyTitle className="text-sm">
+                                        Belum ada tahun ajaran
+                                    </EmptyTitle>
+                                    <EmptyDescription className="text-xs whitespace-normal">
+                                        Tambahkan tahun ajaran pertama untuk
+                                        mulai mengelola periode dan penempatan
+                                        peserta.
+                                    </EmptyDescription>
+                                </EmptyHeader>
                                 {can.manage && (
-                                    <TableHead className="pr-4 text-right">
-                                        <span className="sr-only">Aksi</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody className="max-lg:block">
-                            {academicYears.length === 0 ? (
-                                <TableRow className="border-b-0 max-lg:block">
-                                    <TableCell
-                                        colSpan={can.manage ? 5 : 4}
-                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
-                                    >
-                                        <Empty className="gap-3 p-6 md:p-6">
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <Calendar />
-                                                </EmptyMedia>
-                                                <EmptyTitle className="text-sm">
-                                                    Belum ada tahun ajaran
-                                                </EmptyTitle>
-                                                <EmptyDescription className="text-xs whitespace-normal">
-                                                    Tambahkan tahun ajaran
-                                                    pertama untuk mulai
-                                                    mengelola periode dan
-                                                    penempatan peserta.
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                            {can.manage && (
-                                                <EmptyContent>
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                size="icon"
-                                                                className="size-8"
-                                                                onClick={
-                                                                    openCreateDialog
-                                                                }
-                                                                aria-label="Tambah Tahun Ajaran"
-                                                            >
-                                                                <Plus className="size-4" />
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>
-                                                            Tambah Tahun Ajaran
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </EmptyContent>
-                                            )}
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
-                            ) : filtered.length === 0 ? (
-                                <TableRow className="border-b-0 max-lg:block">
-                                    <TableCell
-                                        colSpan={can.manage ? 5 : 4}
-                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
-                                    >
-                                        <Empty className="gap-3 p-6 md:p-6">
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <Search />
-                                                </EmptyMedia>
-                                                <EmptyTitle className="text-sm">
-                                                    Tidak ada hasil
-                                                </EmptyTitle>
-                                                <EmptyDescription className="text-xs whitespace-normal">
-                                                    Tidak ada tahun ajaran yang
-                                                    cocok dengan &ldquo;{query}
-                                                    &rdquo;.
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                            <EmptyContent>
+                                    <EmptyContent>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
                                                 <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => setQuery('')}
+                                                    size="icon"
+                                                    className="size-8"
+                                                    onClick={openCreateDialog}
+                                                    aria-label="Tambah Tahun Ajaran"
                                                 >
-                                                    Hapus pencarian
+                                                    <Plus className="size-4" />
                                                 </Button>
-                                            </EmptyContent>
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                filtered.map((year) => {
-                                    const isReferenced =
-                                        year.students_count > 0;
-                                    return (
-                                        <TableRow
-                                            key={year.id}
-                                            className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
-                                        >
-                                            <TableCell className="py-3 pl-4 max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
-                                                <span
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                Tambah Tahun Ajaran
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </EmptyContent>
+                                )}
+                            </Empty>
+                        </div>
+                    ) : filtered.length === 0 ? (
+                        <div className="px-4 pb-4">
+                            <Empty className="gap-3 p-6 md:p-6">
+                                <EmptyHeader>
+                                    <EmptyMedia variant="icon">
+                                        <Search />
+                                    </EmptyMedia>
+                                    <EmptyTitle className="text-sm">
+                                        Tidak ada hasil
+                                    </EmptyTitle>
+                                    <EmptyDescription className="text-xs whitespace-normal">
+                                        Tidak ada tahun ajaran yang cocok dengan
+                                        &ldquo;{query}
+                                        &rdquo;.
+                                    </EmptyDescription>
+                                </EmptyHeader>
+                                <EmptyContent>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setQuery('')}
+                                    >
+                                        Hapus pencarian
+                                    </Button>
+                                </EmptyContent>
+                            </Empty>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="hidden lg:block">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
+                                            <TableHead className="pl-4">
+                                                Tahun Ajaran
+                                            </TableHead>
+                                            <TableHead>Periode</TableHead>
+                                            <TableHead>Status</TableHead>
+                                            <TableHead>Jumlah Siswa</TableHead>
+                                            {can.manage && (
+                                                <TableHead className="pr-4 text-right">
+                                                    <span className="sr-only">
+                                                        Aksi
+                                                    </span>
+                                                </TableHead>
+                                            )}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {filtered.map((year) => {
+                                            return (
+                                                <TableRow
+                                                    key={year.id}
+                                                    className="border-b-0 transition-colors hover:bg-muted/40"
+                                                >
+                                                    <TableCell className="py-3 pl-4">
+                                                        <span
+                                                            className={
+                                                                'block max-w-[200px] truncate font-medium' +
+                                                                (year.archived_at
+                                                                    ? ' text-muted-foreground'
+                                                                    : '')
+                                                            }
+                                                            title={year.name}
+                                                        >
+                                                            {year.name}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="py-3">
+                                                        <div className="min-w-0">
+                                                            {formatDate(
+                                                                year.start_date,
+                                                            )}{' '}
+                                                            —{' '}
+                                                            {formatDate(
+                                                                year.end_date,
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="py-3">
+                                                        <div className="min-w-0">
+                                                            <StatusBadge
+                                                                status={
+                                                                    year.archived_at
+                                                                        ? 'warning'
+                                                                        : year.is_active
+                                                                          ? 'active'
+                                                                          : 'inactive'
+                                                                }
+                                                                label={
+                                                                    year.archived_at
+                                                                        ? 'Arsip'
+                                                                        : year.is_active
+                                                                          ? 'Aktif'
+                                                                          : 'Nonaktif'
+                                                                }
+                                                                showDot={false}
+                                                            />
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="py-3">
+                                                        <div className="min-w-0">
+                                                            <span className="tabular-nums">
+                                                                {
+                                                                    year.students_count
+                                                                }
+                                                            </span>{' '}
+                                                            <span className="text-xs text-muted-foreground">
+                                                                siswa
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    {can.manage && (
+                                                        <TableCell className="py-3 pr-4 text-right">
+                                                            <div className="flex flex-wrap items-center justify-end gap-1">
+                                                                {renderYearActions(
+                                                                    year,
+                                                                )}
+                                                            </div>
+                                                        </TableCell>
+                                                    )}
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                                {filtered.map((year) => (
+                                    <li
+                                        key={year.id}
+                                        className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p
                                                     className={
-                                                        'block max-w-[200px] truncate font-medium max-lg:max-w-none max-lg:break-words max-lg:whitespace-normal' +
-                                                        (year.archived_at
-                                                            ? ' text-muted-foreground'
-                                                            : '')
+                                                        year.archived_at
+                                                            ? 'text-sm leading-snug font-semibold break-words text-muted-foreground'
+                                                            : 'text-sm leading-snug font-semibold break-words'
                                                     }
                                                     title={year.name}
                                                 >
                                                     {year.name}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                    Periode
-                                                </span>
-                                                <div className="min-w-0">
+                                                </p>
+                                                <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                                                     {formatDate(
                                                         year.start_date,
                                                     )}{' '}
                                                     —{' '}
                                                     {formatDate(year.end_date)}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                    Status
+                                                </p>
+                                            </div>
+                                            <StatusBadge
+                                                status={
+                                                    year.archived_at
+                                                        ? 'warning'
+                                                        : year.is_active
+                                                          ? 'active'
+                                                          : 'inactive'
+                                                }
+                                                label={
+                                                    year.archived_at
+                                                        ? 'Arsip'
+                                                        : year.is_active
+                                                          ? 'Aktif'
+                                                          : 'Nonaktif'
+                                                }
+                                                showDot={false}
+                                                className="shrink-0"
+                                            />
+                                        </div>
+                                        <div className="mt-3 rounded-lg bg-muted/30 p-2.5">
+                                            <p className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                Jumlah siswa
+                                            </p>
+                                            <p className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                {year.students_count}{' '}
+                                                <span className="text-xs font-normal text-muted-foreground">
+                                                    siswa
                                                 </span>
-                                                <div className="min-w-0">
-                                                    <StatusBadge
-                                                        status={
-                                                            year.archived_at
-                                                                ? 'warning'
-                                                                : year.is_active
-                                                                  ? 'active'
-                                                                  : 'inactive'
-                                                        }
-                                                        label={
-                                                            year.archived_at
-                                                                ? 'Arsip'
-                                                                : year.is_active
-                                                                  ? 'Aktif'
-                                                                  : 'Nonaktif'
-                                                        }
-                                                        showDot={false}
-                                                    />
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                                <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                    Jumlah siswa
-                                                </span>
-                                                <div className="min-w-0">
-                                                    <span className="tabular-nums">
-                                                        {year.students_count}
-                                                    </span>{' '}
-                                                    <span className="text-xs text-muted-foreground">
-                                                        siswa
-                                                    </span>
-                                                </div>
-                                            </TableCell>
-                                            {can.manage && (
-                                                <TableCell className="py-3 pr-4 text-right max-lg:mt-3 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-2 max-lg:px-0 max-lg:pt-0 max-lg:pb-0 max-lg:text-left">
-                                                    <div className="flex flex-wrap items-center justify-end gap-1 max-lg:justify-start">
-                                                        {year.archived_at ? (
-                                                            <span
-                                                                className="inline-flex"
-                                                                title="Tahun ajaran terarsip tidak dapat diubah — buka arsip terlebih dahulu"
-                                                            >
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="size-8"
-                                                                    disabled
-                                                                    aria-label={
-                                                                        'Ubah ' +
-                                                                        year.name +
-                                                                        ' (terarsip)'
-                                                                    }
-                                                                >
-                                                                    <Pencil className="size-3.5" />
-                                                                </Button>
-                                                            </span>
-                                                        ) : (
-                                                            <Tooltip>
-                                                                <TooltipTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="size-8"
-                                                                        onClick={() =>
-                                                                            openEditDialog(
-                                                                                year,
-                                                                            )
-                                                                        }
-                                                                        aria-label={
-                                                                            'Ubah ' +
-                                                                            year.name
-                                                                        }
-                                                                    >
-                                                                        <Pencil className="size-3.5" />
-                                                                    </Button>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>
-                                                                    Ubah
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                        )}
-
-                                                        {year.archived_at ? (
-                                                            <Tooltip>
-                                                                <TooltipTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="size-8"
-                                                                        onClick={() =>
-                                                                            openAction(
-                                                                                'reopen',
-                                                                                year,
-                                                                            )
-                                                                        }
-                                                                        aria-label={
-                                                                            'Buka arsip ' +
-                                                                            year.name
-                                                                        }
-                                                                    >
-                                                                        <ArchiveRestore className="size-3.5" />
-                                                                    </Button>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>
-                                                                    Buka Arsip
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                        ) : year.is_active ? (
-                                                            <span
-                                                                className="inline-flex"
-                                                                title="Nonaktifkan tahun ajaran sebelum diarsipkan"
-                                                            >
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="size-8"
-                                                                    disabled
-                                                                    aria-label={
-                                                                        'Arsipkan ' +
-                                                                        year.name +
-                                                                        ' (nonaktifkan dulu)'
-                                                                    }
-                                                                >
-                                                                    <Archive className="size-3.5" />
-                                                                </Button>
-                                                            </span>
-                                                        ) : (
-                                                            <Tooltip>
-                                                                <TooltipTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="size-8"
-                                                                        onClick={() =>
-                                                                            openAction(
-                                                                                'archive',
-                                                                                year,
-                                                                            )
-                                                                        }
-                                                                        aria-label={
-                                                                            'Arsipkan ' +
-                                                                            year.name
-                                                                        }
-                                                                    >
-                                                                        <Archive className="size-3.5" />
-                                                                    </Button>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>
-                                                                    Arsipkan
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                        )}
-
-                                                        {isReferenced ||
-                                                        year.archived_at ? (
-                                                            <span
-                                                                className="inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
-                                                                title={
-                                                                    year.archived_at
-                                                                        ? 'Tahun ajaran terarsip tidak dapat dihapus'
-                                                                        : 'Data terkait ada, histori terkunci'
-                                                                }
-                                                            >
-                                                                <Lock className="size-3.5" />
-                                                                Terkunci
-                                                            </span>
-                                                        ) : (
-                                                            <HoldButton
-                                                                className="w-28 shrink-0"
-                                                                size="sm"
-                                                                variant="red"
-                                                                holdingLabel="Tahan..."
-                                                                completeLabel="Dihapus"
-                                                                onHoldComplete={() =>
-                                                                    handleDelete(
-                                                                        year,
-                                                                    )
-                                                                }
-                                                            >
-                                                                Hapus
-                                                            </HoldButton>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-                                            )}
-                                        </TableRow>
-                                    );
-                                })
-                            )}
-                        </TableBody>
-                    </Table>
+                                            </p>
+                                        </div>
+                                        {can.manage && (
+                                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-border/50 pt-3">
+                                                {renderYearActions(year)}
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Card>
             </div>
 
             {/* Create / Edit Dialog */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <form onSubmit={handleSubmit} className="space-y-3">
-                        <DialogHeader>
-                            <DialogTitle>
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-[480px] [&>button]:hidden">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
                                 {editingYear
                                     ? 'Ubah Tahun Ajaran'
                                     : 'Tambah Tahun Ajaran'}
                             </DialogTitle>
-                            <DialogDescription>
+                            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
                                 {editingYear && editingYear.students_count > 0
-                                    ? 'Tahun ajaran ini sudah memiliki data relasi siswa. Nama dan rentang tanggal terkunci.'
-                                    : 'Isi periode tahun akademik sekolah.'}
+                                    ? 'Tahun ajaran ini sudah memiliki relasi siswa. Nama dan periode terkunci.'
+                                    : 'Atur periode tahun akademik untuk penempatan peserta.'}
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div className="space-y-3">
+                        <button
+                            type="button"
+                            aria-label="Tutup dialog"
+                            onClick={() => setDialogOpen(false)}
+                            className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:top-3.5 sm:right-4"
+                        >
+                            <Xmark className="size-4" aria-hidden="true" />
+                        </button>
+
+                        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">
                             <div className="space-y-1.5">
-                                <Label htmlFor="name">Nama Tahun Ajaran</Label>
+                                <Label
+                                    htmlFor="name"
+                                    className="text-[13px] font-medium"
+                                >
+                                    Nama Tahun Ajaran{' '}
+                                    <span className="text-destructive">*</span>
+                                </Label>
                                 <Input
                                     id="name"
                                     placeholder="Contoh: 2026/2027"
@@ -758,74 +795,109 @@ export default function AcademicYearsIndex({
                                         editingYear &&
                                         editingYear.students_count > 0,
                                     )}
+                                    aria-invalid={Boolean(form.errors.name)}
+                                    aria-describedby={
+                                        form.errors.name
+                                            ? 'ay-name-error'
+                                            : undefined
+                                    }
+                                    className="h-10 border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 dark:border-foreground/40"
                                     required
                                     autoFocus
                                 />
-                                <InputError message={form.errors.name} />
+                                <InputError
+                                    id="ay-name-error"
+                                    message={form.errors.name}
+                                />
                             </div>
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="start_date">
-                                        Tanggal Mulai
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="min-w-0 space-y-1.5">
+                                    <Label
+                                        htmlFor="start_date"
+                                        className="text-[13px] font-medium"
+                                    >
+                                        Tanggal Mulai{' '}
+                                        <span className="text-destructive">
+                                            *
+                                        </span>
                                     </Label>
-                                    <Input
+                                    <DateWheelPicker
                                         id="start_date"
-                                        type="date"
                                         value={form.data.start_date}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'start_date',
-                                                e.target.value,
-                                            )
+                                        onChange={(value) =>
+                                            form.setData('start_date', value)
                                         }
+                                        placeholder="Pilih tanggal mulai"
                                         disabled={Boolean(
                                             editingYear &&
                                             editingYear.students_count > 0,
                                         )}
-                                        required
+                                        aria-invalid={Boolean(
+                                            form.errors.start_date,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.start_date
+                                                ? 'ay-start-error'
+                                                : undefined
+                                        }
+                                        className="h-10 border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/40 dark:border-foreground/40"
                                     />
                                     <InputError
+                                        id="ay-start-error"
                                         message={form.errors.start_date}
                                     />
                                 </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="end_date">
-                                        Tanggal Selesai
+                                <div className="min-w-0 space-y-1.5">
+                                    <Label
+                                        htmlFor="end_date"
+                                        className="text-[13px] font-medium"
+                                    >
+                                        Tanggal Selesai{' '}
+                                        <span className="text-destructive">
+                                            *
+                                        </span>
                                     </Label>
-                                    <Input
+                                    <DateWheelPicker
                                         id="end_date"
-                                        type="date"
                                         value={form.data.end_date}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'end_date',
-                                                e.target.value,
-                                            )
+                                        onChange={(value) =>
+                                            form.setData('end_date', value)
                                         }
+                                        placeholder="Pilih tanggal selesai"
+                                        min={form.data.start_date || undefined}
                                         disabled={Boolean(
                                             editingYear &&
                                             editingYear.students_count > 0,
                                         )}
-                                        required
+                                        aria-invalid={Boolean(
+                                            form.errors.end_date,
+                                        )}
+                                        aria-describedby={
+                                            form.errors.end_date
+                                                ? 'ay-end-error'
+                                                : undefined
+                                        }
+                                        className="h-10 border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/40 dark:border-foreground/40"
                                     />
                                     <InputError
+                                        id="ay-end-error"
                                         message={form.errors.end_date}
                                     />
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between gap-4 rounded-md bg-muted/40 px-3 py-2.5">
-                                <div className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/20 px-3.5 py-3">
+                                <div className="min-w-0 space-y-0.5">
                                     <Label
                                         htmlFor="is_active"
-                                        className="cursor-pointer text-sm font-medium"
+                                        className="cursor-pointer text-[13px] font-medium text-foreground"
                                     >
                                         Jadikan Tahun Ajaran Aktif
                                     </Label>
-                                    <p className="text-xs text-muted-foreground">
-                                        Hanya satu tahun ajaran yang boleh aktif
-                                        dalam satu waktu.
+                                    <p className="text-xs leading-relaxed text-muted-foreground">
+                                        Hanya satu tahun ajaran yang aktif dalam
+                                        satu waktu.
                                     </p>
                                 </div>
                                 <SmoothSwitch
@@ -839,49 +911,35 @@ export default function AcademicYearsIndex({
                             <InputError message={form.errors.is_active} />
                         </div>
 
-                        <DialogFooter className="flex-row justify-end gap-2">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        className="size-8"
-                                        onClick={() => setDialogOpen(false)}
-                                        aria-label="Batal"
-                                    >
-                                        <X className="size-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Batal</TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="submit"
-                                        size="icon"
-                                        className="size-8"
-                                        disabled={form.processing}
-                                        aria-label={
-                                            form.processing
-                                                ? 'Menyimpan...'
-                                                : 'Simpan'
-                                        }
-                                    >
-                                        {form.processing ? (
-                                            <Loader2 className="size-4 animate-spin" />
-                                        ) : (
-                                            <Check className="size-4" />
-                                        )}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    {form.processing
-                                        ? 'Menyimpan...'
-                                        : 'Simpan'}
-                                </TooltipContent>
-                            </Tooltip>
-                        </DialogFooter>
+                        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-background px-5 py-4 sm:px-6">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={form.processing}
+                                onClick={() => setDialogOpen(false)}
+                                className="h-9 px-3 text-sm text-muted-foreground hover:text-foreground"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={form.processing}
+                                className="h-9 gap-2 px-4 text-sm"
+                            >
+                                {form.processing ? (
+                                    <RefreshDouble
+                                        className="size-4 animate-spin motion-reduce:animate-none"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Check
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {form.processing ? 'Menyimpan...' : 'Simpan'}
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>

@@ -254,6 +254,9 @@ type DateWheelPickerProps = {
     max?: string;
     placeholder?: string;
     className?: string;
+    disabled?: boolean;
+    'aria-invalid'?: boolean;
+    'aria-describedby'?: string;
 };
 
 export function DateWheelPicker({
@@ -264,6 +267,9 @@ export function DateWheelPicker({
     max,
     placeholder = 'Pilih tanggal',
     className,
+    disabled = false,
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedBy,
 }: DateWheelPickerProps) {
     const minParts = parseISO(min);
     const maxParts = parseISO(max);
@@ -335,14 +341,17 @@ export function DateWheelPicker({
                 <button
                     id={id}
                     type="button"
+                    disabled={disabled}
                     aria-label={
                         formatted
                             ? `Tanggal: ${formatted}`
                             : 'Tanggal: belum dipilih'
                     }
+                    aria-invalid={ariaInvalid}
+                    aria-describedby={ariaDescribedBy}
                     data-slot="date-wheel-picker-trigger"
                     className={cn(
-                        'flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-left text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/50 md:text-sm',
+                        'flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-left text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
                         !formatted && 'text-muted-foreground',
                         className,
                     )}

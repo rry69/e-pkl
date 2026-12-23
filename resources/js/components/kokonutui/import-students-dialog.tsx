@@ -6,7 +6,6 @@ import {
     AlertTriangle,
     CheckCircle2,
     ClipboardPaste,
-    Download,
     FileCheck,
     FileSpreadsheet,
     Info,
@@ -14,9 +13,11 @@ import {
     UploadCloud,
     X,
 } from 'lucide-react';
+import { Download, RefreshDouble, Xmark } from 'iconoir-react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -41,6 +42,7 @@ import {
 } from '@/components/ui/table';
 import InputError from '@/components/input-error';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
+import { cn } from '@/lib/utils';
 
 interface OptionItem {
     id: number;
@@ -310,360 +312,477 @@ export function ImportStudentsDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
-                <DialogHeader>
-                    <DialogTitle>Import Peserta</DialogTitle>
-                    <DialogDescription>
-                        Unggah berkas Excel atau ketik langsung baris peserta
-                        pada sheet manual.
+            <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-4xl [&>button]:hidden">
+                <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                    <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                        Import Peserta
+                    </DialogTitle>
+                    <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+                        Unggah file Excel atau isi data peserta secara manual.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex gap-1 rounded-lg border border-border bg-muted/30 p-1">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant={mode === 'file' ? 'default' : 'ghost'}
-                            onClick={() => setMode('file')}
-                        >
-                            Unggah Excel
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant={mode === 'manual' ? 'default' : 'ghost'}
-                            onClick={() => setMode('manual')}
-                        >
-                            Input Manual
-                        </Button>
-                    </div>
-
+                <DialogClose asChild>
                     <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Tutup dialog"
+                        className="absolute top-3 right-3 size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-4"
                     >
-                        <a href="/students/import/template" download>
-                            <Download className="size-4" />
-                            Template Excel
-                        </a>
+                        <Xmark className="size-4" aria-hidden="true" />
                     </Button>
-                </div>
+                </DialogClose>
 
-                <form onSubmit={handleSubmit} className="min-w-0 space-y-5">
-                    <div className="space-y-2">
-                        <Label htmlFor="import_academic_year_id">
-                            Tahun Ajaran Sasaran *
-                        </Label>
-                        <Select
-                            value={form.data.academic_year_id}
-                            onValueChange={(val) =>
-                                form.setData('academic_year_id', val)
-                            }
-                        >
-                            <SelectTrigger
-                                id="import_academic_year_id"
-                                className="sm:max-w-sm"
-                            >
-                                <SelectValue placeholder="Pilih Tahun Ajaran" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {academicYears.map((ay) => (
-                                    <SelectItem
-                                        key={ay.id}
-                                        value={String(ay.id)}
-                                    >
-                                        {ay.name}{' '}
-                                        {ay.is_active ? '(Aktif)' : ''}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <InputError message={form.errors.academic_year_id} />
-                    </div>
-
-                    {mode === 'file' ? (
-                        <div className="space-y-2">
-                            <Label htmlFor="import_file">
-                                File Spreadsheet (.xlsx / .xls) *
-                            </Label>
-                            <div
-                                onDragOver={(e) => {
-                                    e.preventDefault();
-                                    setIsDragging(true);
-                                }}
-                                onDragLeave={() => setIsDragging(false)}
-                                onDrop={handleDrop}
-                                onClick={() => fileInputRef.current?.click()}
-                                className={`relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
-                                    isDragging
-                                        ? 'border-primary bg-primary/5'
-                                        : selectedFile
-                                          ? 'border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10'
-                                          : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/30'
-                                }`}
-                            >
-                                <input
-                                    ref={fileInputRef}
-                                    id="import_file"
-                                    type="file"
-                                    accept=".xlsx,.xls"
-                                    onChange={(e) =>
-                                        setFile(e.target.files?.[0] ?? null)
-                                    }
-                                    className="sr-only"
-                                />
-
-                                {selectedFile ? (
-                                    <div className="flex w-full max-w-md flex-col items-center gap-2.5">
-                                        <div className="flex size-14 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                            <FileCheck className="size-7" />
-                                        </div>
-                                        <p className="w-full truncate px-4 text-sm font-semibold">
-                                            {selectedFile.name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            Ukuran:{' '}
-                                            {formatFileSize(selectedFile.size)}
-                                        </p>
-                                        <div className="flex items-center gap-2 pt-1">
-                                            <StatusBadge
-                                                status="active"
-                                                label="Berkas Siap"
-                                                showDot={false}
-                                            />
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setFile(null);
-                                                }}
-                                                className="h-7 gap-1 rounded-full px-2.5 text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
-                                            >
-                                                <X className="size-3.5" />
-                                                Batalkan
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="flex flex-col items-center space-y-3">
-                                        <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-muted/60 text-muted-foreground">
-                                            <FileSpreadsheet className="size-7 text-primary" />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-sm font-semibold">
-                                                Pilih atau seret berkas Excel ke
-                                                sini
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                Format XLSX atau XLS (maksimal 5
-                                                MB)
-                                            </p>
-                                        </div>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-2 text-xs"
-                                        >
-                                            <UploadCloud className="size-3.5" />
-                                            Pilih Berkas Excel
-                                        </Button>
-                                    </div>
-                                )}
+                <form
+                    onSubmit={handleSubmit}
+                    className="flex min-h-0 flex-1 flex-col"
+                >
+                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="inline-flex w-full rounded-lg border border-border/60 bg-muted/20 p-0.5 sm:w-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setMode('file')}
+                                    className={cn(
+                                        'inline-flex h-8 flex-1 items-center justify-center rounded-md px-3 text-xs font-medium transition-colors sm:flex-none',
+                                        mode === 'file'
+                                            ? 'bg-background text-foreground shadow-sm'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    )}
+                                >
+                                    Unggah Excel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setMode('manual')}
+                                    className={cn(
+                                        'inline-flex h-8 flex-1 items-center justify-center rounded-md px-3 text-xs font-medium transition-colors sm:flex-none',
+                                        mode === 'manual'
+                                            ? 'bg-background text-foreground shadow-sm'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    )}
+                                >
+                                    Input Manual
+                                </button>
                             </div>
-                            <InputError message={form.errors.file} />
+
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="h-9 gap-2 self-start border-border/70 bg-transparent text-xs sm:self-auto"
+                            >
+                                <a href="/students/import/template" download>
+                                    <Download
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    Template Excel
+                                </a>
+                            </Button>
                         </div>
-                    ) : (
-                        <div className="space-y-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="gap-1.5"
-                                    onClick={pasteFromClipboard}
-                                >
-                                    <ClipboardPaste className="size-3.5" />
-                                    Paste Clipboard
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => addRows(1)}
-                                >
-                                    +1 Baris
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => addRows(5)}
-                                >
-                                    +5 Baris
-                                </Button>
-                                <p className="text-xs text-muted-foreground sm:ml-auto">
-                                    Ketik seperti Excel (Enter / panah) atau
-                                    Ctrl+V di sel mana saja.
-                                </p>
-                            </div>
 
-                            <div className="max-h-[45vh] overflow-auto rounded-lg border border-border">
-                                <Table>
-                                    <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
-                                        <TableRow>
-                                            <TableHead className="w-10 text-center">
-                                                #
-                                            </TableHead>
-                                            {manualColumns.map((column) => (
-                                                <TableHead
-                                                    key={column.key}
-                                                    className={column.className}
-                                                >
-                                                    {column.label}
-                                                </TableHead>
-                                            ))}
-                                            <TableHead className="w-10" />
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {form.data.rows.map((row, rowIndex) => (
-                                            <TableRow
-                                                key={rowIndex}
-                                                className="divide-x"
-                                            >
-                                                <TableCell className="bg-muted/20 p-0 text-center font-mono text-xs text-muted-foreground">
-                                                    {rowIndex + 1}
-                                                </TableCell>
-                                                {manualColumns.map(
-                                                    (column, colIndex) => (
-                                                        <TableCell
-                                                            key={column.key}
-                                                            className="p-0"
-                                                        >
-                                                            <Input
-                                                                ref={(el) => {
-                                                                    cellRefs.current[
-                                                                        `${rowIndex}-${colIndex}`
-                                                                    ] = el;
-                                                                }}
-                                                                value={
-                                                                    row[
-                                                                        column
-                                                                            .key
-                                                                    ]
-                                                                }
-                                                                onChange={(e) =>
-                                                                    updateRow(
-                                                                        rowIndex,
-                                                                        column.key,
-                                                                        e.target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                                onFocus={() => {
-                                                                    lastCell.current =
-                                                                        {
-                                                                            row: rowIndex,
-                                                                            col: colIndex,
-                                                                        };
-                                                                }}
-                                                                onPaste={(e) =>
-                                                                    handlePaste(
-                                                                        e,
-                                                                        rowIndex,
-                                                                        colIndex,
-                                                                    )
-                                                                }
-                                                                onKeyDown={(
-                                                                    e,
-                                                                ) =>
-                                                                    handleCellKeyDown(
-                                                                        e,
-                                                                        rowIndex,
-                                                                        colIndex,
-                                                                    )
-                                                                }
-                                                                inputMode={
-                                                                    column.numeric
-                                                                        ? 'numeric'
-                                                                        : undefined
-                                                                }
-                                                                placeholder={
-                                                                    column.placeholder
-                                                                }
-                                                                list={
-                                                                    column.list
-                                                                }
-                                                                className="h-9 rounded-none border-0 bg-transparent px-2 text-xs shadow-none focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-                                                            />
-                                                        </TableCell>
-                                                    ),
-                                                )}
-                                                <TableCell className="p-0 text-center">
+                        <div className="space-y-1.5">
+                            <Label
+                                htmlFor="import_academic_year_id"
+                                className="text-[13px] font-medium"
+                            >
+                                Tahun Ajaran Sasaran{' '}
+                                <span className="text-destructive">*</span>
+                            </Label>
+                            <Select
+                                value={form.data.academic_year_id}
+                                onValueChange={(val) =>
+                                    form.setData('academic_year_id', val)
+                                }
+                            >
+                                <SelectTrigger
+                                    id="import_academic_year_id"
+                                    className="h-10 w-full border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 sm:max-w-xs dark:border-foreground/40"
+                                >
+                                    <SelectValue placeholder="Pilih tahun ajaran" />
+                                </SelectTrigger>
+                                <SelectContent className="max-w-[calc(100vw-2rem)]">
+                                    {academicYears.map((ay) => (
+                                        <SelectItem
+                                            key={ay.id}
+                                            value={String(ay.id)}
+                                        >
+                                            {ay.name}{' '}
+                                            {ay.is_active ? '(Aktif)' : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <InputError
+                                message={form.errors.academic_year_id}
+                            />
+                        </div>
+
+                        {mode === 'file' ? (
+                            <div className="space-y-3">
+                                <div className="space-y-1.5">
+                                    <Label
+                                        htmlFor="import_file"
+                                        className="text-[13px] font-medium"
+                                    >
+                                        File Excel{' '}
+                                        <span className="text-destructive">
+                                            *
+                                        </span>
+                                    </Label>
+                                    <div
+                                        onDragOver={(e) => {
+                                            e.preventDefault();
+                                            setIsDragging(true);
+                                        }}
+                                        onDragLeave={() => setIsDragging(false)}
+                                        onDrop={handleDrop}
+                                        onClick={() =>
+                                            fileInputRef.current?.click()
+                                        }
+                                        className={cn(
+                                            'relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-6 text-center transition-colors',
+                                            isDragging
+                                                ? 'border-primary/60 bg-primary/5'
+                                                : selectedFile
+                                                  ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
+                                                  : 'border-border hover:border-primary/40 hover:bg-muted/20',
+                                        )}
+                                    >
+                                        <input
+                                            ref={fileInputRef}
+                                            id="import_file"
+                                            type="file"
+                                            accept=".xlsx,.xls"
+                                            onChange={(e) =>
+                                                setFile(
+                                                    e.target.files?.[0] ?? null,
+                                                )
+                                            }
+                                            className="sr-only"
+                                        />
+
+                                        {selectedFile ? (
+                                            <div className="flex w-full max-w-sm flex-col items-center gap-2.5">
+                                                <div className="flex size-11 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                                    <FileCheck
+                                                        className="size-5"
+                                                        aria-hidden="true"
+                                                    />
+                                                </div>
+                                                <div className="min-w-0 space-y-0.5">
+                                                    <p className="truncate text-sm font-medium text-foreground">
+                                                        {selectedFile.name}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {formatFileSize(
+                                                            selectedFile.size,
+                                                        )}{' '}
+                                                        · Berkas siap diimpor
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 pt-1">
+                                                    <StatusBadge
+                                                        status="active"
+                                                        label="Berkas siap"
+                                                        showDot={false}
+                                                    />
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
-                                                        size="icon"
-                                                        title="Hapus baris"
-                                                        onClick={() =>
-                                                            removeRow(rowIndex)
-                                                        }
-                                                        className="size-8 rounded-none text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
+                                                        size="sm"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setFile(null);
+                                                        }}
+                                                        className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
                                                     >
-                                                        <Trash2 className="size-3.5" />
+                                                        <X
+                                                            className="size-3.5"
+                                                            aria-hidden="true"
+                                                        />
+                                                        Ganti
                                                     </Button>
-                                                </TableCell>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-3">
+                                                <div className="flex size-11 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground">
+                                                    <FileSpreadsheet
+                                                        className="size-5"
+                                                        aria-hidden="true"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-medium text-foreground">
+                                                        Seret file Excel ke sini
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        atau pilih berkas dari
+                                                        perangkat Anda
+                                                        (.xlsx/.xls, maks. 5 MB)
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-9 gap-2 border-border/70 bg-background text-xs"
+                                                >
+                                                    <UploadCloud
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    Pilih Berkas Excel
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <InputError message={form.errors.file} />
+                                </div>
+
+                                <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5 text-xs text-muted-foreground">
+                                    <Info
+                                        className="mt-0.5 size-3.5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <p className="leading-relaxed">
+                                        Format kolom:{' '}
+                                        <span className="font-mono text-foreground/80">
+                                            nisn, nis, nama, jenis_kelamin,
+                                            kelas, jurusan, no_hp
+                                        </span>
+                                        . Akun peserta dibuat otomatis memakai
+                                        NISN.
+                                    </p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 gap-1.5 border-border/70 bg-transparent text-xs"
+                                        onClick={pasteFromClipboard}
+                                    >
+                                        <ClipboardPaste
+                                            className="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        Tempel
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                        onClick={() => addRows(1)}
+                                    >
+                                        +1 baris
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                        onClick={() => addRows(5)}
+                                    >
+                                        +5 baris
+                                    </Button>
+                                    <p className="text-xs text-muted-foreground sm:ml-auto">
+                                        Bisa ketik langsung atau tempel dari
+                                        Excel.
+                                    </p>
+                                </div>
+
+                                <div className="max-h-[42vh] overflow-auto rounded-lg border border-border/60">
+                                    <Table>
+                                        <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur">
+                                            <TableRow className="hover:bg-transparent">
+                                                <TableHead className="w-10 text-center text-[11px]">
+                                                    #
+                                                </TableHead>
+                                                {manualColumns.map((column) => (
+                                                    <TableHead
+                                                        key={column.key}
+                                                        className={cn(
+                                                            'text-[11px]',
+                                                            column.className,
+                                                        )}
+                                                    >
+                                                        {column.label}
+                                                    </TableHead>
+                                                ))}
+                                                <TableHead className="w-10" />
                                             </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {form.data.rows.map(
+                                                (row, rowIndex) => (
+                                                    <TableRow
+                                                        key={rowIndex}
+                                                        className="divide-x divide-border/50 hover:bg-transparent"
+                                                    >
+                                                        <TableCell className="bg-muted/20 p-0 text-center font-mono text-[11px] text-muted-foreground">
+                                                            {rowIndex + 1}
+                                                        </TableCell>
+                                                        {manualColumns.map(
+                                                            (
+                                                                column,
+                                                                colIndex,
+                                                            ) => (
+                                                                <TableCell
+                                                                    key={
+                                                                        column.key
+                                                                    }
+                                                                    className="p-0"
+                                                                >
+                                                                    <Input
+                                                                        ref={(
+                                                                            el,
+                                                                        ) => {
+                                                                            cellRefs.current[
+                                                                                `${rowIndex}-${colIndex}`
+                                                                            ] =
+                                                                                el;
+                                                                        }}
+                                                                        value={
+                                                                            row[
+                                                                                column
+                                                                                    .key
+                                                                            ]
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            updateRow(
+                                                                                rowIndex,
+                                                                                column.key,
+                                                                                e
+                                                                                    .target
+                                                                                    .value,
+                                                                            )
+                                                                        }
+                                                                        onFocus={() => {
+                                                                            lastCell.current =
+                                                                                {
+                                                                                    row: rowIndex,
+                                                                                    col: colIndex,
+                                                                                };
+                                                                        }}
+                                                                        onPaste={(
+                                                                            e,
+                                                                        ) =>
+                                                                            handlePaste(
+                                                                                e,
+                                                                                rowIndex,
+                                                                                colIndex,
+                                                                            )
+                                                                        }
+                                                                        onKeyDown={(
+                                                                            e,
+                                                                        ) =>
+                                                                            handleCellKeyDown(
+                                                                                e,
+                                                                                rowIndex,
+                                                                                colIndex,
+                                                                            )
+                                                                        }
+                                                                        inputMode={
+                                                                            column.numeric
+                                                                                ? 'numeric'
+                                                                                : undefined
+                                                                        }
+                                                                        placeholder={
+                                                                            column.placeholder
+                                                                        }
+                                                                        list={
+                                                                            column.list
+                                                                        }
+                                                                        className="h-9 rounded-none border-0 bg-transparent px-2 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
+                                                                    />
+                                                                </TableCell>
+                                                            ),
+                                                        )}
+                                                        <TableCell className="p-0 text-center">
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                title="Hapus baris"
+                                                                onClick={() =>
+                                                                    removeRow(
+                                                                        rowIndex,
+                                                                    )
+                                                                }
+                                                                className="size-9 rounded-none text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                            >
+                                                                <Trash2
+                                                                    className="size-3.5"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ),
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+
+                                <datalist id="import-classroom-options">
+                                    {classrooms.map((c) => (
+                                        <option key={c.id} value={c.name} />
+                                    ))}
+                                </datalist>
+                                <datalist id="import-major-options">
+                                    {majors.map((m) => (
+                                        <option key={m.id} value={m.name} />
+                                    ))}
+                                </datalist>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                                    <span>
+                                        Terisi:{' '}
+                                        <span className="font-medium text-foreground">
+                                            {filledRows}
+                                        </span>{' '}
+                                        baris
+                                    </span>
+                                    <span>
+                                        Baris kosong diabaikan otomatis.
+                                    </span>
+                                </div>
+                                {pasteHint && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {pasteHint}
+                                    </p>
+                                )}
+
+                                <InputError message={form.errors.rows} />
                             </div>
+                        )}
 
-                            <datalist id="import-classroom-options">
-                                {classrooms.map((c) => (
-                                    <option key={c.id} value={c.name} />
-                                ))}
-                            </datalist>
-                            <datalist id="import-major-options">
-                                {majors.map((m) => (
-                                    <option key={m.id} value={m.name} />
-                                ))}
-                            </datalist>
+                        {importResult && (
+                            <ImportResultSummary result={importResult} />
+                        )}
+                    </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                                <span>
-                                    Terisi:{' '}
-                                    <span className="font-semibold text-foreground">
-                                        {filledRows}
-                                    </span>{' '}
-                                    baris
-                                </span>
-                                <span>Baris kosong diabaikan otomatis.</span>
-                            </div>
-                            {pasteHint && (
-                                <p className="text-xs text-primary">
-                                    {pasteHint}
-                                </p>
-                            )}
-
-                            <InputError message={form.errors.rows} />
-                        </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenChange(false)}
-                        >
-                            Tutup
-                        </Button>
+                    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-background px-5 py-4 sm:px-6">
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={form.processing}
+                                className="h-9 px-3 text-sm text-muted-foreground hover:text-foreground"
+                            >
+                                Tutup
+                            </Button>
+                        </DialogClose>
                         <Button
                             type="submit"
                             disabled={
@@ -672,12 +791,23 @@ export function ImportStudentsDialog({
                                     ? !selectedFile
                                     : filledRows === 0)
                             }
-                            className="gap-2"
+                            className="h-9 gap-2 px-4 text-sm"
                         >
-                            {mode === 'file' ? (
-                                <UploadCloud className="size-4" />
+                            {form.processing ? (
+                                <RefreshDouble
+                                    className="size-4 animate-spin motion-reduce:animate-none"
+                                    aria-hidden="true"
+                                />
+                            ) : mode === 'file' ? (
+                                <UploadCloud
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                             ) : (
-                                <FileSpreadsheet className="size-4" />
+                                <FileSpreadsheet
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
                             )}
                             {form.processing
                                 ? 'Memproses...'
@@ -687,22 +817,6 @@ export function ImportStudentsDialog({
                         </Button>
                     </div>
                 </form>
-
-                <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
-                    <div className="flex items-start gap-2">
-                        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                        <span>
-                            Kolom Excel:{' '}
-                            <span className="font-mono">
-                                nisn, nis, nama, jenis_kelamin, kelas, jurusan,
-                                no_hp
-                            </span>
-                            . Akun peserta dibuat otomatis memakai NISN.
-                        </span>
-                    </div>
-                </div>
-
-                {importResult && <ImportResultSummary result={importResult} />}
             </DialogContent>
         </Dialog>
     );
@@ -710,72 +824,119 @@ export function ImportStudentsDialog({
 
 function ImportResultSummary({ result }: { result: ImportResult }) {
     return (
-        <div className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-xs">
-            <h3 className="text-sm font-semibold">Hasil Import Terakhir</h3>
+        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/10 p-4">
+            <h3 className="text-sm font-medium text-foreground">
+                Hasil import terakhir
+            </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="rounded-lg border border-border/60 bg-background px-3 py-2.5">
                     <span className="text-xs text-muted-foreground">
-                        Total Baris
+                        Total baris
                     </span>
-                    <div className="mt-1 text-xl font-bold">
+                    <div className="mt-1 text-lg font-semibold tabular-nums">
                         {result.total_processed}
                     </div>
                 </div>
-                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3">
+                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5">
                     <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="size-4" />
-                        <span className="text-xs font-semibold">Berhasil</span>
+                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                        <span className="text-xs font-medium">Berhasil</span>
                     </div>
-                    <div className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="mt-1 text-lg font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
                         {result.success_count}
                     </div>
                 </div>
-                <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3">
+                <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-3 py-2.5">
                     <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
-                        <AlertTriangle className="size-4" />
-                        <span className="text-xs font-semibold">Gagal</span>
+                        <AlertTriangle
+                            className="size-3.5"
+                            aria-hidden="true"
+                        />
+                        <span className="text-xs font-medium">Gagal</span>
                     </div>
-                    <div className="mt-1 text-xl font-bold text-rose-700 dark:text-rose-300">
+                    <div className="mt-1 text-lg font-semibold text-rose-700 tabular-nums dark:text-rose-300">
                         {result.failed_count}
                     </div>
                 </div>
             </div>
 
             {result.failures.length > 0 && (
-                <div className="overflow-hidden rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-16">Baris</TableHead>
-                                <TableHead>NISN</TableHead>
-                                <TableHead>Nama</TableHead>
-                                <TableHead>Keterangan</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {result.failures.map((fail, idx) => (
-                                <TableRow key={idx} className="bg-rose-500/5">
-                                    <TableCell className="font-mono text-xs font-medium">
-                                        #{fail.row}
-                                    </TableCell>
-                                    <TableCell className="font-mono text-xs">
-                                        {fail.nisn || '-'}
-                                    </TableCell>
-                                    <TableCell className="text-xs font-medium">
-                                        {fail.name || '-'}
-                                    </TableCell>
-                                    <TableCell>
-                                        <ul className="list-inside list-disc space-y-0.5 text-xs text-rose-600 dark:text-rose-400">
-                                            {fail.errors.map((err, eIdx) => (
-                                                <li key={eIdx}>{err}</li>
-                                            ))}
-                                        </ul>
-                                    </TableCell>
+                <>
+                    <div className="hidden overflow-hidden rounded-lg border border-border/60 sm:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="hover:bg-transparent">
+                                    <TableHead className="w-16 text-xs">
+                                        Baris
+                                    </TableHead>
+                                    <TableHead className="text-xs">
+                                        NISN
+                                    </TableHead>
+                                    <TableHead className="text-xs">
+                                        Nama
+                                    </TableHead>
+                                    <TableHead className="text-xs">
+                                        Keterangan
+                                    </TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                            </TableHeader>
+                            <TableBody>
+                                {result.failures.map((fail, idx) => (
+                                    <TableRow
+                                        key={idx}
+                                        className="bg-rose-500/[0.03]"
+                                    >
+                                        <TableCell className="font-mono text-xs font-medium">
+                                            #{fail.row}
+                                        </TableCell>
+                                        <TableCell className="font-mono text-xs">
+                                            {fail.nisn || '-'}
+                                        </TableCell>
+                                        <TableCell className="text-xs font-medium">
+                                            {fail.name || '-'}
+                                        </TableCell>
+                                        <TableCell>
+                                            <ul className="list-inside list-disc space-y-0.5 text-xs text-rose-600 dark:text-rose-400">
+                                                {fail.errors.map(
+                                                    (err, eIdx) => (
+                                                        <li key={eIdx}>
+                                                            {err}
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <ul className="grid gap-2 sm:hidden">
+                        {result.failures.map((fail, idx) => (
+                            <li
+                                key={idx}
+                                className="rounded-lg border border-border/60 bg-background p-2.5"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="min-w-0 text-xs font-medium break-words">
+                                        {fail.name || '-'}
+                                    </p>
+                                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                                        #{fail.row}
+                                    </span>
+                                </div>
+                                <p className="mt-0.5 font-mono text-[11px] break-all text-muted-foreground">
+                                    NISN {fail.nisn || '-'}
+                                </p>
+                                <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-rose-600 dark:text-rose-400">
+                                    {fail.errors.map((err, eIdx) => (
+                                        <li key={eIdx}>{err}</li>
+                                    ))}
+                                </ul>
+                            </li>
+                        ))}
+                    </ul>
+                </>
             )}
         </div>
     );

@@ -15,6 +15,7 @@ import {
     Users,
     X,
 } from 'lucide-react';
+import { Xmark } from 'iconoir-react';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
@@ -1028,257 +1029,246 @@ export default function StudentsIndex({
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {students.data.map((item) => {
-                                    const userActive =
-                                        item.user?.is_active ?? true;
-                                    return (
-                                        <li
-                                            key={item.id}
-                                            className="min-w-0 rounded-lg bg-muted p-3"
-                                        >
-                                            <div className="flex items-start gap-2.5">
-                                                <UserAvatar
-                                                    photoOnly
-                                                    user={{
-                                                        name: item.name,
-                                                        avatar: item.avatar,
-                                                    }}
-                                                    className="size-9 shrink-0"
-                                                />
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                                        <p className="min-w-0 text-sm leading-snug font-medium break-words">
-                                                            {item.name}
-                                                        </p>
-                                                        <StatusBadge
-                                                            status={
-                                                                userActive
-                                                                    ? 'active'
-                                                                    : 'inactive'
-                                                            }
-                                                            label={
-                                                                userActive
-                                                                    ? 'Aktif'
-                                                                    : 'Nonaktif'
-                                                            }
-                                                            showDot={false}
-                                                            className="shrink-0"
-                                                        />
-                                                    </div>
-                                                    <p className="mt-0.5 font-mono text-[11px] break-words text-muted-foreground tabular-nums">
-                                                        NISN {item.nisn}
-                                                        {item.nis
-                                                            ? ' · NIS ' +
-                                                              item.nis
-                                                            : ''}
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                                        {item.gender === 'L'
-                                                            ? 'Laki-laki'
-                                                            : 'Perempuan'}
-                                                        {item.phone
-                                                            ? ' • ' + item.phone
-                                                            : ''}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Kelas & Jurusan
-                                                    </dt>
-                                                    <dd className="mt-0.5 font-medium break-words">
-                                                        {item.classroom?.name}
-                                                    </dd>
-                                                    <dd className="break-words text-muted-foreground">
-                                                        {item.major?.name}
-                                                    </dd>
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Tahun Ajaran
-                                                    </dt>
-                                                    <dd className="mt-0.5 tabular-nums">
-                                                        {
-                                                            item.academic_year
-                                                                ?.name
-                                                        }
-                                                    </dd>
-                                                </div>
-                                                <div className="col-span-2 min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Status Penempatan
-                                                    </dt>
-                                                    <dd className="mt-1">
-                                                        {renderPlacement(
-                                                            item,
-                                                            true,
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                            <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
-                                                {renderActions(item, true)}
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
                         </>
                     )}
-
-                    {students.last_page > 1 && (
-                        <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-3 sm:px-4 sm:pb-4">
-                            <p
-                                className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
-                                aria-live="polite"
-                            >
-                                Halaman{' '}
-                                <span className="font-medium text-foreground">
-                                    {students.current_page}
-                                </span>{' '}
-                                dari {students.last_page}
-                                <span className="hidden sm:inline">
-                                    {' '}
-                                    · {students.total} peserta
-                                </span>
-                                <span className="sr-only sm:hidden">
-                                    , {students.total} peserta
-                                </span>
-                            </p>
-                            <Pagination
-                                aria-label="Navigasi halaman peserta"
-                                className="mx-0 w-auto shrink-0 justify-end"
-                            >
-                                <PaginationContent className="flex-nowrap gap-1">
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman sebelumnya"
-                                            aria-disabled={
-                                                !students.links[0].url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !students.links[0].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                if (students.links[0].url) {
-                                                    router.get(
-                                                        students.links[0].url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'students',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                    {students.links
-                                        .slice(1, -1)
-                                        .map((link, idx) => {
-                                            const label = link.label
-                                                .replace(/<[^>]*>/g, '')
-                                                .trim();
-                                            return label.includes('...') ||
-                                                label.includes('…') ? (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationEllipsis className="size-8" />
-                                                </PaginationItem>
-                                            ) : (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationLink
-                                                        href="#"
-                                                        isActive={link.active}
-                                                        aria-label={
-                                                            'Halaman ' + label
-                                                        }
-                                                        className="size-8 tabular-nums"
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            if (link.url) {
-                                                                router.get(
-                                                                    link.url,
-                                                                    {},
-                                                                    {
-                                                                        preserveState: true,
-                                                                        only: [
-                                                                            'students',
-                                                                            'filters',
-                                                                        ],
-                                                                    },
-                                                                );
-                                                            }
-                                                        }}
-                                                    >
-                                                        {label}
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            );
-                                        })}
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman berikutnya"
-                                            aria-disabled={
-                                                !students.links[
-                                                    students.links.length - 1
-                                                ].url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !students.links[
-                                                    students.links.length - 1
-                                                ].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                const url =
-                                                    students.links[
-                                                        students.links.length -
-                                                            1
-                                                    ].url;
-                                                if (url) {
-                                                    router.get(
-                                                        url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'students',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronRight aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {students.data.map((item) => {
+                        const userActive = item.user?.is_active ?? true;
+                        return (
+                            <li
+                                key={item.id}
+                                className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                            >
+                                <div className="flex items-start gap-2.5">
+                                    <UserAvatar
+                                        photoOnly
+                                        user={{
+                                            name: item.name,
+                                            avatar: item.avatar,
+                                        }}
+                                        className="size-9 shrink-0"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                                            <p className="min-w-0 text-sm leading-snug font-medium break-words">
+                                                {item.name}
+                                            </p>
+                                            <StatusBadge
+                                                status={
+                                                    userActive
+                                                        ? 'active'
+                                                        : 'inactive'
+                                                }
+                                                label={
+                                                    userActive
+                                                        ? 'Aktif'
+                                                        : 'Nonaktif'
+                                                }
+                                                showDot={false}
+                                                className="shrink-0"
+                                            />
+                                        </div>
+                                        <p className="mt-0.5 font-mono text-[11px] break-words text-muted-foreground tabular-nums">
+                                            NISN {item.nisn}
+                                            {item.nis
+                                                ? ' · NIS ' + item.nis
+                                                : ''}
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {item.gender === 'L'
+                                                ? 'Laki-laki'
+                                                : 'Perempuan'}
+                                            {item.phone
+                                                ? ' • ' + item.phone
+                                                : ''}
+                                        </p>
+                                    </div>
+                                </div>
+                                <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Kelas & Jurusan
+                                        </dt>
+                                        <dd className="mt-0.5 font-medium break-words">
+                                            {item.classroom?.name}
+                                        </dd>
+                                        <dd className="break-words text-muted-foreground">
+                                            {item.major?.name}
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Tahun Ajaran
+                                        </dt>
+                                        <dd className="mt-0.5 tabular-nums">
+                                            {item.academic_year?.name}
+                                        </dd>
+                                    </div>
+                                    <div className="col-span-2 min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Status Penempatan
+                                        </dt>
+                                        <dd className="mt-1">
+                                            {renderPlacement(item, true)}
+                                        </dd>
+                                    </div>
+                                </dl>
+                                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
+                                    {renderActions(item, true)}
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                {students.last_page > 1 && (
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <p
+                            className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
+                            aria-live="polite"
+                        >
+                            Halaman{' '}
+                            <span className="font-medium text-foreground">
+                                {students.current_page}
+                            </span>{' '}
+                            dari {students.last_page}
+                            <span className="hidden sm:inline">
+                                {' '}
+                                · {students.total} peserta
+                            </span>
+                            <span className="sr-only sm:hidden">
+                                , {students.total} peserta
+                            </span>
+                        </p>
+                        <Pagination
+                            aria-label="Navigasi halaman peserta"
+                            className="mx-0 w-auto shrink-0 justify-end"
+                        >
+                            <PaginationContent className="flex-nowrap gap-1">
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={!students.links[0].url}
+                                        className={cn(
+                                            'size-8',
+                                            !students.links[0].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            if (students.links[0].url) {
+                                                router.get(
+                                                    students.links[0].url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'students',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronLeft aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                                {students.links
+                                    .slice(1, -1)
+                                    .map((link, idx) => {
+                                        const label = link.label
+                                            .replace(/<[^>]*>/g, '')
+                                            .trim();
+                                        return label.includes('...') ||
+                                            label.includes('…') ? (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationEllipsis className="size-8" />
+                                            </PaginationItem>
+                                        ) : (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationLink
+                                                    href="#"
+                                                    isActive={link.active}
+                                                    aria-label={
+                                                        'Halaman ' + label
+                                                    }
+                                                    className="size-8 tabular-nums"
+                                                    onClick={(event) => {
+                                                        event.preventDefault();
+                                                        if (link.url) {
+                                                            router.get(
+                                                                link.url,
+                                                                {},
+                                                                {
+                                                                    preserveState: true,
+                                                                    only: [
+                                                                        'students',
+                                                                        'filters',
+                                                                    ],
+                                                                },
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    {label}
+                                                </PaginationLink>
+                                            </PaginationItem>
+                                        );
+                                    })}
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={
+                                            !students.links[
+                                                students.links.length - 1
+                                            ].url
+                                        }
+                                        className={cn(
+                                            'size-8',
+                                            !students.links[
+                                                students.links.length - 1
+                                            ].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            const url =
+                                                students.links[
+                                                    students.links.length - 1
+                                                ].url;
+                                            if (url) {
+                                                router.get(
+                                                    url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'students',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronRight aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </div>
 
             {/* Account Detail Dialog */}
@@ -1313,17 +1303,28 @@ export default function StudentsIndex({
                 open={editingStudent !== null}
                 onOpenChange={(open) => !open && setEditingStudent(null)}
             >
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Ubah peserta</DialogTitle>
-                        <DialogDescription>
-                            Perubahan nama dan NISN otomatis memperbarui akun
-                            login siswa.
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-[560px] [&>button]:hidden">
+                    <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                        <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                            Ubah Peserta
+                        </DialogTitle>
+                        <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+                            Perubahan nama dan NISN akan memperbarui akun login
+                            peserta.
                         </DialogDescription>
                     </DialogHeader>
+                    <button
+                        type="button"
+                        aria-label="Tutup dialog"
+                        onClick={() => setEditingStudent(null)}
+                        className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:top-3.5 sm:right-4"
+                    >
+                        <Xmark className="size-4" aria-hidden="true" />
+                    </button>
                     {editingStudent && (
                         <StudentForm
                             key={editingStudent.id}
+                            modal
                             student={editingStudent}
                             academicYears={academicYears}
                             classrooms={classrooms}
