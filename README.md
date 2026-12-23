@@ -1,59 +1,115 @@
-# e-PKL
+<p align="center">
+  <img src="public/favicon.svg" alt="Logo e-PKL" width="84" height="84" />
+</p>
 
-**Bahasa Indonesia** | [English](README.en.md)
+<h1 align="center">e-PKL</h1>
 
-Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola peserta, tempat magang, penempatan, absensi berbasis lokasi, jurnal harian, penilaian, hingga penerbitan dokumen resmi dalam satu aplikasi.
+<p align="center">
+  <strong>Sistem manajemen Praktik Kerja Lapangan (PKL) untuk SMK.</strong><br />
+  Kelola peserta, tempat magang, penempatan, absensi berbasis lokasi, jurnal harian, penilaian rubrik, hingga penerbitan dokumen resmi dalam satu aplikasi.<br />
+  Laravel 13 + Inertia + React 19 — gratis dan open source.
+</p>
 
-![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
-![Inertia](https://img.shields.io/badge/Inertia-3-9553E9?logo=inertia&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+<p align="center">
+  <a href="README.en.md"><strong>English</strong></a>
+  &nbsp;·&nbsp;
+  <a href="docs/PRD-e-PKL.md">PRD</a>
+  &nbsp;·&nbsp;
+  <a href="docs/PERMISSIONS.md">Katalog Permission</a>
+  &nbsp;·&nbsp;
+  <a href="docs/PANDUAN-PENGUJIAN.md">Panduan Pengujian</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/rry69/e-pkl/issues">Laporkan Bug</a>
+</p>
 
-## Tampilan Antarmuka
+<p align="center">
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&amp;logoColor=white" alt="Laravel 13" />
+  <img src="https://img.shields.io/badge/Inertia-3-9553E9?logo=inertia&amp;logoColor=white" alt="Inertia 3" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&amp;logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 5" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&amp;logoColor=white" alt="MySQL 8" />
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Lisensi: MIT" />
+</p>
 
-|         Dashboard Analitik & Monitoring          |              Manajemen Penempatan PKL              |
-| :----------------------------------------------: | :------------------------------------------------: |
-| ![Dashboard PKL](docs/screenshots/dashboard.png) | ![Penempatan PKL](docs/screenshots/penempatan.png) |
-|       **Review Absensi & Pengajuan Izin**        |            **Penilaian Rubrik Terpadu**            |
-| ![Review Absensi](docs/screenshots/absensi.png)  |  ![Penilaian PKL](docs/screenshots/penilaian.png)  |
-|    **Penerbitan Dokumen Resmi & Sertifikat**     |         **Log Aktivitas & Audit Keamanan**         |
-|   ![Dokumen PKL](docs/screenshots/dokumen.png)   |   ![Audit Log](docs/screenshots/audit-logs.png)    |
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard e-PKL menampilkan presensi hari ini, tingkat kehadiran, jurnal dan penilaian, serta distribusi penempatan siswa" width="100%" />
+</p>
 
-## Fitur
+---
 
-- **Autentikasi & Hak Akses** — login berbasis username, passkey, verifikasi dua faktor, rate limiting dua lapis, security headers, dan manajemen peran dinamis dengan Spatie Permission.
-- **Dashboard Analitik** — ringkasan metrik, Action Center, dan monitoring peserta per peran.
-- **Data Master** — tahun ajaran aktif/arsip, jurusan, kelas, peserta didik dengan akun otomatis, serta import Excel per baris dengan laporan kegagalan.
-- **Tempat Magang (DUDI)** — CRUD, kuota, koordinat, radius absensi, peta Leaflet, dan pencarian lokasi.
-- **Penempatan PKL** — pengajuan peserta, persetujuan guru, kuota otoritatif, pembimbing lapangan, penarikan, penyelesaian, dan koreksi admin.
-- **Absensi GPS & Izin** — check-in/check-out dalam radius, pengajuan izin, koreksi absensi, dan alur persetujuan.
-- **Jurnal Harian** — pencatatan dengan foto, target jurnal, validasi/penolakan, dan komentar pembimbing.
-- **Penilaian Rubrik** — dua komponen berbobot 60/40 (pembimbing lapangan dan guru) dengan empat aspek: kedisiplinan, keterampilan, tanggung jawab, dan sikap; koreksi resmi admin tercatat di audit.
-- **Laporan & Ekspor** — filter tersimpan, rekap Excel/PDF, arsip tahun ajaran read-only, dan ekspor data.
-- **Dokumen PDF** — surat pengantar, keterangan selesai, dan sertifikat dengan snapshot nilai final serta penerbitan ulang.
-- **Audit Log & Notifikasi** — pencatatan aktivitas penting, notifikasi in-app, dan pengiriman ulang notifikasi yang gagal.
-- **Halaman Error Khusus** — 403, 404, 419, 429, 500, dan 503 dengan panduan pemulihan.
-- **UI Responsif** — mobile-first, mode terang/gelap, dan komponen aksesibel.
+## Yang bisa dilakukan
+
+### Kelola penempatan PKL
+
+Ajukan penempatan peserta, setujui sebagai guru pembimbing, jaga kuota tempat magang secara otoritatif, tetapkan pembimbing lapangan, tarik atau selesaikan penempatan, dan lakukan koreksi admin — semua tercatat.
+
+<p align="center">
+  <img src="docs/screenshots/penempatan.png" alt="Halaman Penempatan PKL dengan ringkasan status, filter, dan daftar penempatan peserta" width="100%" />
+</p>
+
+### Review absensi GPS & pengajuan izin
+
+Pantau check-in/check-out dalam radius lokasi, review pengajuan koreksi absensi, dan putuskan permohonan izin/sakit peserta dengan alur persetujuan yang jelas.
+
+<p align="center">
+  <img src="docs/screenshots/absensi.png" alt="Halaman Review Absensi & Izin PKL berisi ringkasan pengajuan dan daftar koreksi absensi" width="100%" />
+</p>
+
+### Penilaian rubrik terpadu
+
+Dua komponen berbobot 60/40 (pembimbing lapangan dan guru) dengan empat aspek: kedisiplinan, keterampilan, tanggung jawab, dan sikap. Koreksi resmi admin tercatat di audit log.
+
+<p align="center">
+  <img src="docs/screenshots/penilaian.png" alt="Halaman Penilaian PKL dengan ringkasan status penilaian dan daftar peserta" width="100%" />
+</p>
+
+### Terbitkan dokumen resmi & sertifikat
+
+Terbitkan surat pengantar, surat keterangan selesai, dan sertifikat dengan snapshot nilai final. Penerbitan ulang membuat nomor dan versi baru tanpa menghapus dokumen lama.
+
+<p align="center">
+  <img src="docs/screenshots/dokumen.png" alt="Halaman Dokumen PKL berisi filter penempatan dan status penerbitan dokumen per peserta" width="100%" />
+</p>
+
+### Pantau log aktivitas & audit keamanan
+
+Setiap aktivitas penting tercatat di audit log, lengkap dengan ringkasan perubahan. Notifikasi in-app tersedia, dan pengiriman notifikasi gagal dapat dikirim ulang.
+
+<p align="center">
+  <img src="docs/screenshots/audit-logs.png" alt="Halaman Log Aktivitas menampilkan catatan audit keamanan dan riwayat perubahan data" width="100%" />
+</p>
+
+---
+
+## Fitur lainnya
+
+- **Autentikasi & Hak Akses:** login berbasis username, passkey, verifikasi dua faktor, rate limiting dua lapis, security headers, dan manajemen peran dinamis dengan Spatie Permission.
+- **Dashboard Analitik:** ringkasan metrik, Action Center, dan monitoring peserta per peran.
+- **Data Master:** tahun ajaran aktif/arsip, jurusan, kelas, peserta didik dengan akun otomatis, serta import Excel per baris dengan laporan kegagalan.
+- **Tempat Magang (DUDI):** CRUD, kuota, koordinat, radius absensi, peta Leaflet, dan pencarian lokasi.
+- **Jurnal Harian:** pencatatan dengan foto, target jurnal, validasi/penolakan, dan komentar pembimbing.
+- **Laporan & Ekspor:** filter tersimpan, rekap Excel/PDF, arsip tahun ajaran read-only, dan ekspor data.
+- **Notifikasi:** notifikasi in-app dan pengiriman ulang notifikasi yang gagal.
+- **Halaman Error Khusus:** 403, 404, 419, 429, 500, dan 503 dengan panduan pemulihan.
+- **UI Responsif:** mobile-first, mode terang/gelap, dan komponen aksesibel.
+
+---
 
 ## Peran Pengguna
 
-| Peran                   | Tanggung Jawab Utama                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| **Admin**               | Kelola pengguna, peran, data master, penempatan, penilaian, dokumen, dan audit log            |
-| **Guru**                | Setujui penempatan, monitoring, review absensi & jurnal, penilaian sekolah, terbitkan dokumen |
-| **Pembimbing Lapangan** | Monitoring peserta, komentar jurnal, penilaian lapangan                                       |
-| **Peserta**             | Ajukan penempatan, absensi GPS, ajukan izin, isi jurnal harian                                |
+| Peran | Tanggung Jawab Utama |
+| --- | --- |
+| **Admin** | Kelola pengguna, peran, data master, penempatan, penilaian, dokumen, dan audit log |
+| **Guru** | Setujui penempatan, monitoring, review absensi & jurnal, penilaian sekolah, terbitkan dokumen |
+| **Pembimbing Lapangan** | Monitoring peserta, komentar jurnal, penilaian lapangan |
+| **Peserta** | Ajukan penempatan, absensi GPS, ajukan izin, isi jurnal harian |
 
-## Teknologi
+---
 
-- **Backend:** Laravel 13, Inertia Laravel 3, Laravel Fortify, Spatie Permission, Laravel Excel, DomPDF
-- **Frontend:** React 19, Inertia React 3, TypeScript, Tailwind CSS v4, Radix UI, Recharts, Leaflet
-- **Database:** MySQL 8 / MariaDB
-- **Build:** Vite+ (`vp`), Wayfinder
+## Instalasi
 
-## Kebutuhan Sistem
+### Kebutuhan Sistem
 
 - PHP 8.3+ dengan ekstensi standar Laravel (termasuk `gd`, `intl`, `zip`, `pdo_mysql`)
 - Composer 2
@@ -61,7 +117,7 @@ Sistem manajemen **Praktik Kerja Lapangan (PKL)** untuk SMK — mengelola pesert
 - MySQL 8 atau MariaDB
 - HTTPS pada lingkungan produksi (diperlukan untuk geolocation absensi)
 
-## Instalasi
+### Kloning & pasang dependensi
 
 ```bash
 git clone https://github.com/rry69/e-pkl.git
@@ -93,7 +149,7 @@ Untuk produksi, buat admin pertama secara interaktif:
 php artisan pkl:admin
 ```
 
-## Menjalankan
+### Menjalankan aplikasi
 
 Mode pengembangan:
 
@@ -114,6 +170,17 @@ Build aset produksi:
 npm run build
 ```
 
+---
+
+## Teknologi
+
+- **Backend:** Laravel 13, Inertia Laravel 3, Laravel Fortify, Spatie Permission, Laravel Excel, DomPDF
+- **Frontend:** React 19, Inertia React 3, TypeScript, Tailwind CSS v4, Radix UI, Recharts, Leaflet
+- **Database:** MySQL 8 / MariaDB
+- **Build:** Vite+ (`vp`), Wayfinder
+
+---
+
 ## Pengujian & Pemeriksaan Kode
 
 ```bash
@@ -122,6 +189,8 @@ npx tsc --noEmit      # type check TypeScript
 ./vendor/bin/pint     # format PHP
 npm run build         # build aset produksi
 ```
+
+---
 
 ## Deployment
 
@@ -145,6 +214,8 @@ php artisan view:cache
 
 Scheduler menjalankan pengiriman ulang notifikasi gagal setiap 15 menit (`pkl:retry-failed-notifications`). Pastikan HTTPS aktif untuk absensi berbasis lokasi.
 
+---
+
 ## Struktur Proyek
 
 ```text
@@ -161,6 +232,8 @@ routes/             # Definisi route web, console, settings
 tests/              # Feature & unit test
 ```
 
+---
+
 ## Dokumentasi
 
 - [PRD e-PKL](docs/PRD-e-PKL.md) — kebutuhan produk dan ruang lingkup
@@ -168,9 +241,13 @@ tests/              # Feature & unit test
 - [Panduan Pengujian](docs/PANDUAN-PENGUJIAN.md) — skenario pengujian alur autentikasi dan hak akses
 - [Kontrak Template Dokumen](docs/superpowers/specs/2026-12-05-document-template-contract.md) — format dokumen PDF
 
+---
+
 ## Kontribusi
 
 Kontribusi kode, perbaikan dokumentasi, dan pelaporan masalah sangat disambut! Silakan baca [Panduan Kontribusi](CONTRIBUTING.md) untuk mempelajari alur branching, standar kode, dan checklist pengujian sebelum mengajukan Pull Request.
+
+---
 
 ## Keamanan
 
@@ -178,6 +255,8 @@ Kontribusi kode, perbaikan dokumentasi, dan pelaporan masalah sangat disambut! S
 - Otorisasi diperiksa di server melalui permission Spatie; validasi input dilakukan di Form Request.
 - Kredensial dan konfigurasi sensitif disimpan di `.env` dan tidak di-commit.
 - Laporkan celah keamanan secara privat melalui fitur Security Advisory di GitHub.
+
+---
 
 ## Lisensi
 
