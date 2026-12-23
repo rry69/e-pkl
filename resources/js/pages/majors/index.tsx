@@ -492,51 +492,47 @@ export default function MajorsIndex({ majors, can }: Props) {
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="space-y-2 px-3 pb-3 md:hidden">
-                                {filtered.map((item) => (
-                                    <li
-                                        key={item.id}
-                                        className="rounded-lg bg-muted p-3"
-                                    >
-                                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                            <p className="min-w-0 text-sm leading-snug font-medium break-words">
-                                                {item.name}
-                                            </p>
-                                            <StatusBadge
-                                                status={
-                                                    item.is_active
-                                                        ? 'active'
-                                                        : 'inactive'
-                                                }
-                                                label={
-                                                    item.is_active
-                                                        ? 'Aktif'
-                                                        : 'Nonaktif'
-                                                }
-                                                showDot={false}
-                                                className="shrink-0"
-                                            />
-                                        </div>
-                                        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                                            <p className="text-xs text-muted-foreground">
-                                                <span className="font-medium text-foreground tabular-nums">
-                                                    {item.students_count}
-                                                </span>{' '}
-                                                siswa
-                                            </p>
-                                            {can.manage && (
-                                                <div className="flex flex-wrap items-center gap-1">
-                                                    {renderActions(item)}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
                         </>
                     )}
                 </Card>
+
+                <ul className="grid gap-3 md:hidden">
+                    {filtered.map((item) => (
+                        <li
+                            key={item.id}
+                            className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <p className="min-w-0 text-sm leading-snug font-medium break-words">
+                                    {item.name}
+                                </p>
+                                <StatusBadge
+                                    status={
+                                        item.is_active ? 'active' : 'inactive'
+                                    }
+                                    label={
+                                        item.is_active ? 'Aktif' : 'Nonaktif'
+                                    }
+                                    showDot={false}
+                                    className="shrink-0"
+                                />
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                <p className="text-xs text-muted-foreground">
+                                    <span className="font-medium text-foreground tabular-nums">
+                                        {item.students_count}
+                                    </span>{' '}
+                                    siswa
+                                </p>
+                                {can.manage && (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        {renderActions(item)}
+                                    </div>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
             </div>
 
             {/* Create / Edit Dialog */}

@@ -191,10 +191,10 @@ const formatDateTime = (value: string): string =>
         : formatDate(value);
 export default function JournalsReview({
     journals,
-    students = [],
-    progress = {},
+    students,
+    progress,
     filters,
-    pendingCount = 0,
+    pendingCount,
     canReview,
     canComment,
     currentUserId,
@@ -439,6 +439,387 @@ export default function JournalsReview({
         pendingScrollRef.current = null;
     }, [renderCurrentPage]);
 
+    const renderJournalPhotos = (journal: Journal) => (
+        <>
+            {journal.photos && journal.photos.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1">
+                    {journal.photos.map((path, index) => (
+                        <Tooltip key={path} delayDuration={0}>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() =>
+                                        setPhotoView(
+                                            `/journals/${journal.id}/photos/${index}`,
+                                        )
+                                    }
+                                    className="size-8 text-primary hover:text-primary"
+                                    aria-label={`Foto ${index + 1}`}
+                                >
+                                    <ImageIcon className="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">
+                                Foto {index + 1}
+                            </TooltipContent>
+                        </Tooltip>
+                    ))}
+                </div>
+            ) : (
+                <span className="text-muted-foreground">—</span>
+            )}
+        </>
+    );
+
+    const renderJournalStatus = (journal: Journal) => {
+        const decider =
+            journal.status === 'ditolak'
+                ? (journal.rejecter?.name ?? journal.reviewer?.name)
+                : journal.reviewer?.name;
+        const decidedAt =
+            journal.status === 'ditolak'
+                ? (journal.rejection_at ?? journal.reviewed_at)
+                : journal.reviewed_at;
+        const decisionNote =
+            journal.status === 'ditolak'
+                ? (journal.rejection_note ?? journal.review_note)
+                : journal.review_note;
+
+        return (
+            <>
+                <StatusBadge
+                    status={badgeStatus(journal.status)}
+                    label={statusLabel[journal.status]}
+                />
+                {journal.status !== 'menunggu' && decider && (
+                    <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                        {journal.status === 'ditolak'
+                            ? 'Ditolak'
+                            : 'Divalidasi'}{' '}
+                        oleh {decider}
+                        {decidedAt ? ` • ${formatDateTime(decidedAt)}` : ''}
+                    </p>
+                )}
+                {journal.status !== 'menunggu' && decisionNote && (
+                    <p
+                        className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground italic"
+                        title={decisionNote}
+                    >
+                        &ldquo;
+                        {decisionNote}
+                        &rdquo;
+                    </p>
+                )}
+            </>
+        );
+    };
+
+    const renderJournalActions = (journal: Journal) => {
+        const showReviewActions =
+            canReview && journal.can_review && journal.status === 'menunggu';
+        const showCommentAction = canComment && journal.can_comment;
+
+        return (
+            <>
+                {showReviewActions ? (
+                    <div className="flex items-center justify-end gap-1.5">
+                        <Tooltip delayDuration={0}>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="outline"
+                                    className="size-8 text-green-600 hover:text-green-700"
+                                    onClick={() => setValidateFor(journal)}
+                                    aria-label="Validasi"
+                                >
+                                    <Check className="h-4 w-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">Validasi</TooltipContent>
+                        </Tooltip>
+                        <Tooltip delayDuration={0}>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="outline"
+                                    className="size-8 text-destructive hover:text-destructive/80"
+                                    onClick={() => openReject(journal)}
+                                    aria-label="Tolak"
+                                >
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">Tolak</TooltipContent>
+                        </Tooltip>
+                    </div>
+                ) : showCommentAction ? (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1"
+                        onClick={() => {
+                            setCommentFor(journal.id);
+                            comment.reset();
+                            comment.clearErrors();
+                        }}
+                    >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Komentar
+                        {journal.comments.length > 0
+                            ? ` (${journal.comments.length})`
+                            : ''}
+                    </Button>
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                )}
+            </>
+        );
+    };
+
+    const renderJournalDetail = (journal: Journal) => {
+        const journalProgress = progress[journal.placement.id];
+        const showCommentAction = canComment && journal.can_comment;
+        const decisionNote =
+            journal.status === 'ditolak'
+                ? (journal.rejection_note ?? journal.review_note)
+                : journal.review_note;
+        const progressText =
+            journalProgress && journalProgress.target > 0
+                ? `${journalProgress.validated_count}/${journalProgress.target} jurnal tervalidasi (${journalProgress.percentage}%)${journalProgress.remaining > 0 ? ` • ${journalProgress.remaining} jurnal tersisa` : ' • target tercapai'}`
+                : 'Target jurnal belum ditetapkan';
+
+        return (
+            <>
+                <div className="space-y-4 text-sm">
+                    <p className="leading-relaxed whitespace-pre-wrap">
+                        {journal.description}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        Guru pembimbing:{' '}
+                        {journal.placement.teacher?.name ?? '-'} · Pembimbing
+                        lapangan: {journal.placement.supervisor?.name ?? '-'} ·{' '}
+                        {progressText}
+                    </p>
+                    {journalProgress && journalProgress.target > 0 && (
+                        <Progress
+                            aria-hidden="true"
+                            value={Math.min(100, journalProgress.percentage)}
+                            className="h-1.5 bg-muted [&>div]:bg-foreground"
+                        />
+                    )}
+                    {journal.status !== 'menunggu' && decisionNote && (
+                        <Alert className="border-transparent bg-muted shadow-none">
+                            <AlertTitle>Catatan keputusan</AlertTitle>
+                            <AlertDescription className="whitespace-pre-wrap text-foreground">
+                                {decisionNote}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {journal.rejection_note && journal.status !== 'ditolak' && (
+                        <Alert className="border-transparent bg-muted shadow-none">
+                            <AlertTitle>
+                                Catatan penolakan sebelumnya
+                            </AlertTitle>
+                            <AlertDescription className="whitespace-pre-wrap text-foreground">
+                                {journal.rejecter?.name ?? 'guru'}
+                                {journal.rejection_at
+                                    ? ` • ${formatDateTime(journal.rejection_at)}`
+                                    : ''}
+                                : {journal.rejection_note}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {journal.comments.length > 0 && (
+                        <div className="space-y-3">
+                            <p className="font-medium">
+                                Komentar ({journal.comments.length})
+                            </p>
+                            {journal.comments.map((commentItem) => (
+                                <div key={commentItem.id}>
+                                    {editingCommentId === commentItem.id ? (
+                                        <form
+                                            onSubmit={(event) =>
+                                                submitEditComment(
+                                                    event,
+                                                    journal.id,
+                                                    commentItem.id,
+                                                )
+                                            }
+                                            className="grid gap-2"
+                                        >
+                                            <Textarea
+                                                rows={2}
+                                                value={editComment.data.body}
+                                                onChange={(event) =>
+                                                    editComment.setData(
+                                                        'body',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder="Ubah komentar (3-500 karakter)."
+                                            />
+                                            <InputError
+                                                message={
+                                                    editComment.errors.body
+                                                }
+                                            />
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    type="submit"
+                                                    size="sm"
+                                                    className="group relative overflow-hidden"
+                                                    disabled={
+                                                        editComment.processing
+                                                    }
+                                                >
+                                                    {editComment.processing && (
+                                                        <Spinner />
+                                                    )}
+                                                    Simpan perubahan
+                                                    <ShineSweep />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        setEditingCommentId(
+                                                            null,
+                                                        );
+                                                        editComment.reset();
+                                                    }}
+                                                >
+                                                    Batal
+                                                </Button>
+                                            </div>
+                                        </form>
+                                    ) : (
+                                        <>
+                                            <p className="text-sm">
+                                                <span className="font-medium">
+                                                    {commentItem.commenter
+                                                        ?.name ?? 'Pembimbing'}
+                                                </span>{' '}
+                                                <span className="text-xs text-muted-foreground">
+                                                    {formatDateTime(
+                                                        commentItem.created_at,
+                                                    )}
+                                                    {commentItem.updated_at !==
+                                                        commentItem.created_at &&
+                                                        ` • diedit ${formatDateTime(commentItem.updated_at)}`}
+                                                </span>
+                                            </p>
+                                            <p className="mt-0.5 leading-relaxed">
+                                                {commentItem.body}
+                                            </p>
+                                            {canComment &&
+                                                journal.can_comment &&
+                                                commentItem.commenter?.id ===
+                                                    currentUserId && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="link"
+                                                        size="sm"
+                                                        className="mt-1 h-auto px-0 text-xs"
+                                                        onClick={() => {
+                                                            setEditingCommentId(
+                                                                commentItem.id,
+                                                            );
+                                                            editComment.setData(
+                                                                'body',
+                                                                commentItem.body,
+                                                            );
+                                                            editComment.clearErrors();
+                                                        }}
+                                                    >
+                                                        Ubah
+                                                    </Button>
+                                                )}
+                                        </>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {showCommentAction && commentFor === journal.id && (
+                        <>
+                            <Separator />
+                            <form
+                                onSubmit={(event) =>
+                                    submitComment(event, journal.id)
+                                }
+                                className="grid gap-2"
+                            >
+                                <Textarea
+                                    rows={2}
+                                    value={comment.data.body}
+                                    onChange={(event) =>
+                                        comment.setData(
+                                            'body',
+                                            event.target.value,
+                                        )
+                                    }
+                                    placeholder="Tulis komentar untuk peserta (3–500 karakter)."
+                                />
+                                <InputError message={comment.errors.body} />
+                                <div className="flex gap-2">
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        className="group relative overflow-hidden"
+                                        disabled={comment.processing}
+                                    >
+                                        {comment.processing && <Spinner />}
+                                        Kirim komentar
+                                        <ShineSweep />
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                            setCommentFor(null);
+                                            comment.reset();
+                                        }}
+                                    >
+                                        Batal
+                                    </Button>
+                                </div>
+                            </form>
+                        </>
+                    )}
+                    {journal.audits?.length > 0 && (
+                        <>
+                            <Separator />
+                            <div>
+                                <p className="font-medium">Riwayat aktivitas</p>
+                                <ul className="mt-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
+                                    {journal.audits.map((audit) => (
+                                        <li key={audit.id}>
+                                            {auditLabel[audit.action] ??
+                                                audit.action}
+                                            {audit.user
+                                                ? ` oleh ${audit.user.name}`
+                                                : ''}{' '}
+                                            • {formatDateTime(audit.created_at)}
+                                            {audit.note
+                                                ? ` — ${audit.note}`
+                                                : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </>
+        );
+    };
+
     return (
         <>
             <Head title="Review Jurnal" />
@@ -628,839 +1009,351 @@ export default function JournalsReview({
                                 </Empty>
                             </div>
                         ) : (
-                            <>
-                                <div
-                                    key={renderCurrentPage}
-                                    className={`motion-reduce:animate-none ${pageAnimClass}`}
+                            <div
+                                key={renderCurrentPage}
+                                className={`hidden motion-reduce:animate-none lg:block ${pageAnimClass}`}
+                            >
+                                <Table
+                                    className={
+                                        showActionColumn
+                                            ? 'min-w-[860px]'
+                                            : 'min-w-[720px]'
+                                    }
                                 >
-                                    <Table
-                                        className={
-                                            showActionColumn
-                                                ? 'min-w-[860px]'
-                                                : 'min-w-[720px]'
-                                        }
-                                    >
-                                        <TableHeader className="bg-muted/50">
-                                            <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                    <TableHeader className="bg-muted/50">
+                                        <TableRow className="text-left text-xs text-muted-foreground hover:bg-transparent">
+                                            <TableHead
+                                                scope="col"
+                                                className="h-auto px-4 py-2.5 pl-6 font-semibold"
+                                            >
+                                                Peserta
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="h-auto px-4 py-2.5 font-semibold"
+                                            >
+                                                Tanggal
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="h-auto px-4 py-2.5 font-semibold"
+                                            >
+                                                Jurnal
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="h-auto px-4 py-2.5 font-semibold"
+                                            >
+                                                Foto
+                                            </TableHead>
+                                            <TableHead
+                                                scope="col"
+                                                className="h-auto px-4 py-2.5 font-semibold"
+                                            >
+                                                Status
+                                            </TableHead>
+                                            {showActionColumn && (
                                                 <TableHead
                                                     scope="col"
-                                                    className="h-auto px-4 py-2.5 pl-6 font-semibold"
+                                                    className="h-auto px-4 py-2.5 pr-6 text-right font-semibold"
                                                 >
-                                                    Peserta
+                                                    Aksi
                                                 </TableHead>
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 font-semibold"
-                                                >
-                                                    Tanggal
-                                                </TableHead>
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 font-semibold"
-                                                >
-                                                    Jurnal
-                                                </TableHead>
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 font-semibold"
-                                                >
-                                                    Foto
-                                                </TableHead>
-                                                <TableHead
-                                                    scope="col"
-                                                    className="h-auto px-4 py-2.5 font-semibold"
-                                                >
-                                                    Status
-                                                </TableHead>
-                                                {showActionColumn && (
-                                                    <TableHead
-                                                        scope="col"
-                                                        className="h-auto px-4 py-2.5 pr-6 text-right font-semibold"
-                                                    >
-                                                        Aksi
-                                                    </TableHead>
-                                                )}
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {visibleJournals.map((journal) => {
-                                                const journalProgress =
-                                                    progress[
-                                                        journal.placement.id
-                                                    ];
-                                                const showReviewActions =
-                                                    canReview &&
-                                                    journal.can_review &&
-                                                    journal.status ===
-                                                        'menunggu';
-                                                const showCommentAction =
-                                                    canComment &&
-                                                    journal.can_comment;
-                                                const detailOpen =
-                                                    expandedId === journal.id ||
-                                                    commentFor === journal.id;
-                                                const decider =
-                                                    journal.status === 'ditolak'
-                                                        ? (journal.rejecter
-                                                              ?.name ??
-                                                          journal.reviewer
-                                                              ?.name)
-                                                        : journal.reviewer
-                                                              ?.name;
-                                                const decidedAt =
-                                                    journal.status === 'ditolak'
-                                                        ? (journal.rejection_at ??
-                                                          journal.reviewed_at)
-                                                        : journal.reviewed_at;
-                                                const decisionNote =
-                                                    journal.status === 'ditolak'
-                                                        ? (journal.rejection_note ??
-                                                          journal.review_note)
-                                                        : journal.review_note;
-                                                const progressText =
-                                                    journalProgress &&
-                                                    journalProgress.target > 0
-                                                        ? `${journalProgress.validated_count}/${journalProgress.target} jurnal tervalidasi (${journalProgress.percentage}%)${journalProgress.remaining > 0 ? ` • ${journalProgress.remaining} jurnal tersisa` : ' • target tercapai'}`
-                                                        : 'Target jurnal belum ditetapkan';
-                                                return (
-                                                    <Fragment key={journal.id}>
-                                                        <TableRow className="hover:bg-muted/40">
-                                                            <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
-                                                                <p className="font-medium">
-                                                                    {
-                                                                        journal
-                                                                            .placement
-                                                                            .student
-                                                                            .name
-                                                                    }
-                                                                </p>
-                                                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                    {
-                                                                        journal
-                                                                            .placement
-                                                                            .place
-                                                                            .name
-                                                                    }
-                                                                </p>
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3 align-top tabular-nums">
-                                                                {formatDate(
-                                                                    journal.date,
-                                                                )}
-                                                            </TableCell>
-                                                            <TableCell className="max-w-[320px] px-4 py-3 align-top whitespace-normal">
-                                                                <p className="leading-snug font-medium">
-                                                                    {
-                                                                        journal.title
-                                                                    }
-                                                                </p>
-                                                                <p
-                                                                    className="mt-0.5 line-clamp-2 leading-snug text-muted-foreground"
-                                                                    title={
-                                                                        journal.description
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        journal.description
-                                                                    }
-                                                                </p>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="link"
-                                                                    aria-expanded={
-                                                                        detailOpen
-                                                                    }
-                                                                    onClick={() =>
-                                                                        setExpandedId(
-                                                                            detailOpen &&
-                                                                                expandedId ===
-                                                                                    journal.id
-                                                                                ? null
-                                                                                : journal.id,
-                                                                        )
-                                                                    }
-                                                                    className="mt-1 h-auto gap-1 px-0 py-0 text-xs font-medium text-muted-foreground hover:text-foreground"
-                                                                >
-                                                                    {detailOpen
-                                                                        ? 'Tutup detail'
-                                                                        : 'Detail'}
-                                                                    <ChevronDown
-                                                                        aria-hidden
-                                                                        className={`size-3.5 transition-transform motion-reduce:transition-none ${detailOpen ? 'rotate-180' : ''}`}
-                                                                    />
-                                                                </Button>
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3 align-top whitespace-normal">
-                                                                {journal.photos &&
-                                                                journal.photos
-                                                                    .length >
-                                                                    0 ? (
-                                                                    <div className="flex flex-wrap items-center gap-1">
-                                                                        {journal.photos.map(
-                                                                            (
-                                                                                path,
-                                                                                index,
-                                                                            ) => (
-                                                                                <Tooltip
-                                                                                    key={
-                                                                                        path
-                                                                                    }
-                                                                                    delayDuration={
-                                                                                        0
-                                                                                    }
-                                                                                >
-                                                                                    <TooltipTrigger
-                                                                                        asChild
-                                                                                    >
-                                                                                        <Button
-                                                                                            type="button"
-                                                                                            variant="ghost"
-                                                                                            size="icon"
-                                                                                            onClick={() =>
-                                                                                                setPhotoView(
-                                                                                                    `/journals/${journal.id}/photos/${index}`,
-                                                                                                )
-                                                                                            }
-                                                                                            className="size-8 text-primary hover:text-primary"
-                                                                                            aria-label={`Foto ${index + 1}`}
-                                                                                        >
-                                                                                            <ImageIcon className="size-4" />
-                                                                                        </Button>
-                                                                                    </TooltipTrigger>
-                                                                                    <TooltipContent side="top">
-                                                                                        Foto{' '}
-                                                                                        {index +
-                                                                                            1}
-                                                                                    </TooltipContent>
-                                                                                </Tooltip>
-                                                                            ),
-                                                                        )}
-                                                                    </div>
-                                                                ) : (
-                                                                    <span className="text-muted-foreground">
-                                                                        —
-                                                                    </span>
-                                                                )}
-                                                            </TableCell>
-                                                            <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
-                                                                <StatusBadge
-                                                                    status={badgeStatus(
-                                                                        journal.status,
-                                                                    )}
-                                                                    label={
-                                                                        statusLabel[
-                                                                            journal
-                                                                                .status
-                                                                        ]
-                                                                    }
-                                                                />
-                                                                {journal.status !==
-                                                                    'menunggu' &&
-                                                                    decider && (
-                                                                        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                                                                            {journal.status ===
-                                                                            'ditolak'
-                                                                                ? 'Ditolak'
-                                                                                : 'Divalidasi'}{' '}
-                                                                            oleh{' '}
-                                                                            {
-                                                                                decider
-                                                                            }
-                                                                            {decidedAt
-                                                                                ? ` • ${formatDateTime(decidedAt)}`
-                                                                                : ''}
-                                                                        </p>
-                                                                    )}
-                                                                {journal.status !==
-                                                                    'menunggu' &&
-                                                                    decisionNote && (
-                                                                        <p
-                                                                            className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground italic"
-                                                                            title={
-                                                                                decisionNote
-                                                                            }
-                                                                        >
-                                                                            &ldquo;
-                                                                            {
-                                                                                decisionNote
-                                                                            }
-                                                                            &rdquo;
-                                                                        </p>
-                                                                    )}
-                                                            </TableCell>
-                                                            {showActionColumn && (
-                                                                <TableCell className="px-4 py-3 pr-6 text-right align-top whitespace-nowrap">
-                                                                    {showReviewActions ? (
-                                                                        <div className="flex items-center justify-end gap-1.5">
-                                                                            <Tooltip
-                                                                                delayDuration={
-                                                                                    0
-                                                                                }
-                                                                            >
-                                                                                <TooltipTrigger
-                                                                                    asChild
-                                                                                >
-                                                                                    <Button
-                                                                                        type="button"
-                                                                                        size="icon"
-                                                                                        variant="outline"
-                                                                                        className="size-8 text-green-600 hover:text-green-700"
-                                                                                        onClick={() =>
-                                                                                            setValidateFor(
-                                                                                                journal,
-                                                                                            )
-                                                                                        }
-                                                                                        aria-label="Validasi"
-                                                                                    >
-                                                                                        <Check className="h-4 w-4" />
-                                                                                    </Button>
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent side="top">
-                                                                                    Validasi
-                                                                                </TooltipContent>
-                                                                            </Tooltip>
-                                                                            <Tooltip
-                                                                                delayDuration={
-                                                                                    0
-                                                                                }
-                                                                            >
-                                                                                <TooltipTrigger
-                                                                                    asChild
-                                                                                >
-                                                                                    <Button
-                                                                                        type="button"
-                                                                                        size="icon"
-                                                                                        variant="outline"
-                                                                                        className="size-8 text-destructive hover:text-destructive/80"
-                                                                                        onClick={() =>
-                                                                                            openReject(
-                                                                                                journal,
-                                                                                            )
-                                                                                        }
-                                                                                        aria-label="Tolak"
-                                                                                    >
-                                                                                        <X className="h-4 w-4" />
-                                                                                    </Button>
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent side="top">
-                                                                                    Tolak
-                                                                                </TooltipContent>
-                                                                            </Tooltip>
-                                                                        </div>
-                                                                    ) : showCommentAction ? (
-                                                                        <Button
-                                                                            size="sm"
-                                                                            variant="outline"
-                                                                            className="h-8 gap-1"
-                                                                            onClick={() => {
-                                                                                setCommentFor(
-                                                                                    journal.id,
-                                                                                );
-                                                                                comment.reset();
-                                                                                comment.clearErrors();
-                                                                            }}
-                                                                        >
-                                                                            <MessageCircle className="h-3.5 w-3.5" />
-                                                                            Komentar
-                                                                            {journal
-                                                                                .comments
-                                                                                .length >
-                                                                            0
-                                                                                ? ` (${journal.comments.length})`
-                                                                                : ''}
-                                                                        </Button>
-                                                                    ) : (
-                                                                        <span className="text-muted-foreground">
-                                                                            —
-                                                                        </span>
-                                                                    )}
-                                                                </TableCell>
+                                            )}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {visibleJournals.map((journal) => {
+                                            const detailOpen =
+                                                expandedId === journal.id ||
+                                                commentFor === journal.id;
+                                            return (
+                                                <Fragment key={journal.id}>
+                                                    <TableRow className="hover:bg-muted/40">
+                                                        <TableCell className="px-4 py-3 pl-6 align-top whitespace-normal">
+                                                            <p className="font-medium">
+                                                                {
+                                                                    journal
+                                                                        .placement
+                                                                        .student
+                                                                        .name
+                                                                }
+                                                            </p>
+                                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                                {
+                                                                    journal
+                                                                        .placement
+                                                                        .place
+                                                                        .name
+                                                                }
+                                                            </p>
+                                                        </TableCell>
+                                                        <TableCell className="px-4 py-3 align-top tabular-nums">
+                                                            {formatDate(
+                                                                journal.date,
                                                             )}
-                                                        </TableRow>
-                                                        {detailOpen && (
-                                                            <TableRow className="bg-muted/30 hover:bg-transparent">
-                                                                <TableCell
-                                                                    colSpan={
-                                                                        showActionColumn
-                                                                            ? 6
-                                                                            : 5
-                                                                    }
-                                                                    className="px-6 py-4 whitespace-normal"
-                                                                >
-                                                                    <div className="space-y-4 text-sm">
-                                                                        <p className="leading-relaxed whitespace-pre-wrap">
-                                                                            {
-                                                                                journal.description
-                                                                            }
-                                                                        </p>
-                                                                        <p className="text-xs text-muted-foreground">
-                                                                            Guru
-                                                                            pembimbing:{' '}
-                                                                            {journal
-                                                                                .placement
-                                                                                .teacher
-                                                                                ?.name ??
-                                                                                '-'}{' '}
-                                                                            ·
-                                                                            Pembimbing
-                                                                            lapangan:{' '}
-                                                                            {journal
-                                                                                .placement
-                                                                                .supervisor
-                                                                                ?.name ??
-                                                                                '-'}{' '}
-                                                                            ·{' '}
-                                                                            {
-                                                                                progressText
-                                                                            }
-                                                                        </p>
-                                                                        {journalProgress &&
-                                                                            journalProgress.target >
-                                                                                0 && (
-                                                                                <Progress
-                                                                                    aria-hidden="true"
-                                                                                    value={Math.min(
-                                                                                        100,
-                                                                                        journalProgress.percentage,
-                                                                                    )}
-                                                                                    className="h-1.5 bg-muted [&>div]:bg-foreground"
-                                                                                />
-                                                                            )}
-                                                                        {journal.status !==
-                                                                            'menunggu' &&
-                                                                            decisionNote && (
-                                                                                <Alert className="border-transparent bg-muted shadow-none">
-                                                                                    <AlertTitle>
-                                                                                        Catatan
-                                                                                        keputusan
-                                                                                    </AlertTitle>
-                                                                                    <AlertDescription className="whitespace-pre-wrap text-foreground">
-                                                                                        {
-                                                                                            decisionNote
-                                                                                        }
-                                                                                    </AlertDescription>
-                                                                                </Alert>
-                                                                            )}
-                                                                        {journal.rejection_note &&
-                                                                            journal.status !==
-                                                                                'ditolak' && (
-                                                                                <Alert className="border-transparent bg-muted shadow-none">
-                                                                                    <AlertTitle>
-                                                                                        Catatan
-                                                                                        penolakan
-                                                                                        sebelumnya
-                                                                                    </AlertTitle>
-                                                                                    <AlertDescription className="whitespace-pre-wrap text-foreground">
-                                                                                        {journal
-                                                                                            .rejecter
-                                                                                            ?.name ??
-                                                                                            'guru'}
-                                                                                        {journal.rejection_at
-                                                                                            ? ` • ${formatDateTime(journal.rejection_at)}`
-                                                                                            : ''}
-                                                                                        :{' '}
-                                                                                        {
-                                                                                            journal.rejection_note
-                                                                                        }
-                                                                                    </AlertDescription>
-                                                                                </Alert>
-                                                                            )}
-                                                                        {journal
-                                                                            .comments
-                                                                            .length >
-                                                                            0 && (
-                                                                            <div className="space-y-3">
-                                                                                <p className="font-medium">
-                                                                                    Komentar
-                                                                                    (
-                                                                                    {
-                                                                                        journal
-                                                                                            .comments
-                                                                                            .length
-                                                                                    }
-                                                                                    )
-                                                                                </p>
-                                                                                {journal.comments.map(
-                                                                                    (
-                                                                                        commentItem,
-                                                                                    ) => (
-                                                                                        <div
-                                                                                            key={
-                                                                                                commentItem.id
-                                                                                            }
-                                                                                        >
-                                                                                            {editingCommentId ===
-                                                                                            commentItem.id ? (
-                                                                                                <form
-                                                                                                    onSubmit={(
-                                                                                                        event,
-                                                                                                    ) =>
-                                                                                                        submitEditComment(
-                                                                                                            event,
-                                                                                                            journal.id,
-                                                                                                            commentItem.id,
-                                                                                                        )
-                                                                                                    }
-                                                                                                    className="grid gap-2"
-                                                                                                >
-                                                                                                    <Textarea
-                                                                                                        rows={
-                                                                                                            2
-                                                                                                        }
-                                                                                                        value={
-                                                                                                            editComment
-                                                                                                                .data
-                                                                                                                .body
-                                                                                                        }
-                                                                                                        onChange={(
-                                                                                                            event,
-                                                                                                        ) =>
-                                                                                                            editComment.setData(
-                                                                                                                'body',
-                                                                                                                event
-                                                                                                                    .target
-                                                                                                                    .value,
-                                                                                                            )
-                                                                                                        }
-                                                                                                        placeholder="Ubah komentar (3-500 karakter)."
-                                                                                                    />
-                                                                                                    <InputError
-                                                                                                        message={
-                                                                                                            editComment
-                                                                                                                .errors
-                                                                                                                .body
-                                                                                                        }
-                                                                                                    />
-                                                                                                    <div className="flex gap-2">
-                                                                                                        <Button
-                                                                                                            type="submit"
-                                                                                                            size="sm"
-                                                                                                            className="group relative overflow-hidden"
-                                                                                                            disabled={
-                                                                                                                editComment.processing
-                                                                                                            }
-                                                                                                        >
-                                                                                                            {editComment.processing && (
-                                                                                                                <Spinner />
-                                                                                                            )}
-                                                                                                            Simpan
-                                                                                                            perubahan
-                                                                                                            <ShineSweep />
-                                                                                                        </Button>
-                                                                                                        <Button
-                                                                                                            type="button"
-                                                                                                            size="sm"
-                                                                                                            variant="outline"
-                                                                                                            onClick={() => {
-                                                                                                                setEditingCommentId(
-                                                                                                                    null,
-                                                                                                                );
-                                                                                                                editComment.reset();
-                                                                                                            }}
-                                                                                                        >
-                                                                                                            Batal
-                                                                                                        </Button>
-                                                                                                    </div>
-                                                                                                </form>
-                                                                                            ) : (
-                                                                                                <>
-                                                                                                    <p className="text-sm">
-                                                                                                        <span className="font-medium">
-                                                                                                            {commentItem
-                                                                                                                .commenter
-                                                                                                                ?.name ??
-                                                                                                                'Pembimbing'}
-                                                                                                        </span>{' '}
-                                                                                                        <span className="text-xs text-muted-foreground">
-                                                                                                            {formatDateTime(
-                                                                                                                commentItem.created_at,
-                                                                                                            )}
-                                                                                                            {commentItem.updated_at !==
-                                                                                                                commentItem.created_at &&
-                                                                                                                ` • diedit ${formatDateTime(commentItem.updated_at)}`}
-                                                                                                        </span>
-                                                                                                    </p>
-                                                                                                    <p className="mt-0.5 leading-relaxed">
-                                                                                                        {
-                                                                                                            commentItem.body
-                                                                                                        }
-                                                                                                    </p>
-                                                                                                    {canComment &&
-                                                                                                        journal.can_comment &&
-                                                                                                        commentItem
-                                                                                                            .commenter
-                                                                                                            ?.id ===
-                                                                                                            currentUserId && (
-                                                                                                            <Button
-                                                                                                                type="button"
-                                                                                                                variant="link"
-                                                                                                                size="sm"
-                                                                                                                className="mt-1 h-auto px-0 text-xs"
-                                                                                                                onClick={() => {
-                                                                                                                    setEditingCommentId(
-                                                                                                                        commentItem.id,
-                                                                                                                    );
-                                                                                                                    editComment.setData(
-                                                                                                                        'body',
-                                                                                                                        commentItem.body,
-                                                                                                                    );
-                                                                                                                    editComment.clearErrors();
-                                                                                                                }}
-                                                                                                            >
-                                                                                                                Ubah
-                                                                                                            </Button>
-                                                                                                        )}
-                                                                                                </>
-                                                                                            )}
-                                                                                        </div>
-                                                                                    ),
-                                                                                )}
-                                                                            </div>
-                                                                        )}
-                                                                        {showCommentAction &&
-                                                                            commentFor ===
-                                                                                journal.id && (
-                                                                                <>
-                                                                                    <Separator />
-                                                                                    <form
-                                                                                        onSubmit={(
-                                                                                            event,
-                                                                                        ) =>
-                                                                                            submitComment(
-                                                                                                event,
-                                                                                                journal.id,
-                                                                                            )
-                                                                                        }
-                                                                                        className="grid gap-2"
-                                                                                    >
-                                                                                        <Textarea
-                                                                                            rows={
-                                                                                                2
-                                                                                            }
-                                                                                            value={
-                                                                                                comment
-                                                                                                    .data
-                                                                                                    .body
-                                                                                            }
-                                                                                            onChange={(
-                                                                                                event,
-                                                                                            ) =>
-                                                                                                comment.setData(
-                                                                                                    'body',
-                                                                                                    event
-                                                                                                        .target
-                                                                                                        .value,
-                                                                                                )
-                                                                                            }
-                                                                                            placeholder="Tulis komentar untuk peserta (3–500 karakter)."
-                                                                                        />
-                                                                                        <InputError
-                                                                                            message={
-                                                                                                comment
-                                                                                                    .errors
-                                                                                                    .body
-                                                                                            }
-                                                                                        />
-                                                                                        <div className="flex gap-2">
-                                                                                            <Button
-                                                                                                type="submit"
-                                                                                                size="sm"
-                                                                                                className="group relative overflow-hidden"
-                                                                                                disabled={
-                                                                                                    comment.processing
-                                                                                                }
-                                                                                            >
-                                                                                                {comment.processing && (
-                                                                                                    <Spinner />
-                                                                                                )}
-                                                                                                Kirim
-                                                                                                komentar
-                                                                                                <ShineSweep />
-                                                                                            </Button>
-                                                                                            <Button
-                                                                                                type="button"
-                                                                                                size="sm"
-                                                                                                variant="outline"
-                                                                                                onClick={() => {
-                                                                                                    setCommentFor(
-                                                                                                        null,
-                                                                                                    );
-                                                                                                    comment.reset();
-                                                                                                }}
-                                                                                            >
-                                                                                                Batal
-                                                                                            </Button>
-                                                                                        </div>
-                                                                                    </form>
-                                                                                </>
-                                                                            )}
-                                                                        {journal
-                                                                            .audits
-                                                                            ?.length >
-                                                                            0 && (
-                                                                            <>
-                                                                                <Separator />
-                                                                                <div>
-                                                                                    <p className="font-medium">
-                                                                                        Riwayat
-                                                                                        aktivitas
-                                                                                    </p>
-                                                                                    <ul className="mt-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
-                                                                                        {journal.audits.map(
-                                                                                            (
-                                                                                                audit,
-                                                                                            ) => (
-                                                                                                <li
-                                                                                                    key={
-                                                                                                        audit.id
-                                                                                                    }
-                                                                                                >
-                                                                                                    {auditLabel[
-                                                                                                        audit
-                                                                                                            .action
-                                                                                                    ] ??
-                                                                                                        audit.action}
-                                                                                                    {audit.user
-                                                                                                        ? ` oleh ${audit.user.name}`
-                                                                                                        : ''}{' '}
-                                                                                                    •{' '}
-                                                                                                    {formatDateTime(
-                                                                                                        audit.created_at,
-                                                                                                    )}
-                                                                                                    {audit.note
-                                                                                                        ? ` — ${audit.note}`
-                                                                                                        : ''}
-                                                                                                </li>
-                                                                                            ),
-                                                                                        )}
-                                                                                    </ul>
-                                                                                </div>
-                                                                            </>
-                                                                        )}
-                                                                    </div>
-                                                                </TableCell>
-                                                            </TableRow>
+                                                        </TableCell>
+                                                        <TableCell className="max-w-[320px] px-4 py-3 align-top whitespace-normal">
+                                                            <p className="leading-snug font-medium">
+                                                                {journal.title}
+                                                            </p>
+                                                            <p
+                                                                className="mt-0.5 line-clamp-2 leading-snug text-muted-foreground"
+                                                                title={
+                                                                    journal.description
+                                                                }
+                                                            >
+                                                                {
+                                                                    journal.description
+                                                                }
+                                                            </p>
+                                                            <Button
+                                                                type="button"
+                                                                variant="link"
+                                                                aria-expanded={
+                                                                    detailOpen
+                                                                }
+                                                                onClick={() =>
+                                                                    setExpandedId(
+                                                                        detailOpen &&
+                                                                            expandedId ===
+                                                                                journal.id
+                                                                            ? null
+                                                                            : journal.id,
+                                                                    )
+                                                                }
+                                                                className="mt-1 h-auto gap-1 px-0 py-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                                                            >
+                                                                {detailOpen
+                                                                    ? 'Tutup detail'
+                                                                    : 'Detail'}
+                                                                <ChevronDown
+                                                                    aria-hidden
+                                                                    className={`size-3.5 transition-transform motion-reduce:transition-none ${detailOpen ? 'rotate-180' : ''}`}
+                                                                />
+                                                            </Button>
+                                                        </TableCell>
+                                                        <TableCell className="px-4 py-3 align-top whitespace-normal">
+                                                            {renderJournalPhotos(
+                                                                journal,
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="max-w-[240px] min-w-[190px] px-4 py-3 align-top whitespace-normal">
+                                                            {renderJournalStatus(
+                                                                journal,
+                                                            )}
+                                                        </TableCell>
+                                                        {showActionColumn && (
+                                                            <TableCell className="px-4 py-3 pr-6 text-right align-top whitespace-nowrap">
+                                                                {renderJournalActions(
+                                                                    journal,
+                                                                )}
+                                                            </TableCell>
                                                         )}
-                                                    </Fragment>
-                                                );
-                                            })}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                                {journals.total > 0 && (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 sm:px-6">
-                                        <span className="text-sm text-muted-foreground tabular-nums">
-                                            Menampilkan {visibleJournals.length}{' '}
-                                            dari {journals.total} jurnal
-                                            <span
-                                                className="sr-only"
-                                                aria-live="polite"
-                                            >
-                                                , halaman {currentPage} dari{' '}
-                                                {lastPage}
-                                            </span>
-                                        </span>
-                                        {lastPage > 1 && (
-                                            <Pagination
-                                                aria-label="Navigasi halaman jurnal"
-                                                className="w-auto"
-                                            >
-                                                <PaginationContent>
-                                                    <PaginationItem>
-                                                        <PaginationLink
-                                                            href="#"
-                                                            aria-label="Halaman sebelumnya"
-                                                            aria-disabled={
-                                                                currentPage <= 1
-                                                            }
-                                                            className={
-                                                                currentPage <= 1
-                                                                    ? 'pointer-events-none size-8 opacity-50'
-                                                                    : 'size-8'
-                                                            }
-                                                            onClick={(
-                                                                event,
-                                                            ) => {
-                                                                event.preventDefault();
-                                                                goToPage(
-                                                                    currentPage -
-                                                                        1,
-                                                                );
-                                                            }}
-                                                        >
-                                                            <ChevronLeft aria-hidden="true" />
-                                                        </PaginationLink>
-                                                    </PaginationItem>
-                                                    {paginationItems.map(
-                                                        (item, i) =>
-                                                            item === null ? (
-                                                                <PaginationItem
-                                                                    key={`ellipsis-${i}`}
-                                                                >
-                                                                    <PaginationEllipsis />
-                                                                </PaginationItem>
-                                                            ) : (
-                                                                <PaginationItem
-                                                                    key={item}
-                                                                >
-                                                                    <PaginationLink
-                                                                        href="#"
-                                                                        isActive={
-                                                                            item ===
-                                                                            currentPage
-                                                                        }
-                                                                        aria-label={`Halaman ${item}`}
-                                                                        className="size-8 tabular-nums"
-                                                                        onClick={(
-                                                                            event,
-                                                                        ) => {
-                                                                            event.preventDefault();
-                                                                            goToPage(
-                                                                                item,
-                                                                            );
-                                                                        }}
-                                                                    >
-                                                                        {item}
-                                                                    </PaginationLink>
-                                                                </PaginationItem>
-                                                            ),
+                                                    </TableRow>
+                                                    {detailOpen && (
+                                                        <TableRow className="bg-muted/30 hover:bg-transparent">
+                                                            <TableCell
+                                                                colSpan={
+                                                                    showActionColumn
+                                                                        ? 6
+                                                                        : 5
+                                                                }
+                                                                className="px-6 py-4 whitespace-normal"
+                                                            >
+                                                                {renderJournalDetail(
+                                                                    journal,
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
                                                     )}
-                                                    <PaginationItem>
-                                                        <PaginationLink
-                                                            href="#"
-                                                            aria-label="Halaman berikutnya"
-                                                            aria-disabled={
-                                                                currentPage >=
-                                                                lastPage
-                                                            }
-                                                            className={
-                                                                currentPage >=
-                                                                lastPage
-                                                                    ? 'pointer-events-none size-8 opacity-50'
-                                                                    : 'size-8'
-                                                            }
-                                                            onClick={(
-                                                                event,
-                                                            ) => {
-                                                                event.preventDefault();
-                                                                goToPage(
-                                                                    currentPage +
-                                                                        1,
-                                                                );
-                                                            }}
-                                                        >
-                                                            <ChevronRight aria-hidden="true" />
-                                                        </PaginationLink>
-                                                    </PaginationItem>
-                                                </PaginationContent>
-                                            </Pagination>
-                                        )}
-                                    </div>
-                                )}
-                            </>
+                                                </Fragment>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
                         )}
                     </CardContent>
                 </Card>
+
+                {journals.data.length > 0 && (
+                    <ul
+                        key={renderCurrentPage}
+                        className={`grid gap-3 motion-reduce:animate-none md:grid-cols-2 lg:hidden ${pageAnimClass}`}
+                    >
+                        {visibleJournals.map((journal) => {
+                            const detailOpen =
+                                expandedId === journal.id ||
+                                commentFor === journal.id;
+                            const showReviewActions =
+                                canReview &&
+                                journal.can_review &&
+                                journal.status === 'menunggu';
+                            const showCommentAction =
+                                canComment && journal.can_comment;
+                            return (
+                                <li
+                                    key={journal.id}
+                                    className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="text-sm leading-snug font-semibold break-words">
+                                                {journal.placement.student.name}
+                                            </p>
+                                            <p className="mt-0.5 text-[11px] break-words text-muted-foreground">
+                                                {journal.placement.place.name}
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
+                                            {formatDate(journal.date)}
+                                        </span>
+                                    </div>
+                                    <div className="mt-3 rounded-lg bg-muted/30 p-2.5">
+                                        <p className="text-sm leading-snug font-medium break-words">
+                                            {journal.title}
+                                        </p>
+                                        <p
+                                            className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground"
+                                            title={journal.description}
+                                        >
+                                            {journal.description}
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            variant="link"
+                                            aria-expanded={detailOpen}
+                                            onClick={() =>
+                                                setExpandedId(
+                                                    detailOpen &&
+                                                        expandedId ===
+                                                            journal.id
+                                                        ? null
+                                                        : journal.id,
+                                                )
+                                            }
+                                            className="mt-1 h-auto gap-1 px-0 py-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                                        >
+                                            {detailOpen
+                                                ? 'Tutup detail'
+                                                : 'Detail'}
+                                            <ChevronDown
+                                                aria-hidden
+                                                className={`size-3.5 transition-transform motion-reduce:transition-none ${detailOpen ? 'rotate-180' : ''}`}
+                                            />
+                                        </Button>
+                                    </div>
+                                    {journal.photos &&
+                                        journal.photos.length > 0 && (
+                                            <div className="mt-2 flex flex-wrap items-center gap-1">
+                                                {renderJournalPhotos(journal)}
+                                            </div>
+                                        )}
+                                    <div className="mt-2">
+                                        {renderJournalStatus(journal)}
+                                    </div>
+                                    {(showReviewActions ||
+                                        showCommentAction) && (
+                                        <div className="mt-3 border-t border-border/50 pt-3">
+                                            {renderJournalActions(journal)}
+                                        </div>
+                                    )}
+                                    {detailOpen && (
+                                        <div className="mt-3 border-t border-border/50 pt-3">
+                                            {renderJournalDetail(journal)}
+                                        </div>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+
+                {journals.total > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                        <span className="text-sm text-muted-foreground tabular-nums">
+                            Menampilkan {visibleJournals.length} dari{' '}
+                            {journals.total} jurnal
+                            <span className="sr-only" aria-live="polite">
+                                , halaman {currentPage} dari {lastPage}
+                            </span>
+                        </span>
+                        {lastPage > 1 && (
+                            <Pagination
+                                aria-label="Navigasi halaman jurnal"
+                                className="w-auto"
+                            >
+                                <PaginationContent>
+                                    <PaginationItem>
+                                        <PaginationLink
+                                            href="#"
+                                            aria-label="Halaman sebelumnya"
+                                            aria-disabled={currentPage <= 1}
+                                            className={
+                                                currentPage <= 1
+                                                    ? 'pointer-events-none size-8 opacity-50'
+                                                    : 'size-8'
+                                            }
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                goToPage(currentPage - 1);
+                                            }}
+                                        >
+                                            <ChevronLeft aria-hidden="true" />
+                                        </PaginationLink>
+                                    </PaginationItem>
+                                    {paginationItems.map((item, i) =>
+                                        item === null ? (
+                                            <PaginationItem
+                                                key={`ellipsis-${i}`}
+                                            >
+                                                <PaginationEllipsis />
+                                            </PaginationItem>
+                                        ) : (
+                                            <PaginationItem key={item}>
+                                                <PaginationLink
+                                                    href="#"
+                                                    isActive={
+                                                        item === currentPage
+                                                    }
+                                                    aria-label={`Halaman ${item}`}
+                                                    className="size-8 tabular-nums"
+                                                    onClick={(event) => {
+                                                        event.preventDefault();
+                                                        goToPage(item);
+                                                    }}
+                                                >
+                                                    {item}
+                                                </PaginationLink>
+                                            </PaginationItem>
+                                        ),
+                                    )}
+                                    <PaginationItem>
+                                        <PaginationLink
+                                            href="#"
+                                            aria-label="Halaman berikutnya"
+                                            aria-disabled={
+                                                currentPage >= lastPage
+                                            }
+                                            className={
+                                                currentPage >= lastPage
+                                                    ? 'pointer-events-none size-8 opacity-50'
+                                                    : 'size-8'
+                                            }
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                goToPage(currentPage + 1);
+                                            }}
+                                        >
+                                            <ChevronRight aria-hidden="true" />
+                                        </PaginationLink>
+                                    </PaginationItem>
+                                </PaginationContent>
+                            </Pagination>
+                        )}
+                    </div>
+                )}
             </div>
 
             <Dialog

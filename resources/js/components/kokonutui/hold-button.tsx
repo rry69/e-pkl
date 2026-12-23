@@ -6,14 +6,7 @@
  */
 
 import { cva, type VariantProps } from 'class-variance-authority';
-import {
-    ArchiveIcon,
-    BanIcon,
-    LogOutIcon,
-    type LucideIcon,
-    SendIcon,
-    Trash2Icon,
-} from 'lucide-react';
+import { Archive, LogOut, Prohibition, Send, Trash } from 'iconoir-react';
 import {
     AnimatePresence,
     type AnimationPlaybackControls,
@@ -91,33 +84,34 @@ const holdButtonVariants = cva(
 );
 
 type Variant = NonNullable<VariantProps<typeof holdButtonVariants>['variant']>;
+type IconComponent = typeof Trash;
 
 const VARIANT_DEFAULTS: Record<
     Variant,
-    { icon: LucideIcon; label: string; completeLabel: string }
+    { icon: IconComponent; label: string; completeLabel: string }
 > = {
     red: {
-        icon: Trash2Icon,
+        icon: Trash,
         label: 'Tahan untuk hapus',
         completeLabel: 'Dihapus',
     },
     green: {
-        icon: ArchiveIcon,
+        icon: Archive,
         label: 'Tahan untuk arsip',
         completeLabel: 'Diarsipkan',
     },
     blue: {
-        icon: SendIcon,
+        icon: Send,
         label: 'Tahan untuk kirim',
         completeLabel: 'Terkirim',
     },
     orange: {
-        icon: LogOutIcon,
+        icon: LogOut,
         label: 'Tahan untuk keluar',
         completeLabel: 'Keluar',
     },
     grey: {
-        icon: BanIcon,
+        icon: Prohibition,
         label: 'Tahan untuk blokir',
         completeLabel: 'Diblokir',
     },

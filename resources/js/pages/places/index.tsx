@@ -661,244 +661,230 @@ export default function PlacesIndex({
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {places.data.map((place) => {
-                                    const filled =
-                                        place.active_placements_count ?? 0;
-                                    return (
-                                        <li
-                                            key={place.id}
-                                            className="min-w-0 rounded-lg bg-muted p-3"
-                                        >
-                                            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                                <div className="min-w-0 flex-1 basis-40">
-                                                    <p className="text-sm leading-snug font-medium break-words">
-                                                        {place.name}
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs leading-relaxed break-words text-muted-foreground">
-                                                        {place.address}
-                                                    </p>
-                                                </div>
-                                                {renderStatus(place)}
-                                            </div>
-                                            <div className="mt-2 flex items-center gap-1.5">
-                                                {renderSupervisorBadge(place)}
-                                            </div>
-                                            <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Kontak
-                                                    </dt>
-                                                    <dd className="mt-0.5 break-words">
-                                                        {place.contact_name ||
-                                                            '-'}
-                                                    </dd>
-                                                    <dd className="break-words text-muted-foreground tabular-nums">
-                                                        {place.phone || '-'}
-                                                    </dd>
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Kuota
-                                                    </dt>
-                                                    <dd className="mt-0.5 font-medium tabular-nums">
-                                                        {place.quota} kuota
-                                                    </dd>
-                                                    <dd className="text-[11px] text-muted-foreground tabular-nums">
-                                                        Terisi {filled} · Sisa{' '}
-                                                        {Math.max(
-                                                            0,
-                                                            place.quota -
-                                                                filled,
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Radius
-                                                    </dt>
-                                                    <dd className="mt-0.5 tabular-nums">
-                                                        {place.radius_m} m
-                                                    </dd>
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <dt className="text-[11px] font-medium text-muted-foreground">
-                                                        Koordinat
-                                                    </dt>
-                                                    <dd className="mt-0.5 font-mono text-[11px] leading-snug text-muted-foreground tabular-nums">
-                                                        <span className="block">
-                                                            {place.latitude.toFixed(
-                                                                6,
-                                                            )}
-                                                        </span>
-                                                        <span className="block">
-                                                            {place.longitude.toFixed(
-                                                                6,
-                                                            )}
-                                                        </span>
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                            {canManage && (
-                                                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
-                                                    {renderActions(place, true)}
-                                                </div>
-                                            )}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
                         </>
                     )}
-
-                    {places.last_page > 1 && (
-                        <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-3 sm:px-4 sm:pb-4">
-                            <p
-                                className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
-                                aria-live="polite"
-                            >
-                                Halaman{' '}
-                                <span className="font-medium text-foreground">
-                                    {places.current_page}
-                                </span>{' '}
-                                dari {places.last_page}
-                                <span className="hidden sm:inline">
-                                    {' '}
-                                    · {places.total} tempat magang
-                                </span>
-                                <span className="sr-only sm:hidden">
-                                    , {places.total} tempat magang
-                                </span>
-                            </p>
-                            <Pagination
-                                aria-label="Navigasi halaman tempat magang"
-                                className="mx-0 w-auto shrink-0 justify-end"
-                            >
-                                <PaginationContent className="flex-nowrap gap-1">
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman sebelumnya"
-                                            aria-disabled={!places.links[0].url}
-                                            className={cn(
-                                                'size-8',
-                                                !places.links[0].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                if (places.links[0].url) {
-                                                    router.get(
-                                                        places.links[0].url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'places',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                    {places.links
-                                        .slice(1, -1)
-                                        .map((link, idx) => {
-                                            const label = link.label
-                                                .replace(/<[^>]*>/g, '')
-                                                .trim();
-                                            return label.includes('...') ||
-                                                label.includes('…') ? (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationEllipsis className="size-8" />
-                                                </PaginationItem>
-                                            ) : (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationLink
-                                                        href="#"
-                                                        isActive={link.active}
-                                                        aria-label={
-                                                            'Halaman ' + label
-                                                        }
-                                                        className="size-8 tabular-nums"
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            if (link.url) {
-                                                                router.get(
-                                                                    link.url,
-                                                                    {},
-                                                                    {
-                                                                        preserveState: true,
-                                                                        only: [
-                                                                            'places',
-                                                                            'filters',
-                                                                        ],
-                                                                    },
-                                                                );
-                                                            }
-                                                        }}
-                                                    >
-                                                        {label}
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            );
-                                        })}
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman berikutnya"
-                                            aria-disabled={
-                                                !places.links[
-                                                    places.links.length - 1
-                                                ].url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !places.links[
-                                                    places.links.length - 1
-                                                ].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                const url =
-                                                    places.links[
-                                                        places.links.length - 1
-                                                    ].url;
-                                                if (url) {
-                                                    router.get(
-                                                        url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'places',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronRight aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {places.data.map((place) => {
+                        const filled = place.active_placements_count ?? 0;
+                        return (
+                            <li
+                                key={place.id}
+                                className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                            >
+                                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                                    <div className="min-w-0 flex-1 basis-40">
+                                        <p className="text-sm leading-snug font-medium break-words">
+                                            {place.name}
+                                        </p>
+                                        <p className="mt-0.5 text-xs leading-relaxed break-words text-muted-foreground">
+                                            {place.address}
+                                        </p>
+                                    </div>
+                                    {renderStatus(place)}
+                                </div>
+                                <div className="mt-2 flex items-center gap-1.5">
+                                    {renderSupervisorBadge(place)}
+                                </div>
+                                <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Kontak
+                                        </dt>
+                                        <dd className="mt-0.5 break-words">
+                                            {place.contact_name || '-'}
+                                        </dd>
+                                        <dd className="break-words text-muted-foreground tabular-nums">
+                                            {place.phone || '-'}
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Kuota
+                                        </dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums">
+                                            {place.quota} kuota
+                                        </dd>
+                                        <dd className="text-[11px] text-muted-foreground tabular-nums">
+                                            Terisi {filled} · Sisa{' '}
+                                            {Math.max(0, place.quota - filled)}
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Radius
+                                        </dt>
+                                        <dd className="mt-0.5 tabular-nums">
+                                            {place.radius_m} m
+                                        </dd>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <dt className="text-[11px] font-medium text-muted-foreground">
+                                            Koordinat
+                                        </dt>
+                                        <dd className="mt-0.5 font-mono text-[11px] leading-snug text-muted-foreground tabular-nums">
+                                            <span className="block">
+                                                {place.latitude.toFixed(6)}
+                                            </span>
+                                            <span className="block">
+                                                {place.longitude.toFixed(6)}
+                                            </span>
+                                        </dd>
+                                    </div>
+                                </dl>
+                                {canManage && (
+                                    <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
+                                        {renderActions(place, true)}
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                {places.last_page > 1 && (
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <p
+                            className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
+                            aria-live="polite"
+                        >
+                            Halaman{' '}
+                            <span className="font-medium text-foreground">
+                                {places.current_page}
+                            </span>{' '}
+                            dari {places.last_page}
+                            <span className="hidden sm:inline">
+                                {' '}
+                                · {places.total} tempat magang
+                            </span>
+                            <span className="sr-only sm:hidden">
+                                , {places.total} tempat magang
+                            </span>
+                        </p>
+                        <Pagination
+                            aria-label="Navigasi halaman tempat magang"
+                            className="mx-0 w-auto shrink-0 justify-end"
+                        >
+                            <PaginationContent className="flex-nowrap gap-1">
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={!places.links[0].url}
+                                        className={cn(
+                                            'size-8',
+                                            !places.links[0].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            if (places.links[0].url) {
+                                                router.get(
+                                                    places.links[0].url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'places',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronLeft aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                                {places.links.slice(1, -1).map((link, idx) => {
+                                    const label = link.label
+                                        .replace(/<[^>]*>/g, '')
+                                        .trim();
+                                    return label.includes('...') ||
+                                        label.includes('…') ? (
+                                        <PaginationItem
+                                            key={idx}
+                                            className="hidden sm:block"
+                                        >
+                                            <PaginationEllipsis className="size-8" />
+                                        </PaginationItem>
+                                    ) : (
+                                        <PaginationItem
+                                            key={idx}
+                                            className="hidden sm:block"
+                                        >
+                                            <PaginationLink
+                                                href="#"
+                                                isActive={link.active}
+                                                aria-label={'Halaman ' + label}
+                                                className="size-8 tabular-nums"
+                                                onClick={(event) => {
+                                                    event.preventDefault();
+                                                    if (link.url) {
+                                                        router.get(
+                                                            link.url,
+                                                            {},
+                                                            {
+                                                                preserveState: true,
+                                                                only: [
+                                                                    'places',
+                                                                    'filters',
+                                                                ],
+                                                            },
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                {label}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    );
+                                })}
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={
+                                            !places.links[
+                                                places.links.length - 1
+                                            ].url
+                                        }
+                                        className={cn(
+                                            'size-8',
+                                            !places.links[
+                                                places.links.length - 1
+                                            ].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            const url =
+                                                places.links[
+                                                    places.links.length - 1
+                                                ].url;
+                                            if (url) {
+                                                router.get(
+                                                    url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'places',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronRight aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </div>
 
             {canManage && (

@@ -646,93 +646,135 @@ export default function AttendanceIndex({
                         </p>
                     </div>
 
-                    <Table className="max-lg:block">
-                        <TableHeader className="max-lg:hidden">
-                            <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
-                                <TableHead className="pl-4">Tanggal</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Masuk</TableHead>
-                                <TableHead>Pulang</TableHead>
-                                <TableHead className="pr-4">Catatan</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody className="max-lg:block">
-                            {history.length === 0 ? (
-                                <TableRow className="border-b-0 max-lg:block">
-                                    <TableCell
-                                        colSpan={5}
-                                        className="px-4 py-3 max-lg:block max-lg:w-full max-lg:py-2"
-                                    >
-                                        <Empty className="gap-3 p-6 md:p-6">
-                                            <EmptyHeader>
-                                                <EmptyMedia variant="icon">
-                                                    <Calendar />
-                                                </EmptyMedia>
-                                                <EmptyTitle className="text-sm">
-                                                    Belum ada riwayat kehadiran
-                                                </EmptyTitle>
-                                                <EmptyDescription className="text-xs whitespace-normal">
-                                                    Riwayat kehadiran harian
-                                                    akan muncul di sini setelah
-                                                    masa PKL berjalan.
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                        </Empty>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                history.map((day) => (
-                                    <TableRow
-                                        key={day.date}
-                                        className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:block max-lg:rounded-lg max-lg:bg-muted max-lg:px-2 max-lg:py-3 max-lg:hover:bg-muted"
-                                    >
-                                        <TableCell className="py-3 pl-4 max-lg:block max-lg:w-full max-lg:px-0 max-lg:pt-0 max-lg:pb-1">
-                                            <span className="block font-medium tabular-nums">
-                                                {formatDate(day.date)}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                Status
-                                            </span>
-                                            <div className="min-w-0">
-                                                <StatusBadge
-                                                    status={badgeMap(
-                                                        day.badge_variant,
-                                                    )}
-                                                    label={day.status_label}
-                                                />
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                Masuk
-                                            </span>
-                                            <div className="min-w-0 tabular-nums">
-                                                {day.check_in_at || '-'}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="py-3 max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5 max-lg:whitespace-normal">
-                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
-                                                Pulang
-                                            </span>
-                                            <div className="min-w-0 tabular-nums">
-                                                {day.check_out_at || '-'}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="py-3 pr-4 whitespace-normal max-lg:grid max-lg:grid-cols-[5.5rem_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:px-0 max-lg:py-1.5">
-                                            <span className="text-xs font-medium text-muted-foreground lg:hidden">
+                    {history.length === 0 ? (
+                        <div className="px-4 pb-4">
+                            <Empty className="gap-3 p-6 md:p-6">
+                                <EmptyHeader>
+                                    <EmptyMedia variant="icon">
+                                        <Calendar />
+                                    </EmptyMedia>
+                                    <EmptyTitle className="text-sm">
+                                        Belum ada riwayat kehadiran
+                                    </EmptyTitle>
+                                    <EmptyDescription className="text-xs whitespace-normal">
+                                        Riwayat kehadiran harian akan muncul di
+                                        sini setelah masa PKL berjalan.
+                                    </EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="hidden lg:block">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
+                                            <TableHead className="pl-4">
+                                                Tanggal
+                                            </TableHead>
+                                            <TableHead>Status</TableHead>
+                                            <TableHead>Masuk</TableHead>
+                                            <TableHead>Pulang</TableHead>
+                                            <TableHead className="pr-4">
                                                 Catatan
-                                            </span>
-                                            <div className="min-w-0 text-xs text-muted-foreground">
-                                                {day.note || '-'}
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {history.map((day) => (
+                                            <TableRow
+                                                key={day.date}
+                                                className="border-b-0 transition-colors hover:bg-muted/40"
+                                            >
+                                                <TableCell className="py-3 pl-4">
+                                                    <span className="block font-medium tabular-nums">
+                                                        {formatDate(day.date)}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="py-3">
+                                                    <div className="min-w-0">
+                                                        <StatusBadge
+                                                            status={badgeMap(
+                                                                day.badge_variant,
+                                                            )}
+                                                            label={
+                                                                day.status_label
+                                                            }
+                                                        />
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="py-3">
+                                                    <div className="min-w-0 tabular-nums">
+                                                        {day.check_in_at || '-'}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="py-3">
+                                                    <div className="min-w-0 tabular-nums">
+                                                        {day.check_out_at ||
+                                                            '-'}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="py-3 pr-4 whitespace-normal">
+                                                    <div className="min-w-0 text-xs text-muted-foreground">
+                                                        {day.note || '-'}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                                {history.map((day) => (
+                                    <li
+                                        key={day.date}
+                                        className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <p className="text-sm font-semibold tabular-nums">
+                                                {formatDate(day.date)}
+                                            </p>
+                                            <StatusBadge
+                                                status={badgeMap(
+                                                    day.badge_variant,
+                                                )}
+                                                label={day.status_label}
+                                                showDot={false}
+                                                className="shrink-0"
+                                            />
+                                        </div>
+                                        <dl className="mt-3 grid grid-cols-2 gap-2">
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Masuk
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {day.check_in_at || '-'}
+                                                </dd>
                                             </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Pulang
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {day.check_out_at || '-'}
+                                                </dd>
+                                            </div>
+                                            <div className="col-span-2 min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Catatan
+                                                </dt>
+                                                <dd className="mt-0.5 text-xs leading-snug break-words text-muted-foreground">
+                                                    {day.note || '-'}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Card>
 
                 {/* Daftar Pengajuan Berjalan */}

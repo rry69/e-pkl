@@ -885,127 +885,110 @@ export default function UsersIndex({ users, roles = [], places = [] }: Props) {
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {filteredUsers.map((user) => (
-                                    <li
-                                        key={user.id}
-                                        className="min-w-0 rounded-lg bg-muted p-3"
-                                    >
-                                        <div className="flex items-start gap-2.5">
-                                            <UserAvatar
-                                                user={{
-                                                    name: user.name,
-                                                }}
-                                                photoOnly
-                                                className="size-9 shrink-0"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm leading-snug font-medium break-words">
-                                                            {user.name}
-                                                        </p>
-                                                        <p
-                                                            className="mt-0.5 truncate text-xs text-muted-foreground"
-                                                            title={
-                                                                user.email ||
-                                                                '-'
-                                                            }
-                                                        >
-                                                            {user.email || '-'}
-                                                        </p>
-                                                    </div>
-                                                    <StatusBadge
-                                                        status={
-                                                            user.is_active
-                                                                ? 'active'
-                                                                : 'inactive'
-                                                        }
-                                                        label={
-                                                            user.is_active
-                                                                ? 'Aktif'
-                                                                : 'Nonaktif'
-                                                        }
-                                                        showDot={false}
-                                                        className="shrink-0"
-                                                    />
-                                                </div>
-                                                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                                                    <div className="min-w-0">
-                                                        <dt className="text-[11px] font-medium text-muted-foreground">
-                                                            Username
-                                                        </dt>
-                                                        <dd
-                                                            className="mt-0.5 font-mono font-medium break-words"
-                                                            title={
-                                                                user.username
-                                                            }
-                                                        >
-                                                            {user.username}
-                                                        </dd>
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <dt className="text-[11px] font-medium text-muted-foreground">
-                                                            Peran
-                                                        </dt>
-                                                        <dd className="mt-0.5 flex items-center gap-1 font-medium">
-                                                            <Shield className="size-3 shrink-0 text-muted-foreground" />
-                                                            <span className="break-words">
-                                                                {user.role
-                                                                    ?.label ??
-                                                                    '-'}
-                                                            </span>
-                                                        </dd>
-                                                    </div>
-                                                    {user.place && (
-                                                        <div className="col-span-2 min-w-0">
-                                                            <dt className="text-[11px] font-medium text-muted-foreground">
-                                                                Tempat
-                                                            </dt>
-                                                            <dd className="mt-0.5 flex items-start gap-1.5">
-                                                                <Building2 className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
-                                                                <span
-                                                                    className="break-words"
-                                                                    title={
-                                                                        user
-                                                                            .place
-                                                                            .name
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        user
-                                                                            .place
-                                                                            .name
-                                                                    }
-                                                                </span>
-                                                            </dd>
-                                                        </div>
-                                                    )}
-                                                </dl>
-                                                {user.must_change_password && (
-                                                    <div className="mt-2">
-                                                        {renderPasswordBadge(
-                                                            user,
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                        {canManage && (
-                                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                                                {renderToggle(user)}
-                                                <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-                                                    {renderActions(user)}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
                         </>
                     )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {filteredUsers.map((user) => (
+                        <li
+                            key={user.id}
+                            className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                        >
+                            <div className="flex items-start gap-2.5">
+                                <UserAvatar
+                                    user={{
+                                        name: user.name,
+                                    }}
+                                    photoOnly
+                                    className="size-9 shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                                        <div className="min-w-0">
+                                            <p className="text-sm leading-snug font-medium break-words">
+                                                {user.name}
+                                            </p>
+                                            <p
+                                                className="mt-0.5 truncate text-xs text-muted-foreground"
+                                                title={user.email || '-'}
+                                            >
+                                                {user.email || '-'}
+                                            </p>
+                                        </div>
+                                        <StatusBadge
+                                            status={
+                                                user.is_active
+                                                    ? 'active'
+                                                    : 'inactive'
+                                            }
+                                            label={
+                                                user.is_active
+                                                    ? 'Aktif'
+                                                    : 'Nonaktif'
+                                            }
+                                            showDot={false}
+                                            className="shrink-0"
+                                        />
+                                    </div>
+                                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                        <div className="min-w-0">
+                                            <dt className="text-[11px] font-medium text-muted-foreground">
+                                                Username
+                                            </dt>
+                                            <dd
+                                                className="mt-0.5 font-mono font-medium break-words"
+                                                title={user.username}
+                                            >
+                                                {user.username}
+                                            </dd>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <dt className="text-[11px] font-medium text-muted-foreground">
+                                                Peran
+                                            </dt>
+                                            <dd className="mt-0.5 flex items-center gap-1 font-medium">
+                                                <Shield className="size-3 shrink-0 text-muted-foreground" />
+                                                <span className="break-words">
+                                                    {user.role?.label ?? '-'}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                        {user.place && (
+                                            <div className="col-span-2 min-w-0">
+                                                <dt className="text-[11px] font-medium text-muted-foreground">
+                                                    Tempat
+                                                </dt>
+                                                <dd className="mt-0.5 flex items-start gap-1.5">
+                                                    <Building2 className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                                                    <span
+                                                        className="break-words"
+                                                        title={user.place.name}
+                                                    >
+                                                        {user.place.name}
+                                                    </span>
+                                                </dd>
+                                            </div>
+                                        )}
+                                    </dl>
+                                    {user.must_change_password && (
+                                        <div className="mt-2">
+                                            {renderPasswordBadge(user)}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            {canManage && (
+                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                                    {renderToggle(user)}
+                                    <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+                                        {renderActions(user)}
+                                    </div>
+                                </div>
+                            )}
+                        </li>
+                    ))}
+                </ul>
 
                 <AccountDetailDialog
                     open={accountDialogOpen}
@@ -1024,12 +1007,12 @@ export default function UsersIndex({ users, roles = [], places = [] }: Props) {
                     open={editingUser !== null}
                     onOpenChange={(open) => !open && setEditingUser(null)}
                 >
-                    <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-md [&>button]:hidden">
-                        <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
-                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
-                                Ubah pengguna
+                    <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-[540px] [&>button]:hidden">
+                        <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                                Ubah Pengguna
                             </DialogTitle>
-                            <DialogDescription className="text-[13px] leading-relaxed">
+                            <DialogDescription className="text-xs leading-relaxed">
                                 Perbarui data akun {editingUser?.username}.
                             </DialogDescription>
                             <DialogClose asChild>
@@ -1038,25 +1021,23 @@ export default function UsersIndex({ users, roles = [], places = [] }: Props) {
                                     variant="ghost"
                                     size="icon"
                                     aria-label="Tutup dialog"
-                                    className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
+                                    className="absolute top-3 right-3 size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-4"
                                 >
                                     <X className="size-4" aria-hidden="true" />
                                 </Button>
                             </DialogClose>
                         </DialogHeader>
                         {editingUser && (
-                            <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-                                <UserForm
-                                    key={editingUser.id}
-                                    user={editingUser}
-                                    roles={roles}
-                                    places={places}
-                                    isSelf={editingUser.id === auth.user?.id}
-                                    modal
-                                    onSuccess={() => setEditingUser(null)}
-                                    onCancel={() => setEditingUser(null)}
-                                />
-                            </div>
+                            <UserForm
+                                key={editingUser.id}
+                                user={editingUser}
+                                roles={roles}
+                                places={places}
+                                isSelf={editingUser.id === auth.user?.id}
+                                modal
+                                onSuccess={() => setEditingUser(null)}
+                                onCancel={() => setEditingUser(null)}
+                            />
                         )}
                     </DialogContent>
                 </Dialog>

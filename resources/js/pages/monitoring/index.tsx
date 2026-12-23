@@ -2,15 +2,15 @@ import { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowRight,
-    BookOpen,
-    CalendarDays,
-    ChevronDown,
-    ChevronLeft,
-    ChevronRight,
+    Calendar,
     Filter,
-    RotateCcw,
-    SearchX,
-} from 'lucide-react';
+    NavArrowDown,
+    NavArrowLeft,
+    NavArrowRight,
+    OpenBook,
+    Search,
+    Undo,
+} from 'iconoir-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
@@ -420,7 +420,7 @@ export default function MonitoringIndex({
                                             {activeFilterCount}
                                         </Badge>
                                     )}
-                                    <ChevronDown
+                                    <NavArrowDown
                                         aria-hidden="true"
                                         className={cn(
                                             'size-3.5 transition-transform motion-reduce:transition-none',
@@ -557,7 +557,7 @@ export default function MonitoringIndex({
                                             size="sm"
                                             onClick={resetFilters}
                                         >
-                                            <RotateCcw
+                                            <Undo
                                                 className="size-4"
                                                 aria-hidden="true"
                                             />
@@ -699,9 +699,9 @@ export default function MonitoringIndex({
                         <Empty className="gap-3 rounded-none border-0 px-4 py-10 md:py-12">
                             <EmptyMedia variant="icon">
                                 {activeFilterCount > 0 ? (
-                                    <SearchX aria-hidden="true" />
+                                    <Search aria-hidden="true" />
                                 ) : (
-                                    <CalendarDays aria-hidden="true" />
+                                    <Calendar aria-hidden="true" />
                                 )}
                             </EmptyMedia>
                             <EmptyHeader>
@@ -857,7 +857,7 @@ export default function MonitoringIndex({
                                                 </TableCell>
                                                 <TableCell className="px-2.5 py-2.5">
                                                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
-                                                        <BookOpen
+                                                        <OpenBook
                                                             className="size-3.5 shrink-0 text-muted-foreground"
                                                             aria-hidden="true"
                                                         />
@@ -887,7 +887,7 @@ export default function MonitoringIndex({
                                                         }
                                                     >
                                                         Rekap 30 hari
-                                                        <ChevronRight
+                                                        <NavArrowRight
                                                             className="size-3.5"
                                                             aria-hidden="true"
                                                         />
@@ -903,256 +903,234 @@ export default function MonitoringIndex({
                                     </TableBody>
                                 </Table>
                             </div>
+                        </>
+                    )}
+                </Card>
 
-                            <ul className="space-y-2 px-3 lg:hidden">
-                                {rows.data.map((r) => (
-                                    <li
-                                        key={r.placement_id}
-                                        className="rounded-lg bg-muted p-3"
-                                    >
-                                        <div className="flex items-start gap-2.5">
-                                            <UserAvatar
-                                                photoOnly
-                                                user={{
-                                                    name: r.student.name,
-                                                    avatar: r.student.avatar,
-                                                }}
-                                                className="size-8 shrink-0"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                                    <p className="min-w-0 text-sm leading-snug font-medium break-words">
-                                                        {r.student.name}
-                                                    </p>
-                                                    <StatusBadge
-                                                        status={
-                                                            toneByStatus[
-                                                                r.status
-                                                            ] ?? 'inactive'
-                                                        }
-                                                        label={r.status_label}
-                                                        className="shrink-0"
-                                                    />
-                                                </div>
-                                                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                                                    <span className="tabular-nums">
-                                                        NIS{' '}
-                                                        {r.student.nis || '—'}
-                                                    </span>
-                                                    <span aria-hidden="true">
-                                                        {' '}
-                                                        ·{' '}
-                                                    </span>
-                                                    <span>
-                                                        {r.student.classroom}
-                                                    </span>
-                                                    <span aria-hidden="true">
-                                                        {' '}
-                                                        ·{' '}
-                                                    </span>
-                                                    <span>
-                                                        {r.student.major}
-                                                    </span>
-                                                </p>
-                                            </div>
-                                        </div>
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {rows.data.map((r) => (
+                        <li
+                            key={r.placement_id}
+                            className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                        >
+                            <div className="flex items-start gap-2.5">
+                                <UserAvatar
+                                    photoOnly
+                                    user={{
+                                        name: r.student.name,
+                                        avatar: r.student.avatar,
+                                    }}
+                                    className="size-8 shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                        <p className="min-w-0 text-sm leading-snug font-medium break-words">
+                                            {r.student.name}
+                                        </p>
+                                        <StatusBadge
+                                            status={
+                                                toneByStatus[r.status] ??
+                                                'inactive'
+                                            }
+                                            label={r.status_label}
+                                            className="shrink-0"
+                                        />
+                                    </div>
+                                    <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                        <span className="tabular-nums">
+                                            NIS {r.student.nis || '—'}
+                                        </span>
+                                        <span aria-hidden="true"> · </span>
+                                        <span>{r.student.classroom}</span>
+                                        <span aria-hidden="true"> · </span>
+                                        <span>{r.student.major}</span>
+                                    </p>
+                                </div>
+                            </div>
 
-                                        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
-                                            <div className="min-w-0">
-                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                                                    Tempat PKL
-                                                </dt>
-                                                <dd className="mt-0.5 text-xs leading-snug font-medium break-words">
-                                                    {r.place.name}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                                                    Jam
-                                                </dt>
-                                                <dd className="mt-0.5 text-xs leading-snug font-medium tabular-nums">
-                                                    {r.check_in_at ||
-                                                    r.check_out_at ? (
-                                                        <span className="inline-flex flex-wrap items-center gap-1">
-                                                            <span>
-                                                                {r.check_in_at ??
-                                                                    '–'}
-                                                            </span>
-                                                            <ArrowRight
-                                                                className="size-3 text-muted-foreground/60"
-                                                                aria-hidden="true"
-                                                            />
-                                                            <span>
-                                                                {r.check_out_at ??
-                                                                    '–'}
-                                                            </span>
-                                                        </span>
-                                                    ) : (
-                                                        <span className="font-normal text-muted-foreground">
-                                                            —
-                                                        </span>
-                                                    )}
-                                                </dd>
-                                            </div>
-                                        </dl>
-
-                                        <div className="mt-2.5 flex items-center justify-between gap-2">
-                                            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-                                                <BookOpen
-                                                    className="size-3.5 shrink-0"
+                            <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
+                                <div className="min-w-0">
+                                    <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Tempat PKL
+                                    </dt>
+                                    <dd className="mt-0.5 text-xs leading-snug font-medium break-words">
+                                        {r.place.name}
+                                    </dd>
+                                </div>
+                                <div className="min-w-0">
+                                    <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Jam
+                                    </dt>
+                                    <dd className="mt-0.5 text-xs leading-snug font-medium tabular-nums">
+                                        {r.check_in_at || r.check_out_at ? (
+                                            <span className="inline-flex flex-wrap items-center gap-1">
+                                                <span>
+                                                    {r.check_in_at ?? '–'}
+                                                </span>
+                                                <ArrowRight
+                                                    className="size-3 text-muted-foreground/60"
                                                     aria-hidden="true"
                                                 />
                                                 <span>
-                                                    <span className="font-medium text-foreground">
-                                                        {r.journal_count}
-                                                    </span>{' '}
-                                                    kegiatan
+                                                    {r.check_out_at ?? '–'}
                                                 </span>
                                             </span>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 shrink-0 gap-0.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-                                                onClick={() =>
-                                                    setSelectedPlacement({
-                                                        id: r.placement_id,
-                                                        name: r.student.name,
-                                                    })
-                                                }
-                                            >
-                                                Rekap 30 hari
-                                                <ChevronRight
-                                                    className="size-3.5"
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="sr-only">
-                                                    {' '}
-                                                    untuk {r.student.name}
-                                                </span>
-                                            </Button>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        </>
-                    )}
-
-                    {rows.last_page > 1 && (
-                        <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-4">
-                            <p
-                                className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
-                                aria-live="polite"
-                            >
-                                Halaman{' '}
-                                <span className="font-medium text-foreground">
-                                    {rows.current_page}
-                                </span>{' '}
-                                dari {rows.last_page}
-                                <span className="hidden sm:inline">
-                                    {' '}
-                                    · {rows.total} penempatan
-                                </span>
-                                <span className="sr-only sm:hidden">
-                                    , {rows.total} penempatan
-                                </span>
-                            </p>
-                            <Pagination
-                                aria-label="Navigasi halaman monitoring"
-                                className="mx-0 w-auto shrink-0 justify-end"
-                            >
-                                <PaginationContent className="flex-nowrap gap-1">
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href={pageHref(
-                                                Math.max(
-                                                    rows.current_page - 1,
-                                                    1,
-                                                ),
-                                            )}
-                                            aria-label="Halaman sebelumnya"
-                                            aria-disabled={
-                                                rows.current_page <= 1
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                rows.current_page <= 1 &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                goToPage(rows.current_page - 1);
-                                            }}
-                                        >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                    {pageItems(
-                                        rows.current_page,
-                                        rows.last_page,
-                                    ).map((item, i) =>
-                                        item === null ? (
-                                            <PaginationItem
-                                                key={`ellipsis-${i}`}
-                                                className="hidden sm:block"
-                                            >
-                                                <PaginationEllipsis className="size-8" />
-                                            </PaginationItem>
                                         ) : (
-                                            <PaginationItem
-                                                key={item}
-                                                className="hidden sm:block"
-                                            >
-                                                <PaginationLink
-                                                    href={pageHref(item)}
-                                                    isActive={
-                                                        item ===
-                                                        rows.current_page
-                                                    }
-                                                    aria-label={`Halaman ${item}`}
-                                                    className="size-8 tabular-nums"
-                                                    onClick={(event) => {
-                                                        event.preventDefault();
-                                                        goToPage(item);
-                                                    }}
-                                                >
-                                                    {item}
-                                                </PaginationLink>
-                                            </PaginationItem>
-                                        ),
-                                    )}
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href={pageHref(
-                                                Math.min(
-                                                    rows.current_page + 1,
-                                                    rows.last_page,
-                                                ),
-                                            )}
-                                            aria-label="Halaman berikutnya"
-                                            aria-disabled={
-                                                rows.current_page >=
-                                                rows.last_page
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                rows.current_page >=
-                                                    rows.last_page &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                goToPage(rows.current_page + 1);
-                                            }}
+                                            <span className="font-normal text-muted-foreground">
+                                                —
+                                            </span>
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                                <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+                                    <OpenBook
+                                        className="size-3.5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        <span className="font-medium text-foreground">
+                                            {r.journal_count}
+                                        </span>{' '}
+                                        kegiatan
+                                    </span>
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 shrink-0 gap-0.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                    onClick={() =>
+                                        setSelectedPlacement({
+                                            id: r.placement_id,
+                                            name: r.student.name,
+                                        })
+                                    }
+                                >
+                                    Rekap 30 hari
+                                    <NavArrowRight
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="sr-only">
+                                        {' '}
+                                        untuk {r.student.name}
+                                    </span>
+                                </Button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                {rows.last_page > 1 && (
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <p
+                            className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
+                            aria-live="polite"
+                        >
+                            Halaman{' '}
+                            <span className="font-medium text-foreground">
+                                {rows.current_page}
+                            </span>{' '}
+                            dari {rows.last_page}
+                            <span className="hidden sm:inline">
+                                {' '}
+                                · {rows.total} penempatan
+                            </span>
+                            <span className="sr-only sm:hidden">
+                                , {rows.total} penempatan
+                            </span>
+                        </p>
+                        <Pagination
+                            aria-label="Navigasi halaman monitoring"
+                            className="mx-0 w-auto shrink-0 justify-end"
+                        >
+                            <PaginationContent className="flex-nowrap gap-1">
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href={pageHref(
+                                            Math.max(rows.current_page - 1, 1),
+                                        )}
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={rows.current_page <= 1}
+                                        className={cn(
+                                            'size-8',
+                                            rows.current_page <= 1 &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            goToPage(rows.current_page - 1);
+                                        }}
+                                    >
+                                        <NavArrowLeft aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                                {pageItems(
+                                    rows.current_page,
+                                    rows.last_page,
+                                ).map((item, i) =>
+                                    item === null ? (
+                                        <PaginationItem
+                                            key={`ellipsis-${i}`}
+                                            className="hidden sm:block"
                                         >
-                                            <ChevronRight aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
-                </Card>
+                                            <PaginationEllipsis className="size-8" />
+                                        </PaginationItem>
+                                    ) : (
+                                        <PaginationItem
+                                            key={item}
+                                            className="hidden sm:block"
+                                        >
+                                            <PaginationLink
+                                                href={pageHref(item)}
+                                                isActive={
+                                                    item === rows.current_page
+                                                }
+                                                aria-label={`Halaman ${item}`}
+                                                className="size-8 tabular-nums"
+                                                onClick={(event) => {
+                                                    event.preventDefault();
+                                                    goToPage(item);
+                                                }}
+                                            >
+                                                {item}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    ),
+                                )}
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href={pageHref(
+                                            Math.min(
+                                                rows.current_page + 1,
+                                                rows.last_page,
+                                            ),
+                                        )}
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={
+                                            rows.current_page >= rows.last_page
+                                        }
+                                        className={cn(
+                                            'size-8',
+                                            rows.current_page >=
+                                                rows.last_page &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            goToPage(rows.current_page + 1);
+                                        }}
+                                    >
+                                        <NavArrowRight aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
 
                 <MonitoringDetailDialog
                     open={selectedPlacement !== null}

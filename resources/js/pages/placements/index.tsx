@@ -18,6 +18,7 @@ import {
     Target,
     X,
 } from 'lucide-react';
+import { Xmark, RefreshDouble } from 'iconoir-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
@@ -59,6 +60,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { DateWheelPicker } from '@/components/ui/date-wheel-picker';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -996,312 +999,284 @@ export default function PlacementsIndex({
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {placements.data.map((placement) => (
-                                    <li
-                                        key={placement.id}
-                                        className="min-w-0 rounded-lg bg-muted p-3"
-                                    >
-                                        <div className="flex items-start gap-2.5">
-                                            <UserAvatar
-                                                photoOnly
-                                                user={{
-                                                    name: placement.student
-                                                        .name,
-                                                    avatar: placement.student
-                                                        .avatar,
-                                                }}
-                                                className="size-9 shrink-0"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm leading-snug font-medium break-words">
-                                                            {
-                                                                placement
-                                                                    .student
-                                                                    .name
-                                                            }
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                                            {
-                                                                placement
-                                                                    .academic_year
-                                                                    .name
-                                                            }
-                                                        </p>
-                                                    </div>
-                                                    <StatusBadge
-                                                        status={badgeStatus(
-                                                            placement.status,
-                                                        )}
-                                                        label={
-                                                            statusLabel[
-                                                                placement.status
-                                                            ] ??
-                                                            placement.status
-                                                        }
-                                                        showDot={false}
-                                                        className="shrink-0"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                                            <div className="col-span-2 min-w-0">
-                                                <dt className="text-[11px] font-medium text-muted-foreground">
-                                                    Tempat
-                                                </dt>
-                                                <dd className="mt-0.5 font-medium break-words">
-                                                    {placement.place.name}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <dt className="text-[11px] font-medium text-muted-foreground">
-                                                    Periode
-                                                </dt>
-                                                <dd className="mt-0.5 tabular-nums">
-                                                    {formatDate(
-                                                        placement.start_date,
-                                                    )}
-                                                </dd>
-                                                <dd className="text-[11px] text-muted-foreground tabular-nums">
-                                                    s/d{' '}
-                                                    {formatDate(
-                                                        placement.end_date,
-                                                    )}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <dt className="text-[11px] font-medium text-muted-foreground">
-                                                    Target Jurnal
-                                                </dt>
-                                                <dd
-                                                    className={cn(
-                                                        'mt-0.5 tabular-nums',
-                                                        journalTargets[
-                                                            placement.id
-                                                        ]
-                                                            ? undefined
-                                                            : 'text-muted-foreground',
-                                                    )}
-                                                >
-                                                    {journalTargets[
-                                                        placement.id
-                                                    ]
-                                                        ? journalTargets[
-                                                              placement.id
-                                                          ] + ' jurnal'
-                                                        : 'Belum diatur'}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <dt className="text-[11px] font-medium text-muted-foreground">
-                                                    Guru Pembimbing
-                                                </dt>
-                                                <dd
-                                                    className="mt-0.5 break-words"
-                                                    title={
-                                                        placement.teacher?.name
-                                                    }
-                                                >
-                                                    {placement.teacher?.name ??
-                                                        '-'}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <dt className="text-[11px] font-medium text-muted-foreground">
-                                                    Pembimbing Lapangan
-                                                </dt>
-                                                <dd
-                                                    className="mt-0.5 break-words"
-                                                    title={
-                                                        placement.supervisor
-                                                            ?.name
-                                                    }
-                                                >
-                                                    {placement.supervisor
-                                                        ?.name ?? '-'}
-                                                </dd>
-                                            </div>
-                                        </dl>
-                                        <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
-                                            {renderActions(placement)}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
                         </>
                     )}
-
-                    {placements.last_page > 1 && (
-                        <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-3 sm:px-4 sm:pb-4">
-                            <p
-                                className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
-                                aria-live="polite"
-                            >
-                                Halaman{' '}
-                                <span className="font-medium text-foreground">
-                                    {placements.current_page}
-                                </span>{' '}
-                                dari {placements.last_page}
-                                <span className="hidden sm:inline">
-                                    {' '}
-                                    · {placements.total} penempatan
-                                </span>
-                                <span className="sr-only sm:hidden">
-                                    , {placements.total} penempatan
-                                </span>
-                            </p>
-                            <Pagination
-                                aria-label="Navigasi halaman penempatan"
-                                className="mx-0 w-auto shrink-0 justify-end"
-                            >
-                                <PaginationContent className="flex-nowrap gap-1">
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman sebelumnya"
-                                            aria-disabled={
-                                                !placements.links[0].url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !placements.links[0].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                if (placements.links[0].url) {
-                                                    router.get(
-                                                        placements.links[0].url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'placements',
-                                                                'filters',
-                                                                'journalTargets',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                    {placements.links
-                                        .slice(1, -1)
-                                        .map((link, idx) => {
-                                            const label = link.label
-                                                .replace(/<[^>]*>/g, '')
-                                                .trim();
-                                            return label.includes('...') ||
-                                                label.includes('…') ? (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationEllipsis className="size-8" />
-                                                </PaginationItem>
-                                            ) : (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationLink
-                                                        href="#"
-                                                        isActive={link.active}
-                                                        aria-label={
-                                                            'Halaman ' + label
-                                                        }
-                                                        className="size-8 tabular-nums"
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            if (link.url) {
-                                                                router.get(
-                                                                    link.url,
-                                                                    {},
-                                                                    {
-                                                                        preserveState: true,
-                                                                        only: [
-                                                                            'placements',
-                                                                            'filters',
-                                                                            'journalTargets',
-                                                                        ],
-                                                                    },
-                                                                );
-                                                            }
-                                                        }}
-                                                    >
-                                                        {label}
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            );
-                                        })}
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman berikutnya"
-                                            aria-disabled={
-                                                !placements.links[
-                                                    placements.links.length - 1
-                                                ].url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !placements.links[
-                                                    placements.links.length - 1
-                                                ].url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                const url =
-                                                    placements.links[
-                                                        placements.links
-                                                            .length - 1
-                                                    ].url;
-                                                if (url) {
-                                                    router.get(
-                                                        url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'placements',
-                                                                'filters',
-                                                                'journalTargets',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronRight aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {placements.data.map((placement) => (
+                        <li
+                            key={placement.id}
+                            className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                        >
+                            <div className="flex items-start gap-2.5">
+                                <UserAvatar
+                                    photoOnly
+                                    user={{
+                                        name: placement.student.name,
+                                        avatar: placement.student.avatar,
+                                    }}
+                                    className="size-9 shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                                        <div className="min-w-0">
+                                            <p className="text-sm leading-snug font-medium break-words">
+                                                {placement.student.name}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                {placement.academic_year.name}
+                                            </p>
+                                        </div>
+                                        <StatusBadge
+                                            status={badgeStatus(
+                                                placement.status,
+                                            )}
+                                            label={
+                                                statusLabel[placement.status] ??
+                                                placement.status
+                                            }
+                                            showDot={false}
+                                            className="shrink-0"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                            <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                <div className="col-span-2 min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">
+                                        Tempat
+                                    </dt>
+                                    <dd className="mt-0.5 font-medium break-words">
+                                        {placement.place.name}
+                                    </dd>
+                                </div>
+                                <div className="min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">
+                                        Periode
+                                    </dt>
+                                    <dd className="mt-0.5 tabular-nums">
+                                        {formatDate(placement.start_date)}
+                                    </dd>
+                                    <dd className="text-[11px] text-muted-foreground tabular-nums">
+                                        s/d {formatDate(placement.end_date)}
+                                    </dd>
+                                </div>
+                                <div className="min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">
+                                        Target Jurnal
+                                    </dt>
+                                    <dd
+                                        className={cn(
+                                            'mt-0.5 tabular-nums',
+                                            journalTargets[placement.id]
+                                                ? undefined
+                                                : 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {journalTargets[placement.id]
+                                            ? journalTargets[placement.id] +
+                                              ' jurnal'
+                                            : 'Belum diatur'}
+                                    </dd>
+                                </div>
+                                <div className="min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">
+                                        Guru Pembimbing
+                                    </dt>
+                                    <dd
+                                        className="mt-0.5 break-words"
+                                        title={placement.teacher?.name}
+                                    >
+                                        {placement.teacher?.name ?? '-'}
+                                    </dd>
+                                </div>
+                                <div className="min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">
+                                        Pembimbing Lapangan
+                                    </dt>
+                                    <dd
+                                        className="mt-0.5 break-words"
+                                        title={placement.supervisor?.name}
+                                    >
+                                        {placement.supervisor?.name ?? '-'}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1">
+                                {renderActions(placement)}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                {placements.last_page > 1 && (
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <p
+                            className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
+                            aria-live="polite"
+                        >
+                            Halaman{' '}
+                            <span className="font-medium text-foreground">
+                                {placements.current_page}
+                            </span>{' '}
+                            dari {placements.last_page}
+                            <span className="hidden sm:inline">
+                                {' '}
+                                · {placements.total} penempatan
+                            </span>
+                            <span className="sr-only sm:hidden">
+                                , {placements.total} penempatan
+                            </span>
+                        </p>
+                        <Pagination
+                            aria-label="Navigasi halaman penempatan"
+                            className="mx-0 w-auto shrink-0 justify-end"
+                        >
+                            <PaginationContent className="flex-nowrap gap-1">
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={!placements.links[0].url}
+                                        className={cn(
+                                            'size-8',
+                                            !placements.links[0].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            if (placements.links[0].url) {
+                                                router.get(
+                                                    placements.links[0].url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'placements',
+                                                            'filters',
+                                                            'journalTargets',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronLeft aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                                {placements.links
+                                    .slice(1, -1)
+                                    .map((link, idx) => {
+                                        const label = link.label
+                                            .replace(/<[^>]*>/g, '')
+                                            .trim();
+                                        return label.includes('...') ||
+                                            label.includes('…') ? (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationEllipsis className="size-8" />
+                                            </PaginationItem>
+                                        ) : (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationLink
+                                                    href="#"
+                                                    isActive={link.active}
+                                                    aria-label={
+                                                        'Halaman ' + label
+                                                    }
+                                                    className="size-8 tabular-nums"
+                                                    onClick={(event) => {
+                                                        event.preventDefault();
+                                                        if (link.url) {
+                                                            router.get(
+                                                                link.url,
+                                                                {},
+                                                                {
+                                                                    preserveState: true,
+                                                                    only: [
+                                                                        'placements',
+                                                                        'filters',
+                                                                        'journalTargets',
+                                                                    ],
+                                                                },
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    {label}
+                                                </PaginationLink>
+                                            </PaginationItem>
+                                        );
+                                    })}
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={
+                                            !placements.links[
+                                                placements.links.length - 1
+                                            ].url
+                                        }
+                                        className={cn(
+                                            'size-8',
+                                            !placements.links[
+                                                placements.links.length - 1
+                                            ].url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            const url =
+                                                placements.links[
+                                                    placements.links.length - 1
+                                                ].url;
+                                            if (url) {
+                                                router.get(
+                                                    url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'placements',
+                                                            'filters',
+                                                            'journalTargets',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronRight aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </div>
 
             <Dialog
                 open={open === 'create'}
                 onOpenChange={(value) => !value && close()}
             >
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-md [&>button]:hidden">
-                    <form onSubmit={submitCreate} className="flex flex-col">
-                        <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
-                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
-                                Ajukan penempatan
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-[520px] [&>button]:hidden">
+                    <form
+                        onSubmit={submitCreate}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                                Ajukan Penempatan
                             </DialogTitle>
-                            <DialogDescription className="text-[13px] leading-relaxed">
-                                Ajukan penempatan atas nama peserta.
+                            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+                                Tentukan peserta, tempat magang, dan periode
+                                penempatan.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -1311,13 +1286,13 @@ export default function PlacementsIndex({
                                 variant="ghost"
                                 size="icon"
                                 aria-label="Tutup dialog"
-                                className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
+                                className="absolute top-3 right-3 size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-4"
                             >
-                                <X className="size-4" aria-hidden="true" />
+                                <Xmark className="size-4" aria-hidden="true" />
                             </Button>
                         </DialogClose>
 
-                        <div className="space-y-4 px-5 sm:px-6">
+                        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">
                             <div className="space-y-1.5">
                                 <Label
                                     htmlFor="create-student"
@@ -1359,7 +1334,7 @@ export default function PlacementsIndex({
                                 {create.errors.student_id && (
                                     <div className="flex items-start gap-1.5">
                                         <AlertCircle
-                                            className="mt-px size-3.5 shrink-0 text-destructive"
+                                            className="mt-0.5 size-3.5 shrink-0 text-destructive"
                                             aria-hidden="true"
                                         />
                                         <InputError
@@ -1395,7 +1370,7 @@ export default function PlacementsIndex({
                                                 : undefined
                                         }
                                     >
-                                        <SelectValue placeholder="Pilih tempat" />
+                                        <SelectValue placeholder="Pilih tempat magang" />
                                     </SelectTrigger>
                                     <SelectContent className="max-w-[calc(100vw-2rem)]">
                                         {places.map((item) => {
@@ -1409,7 +1384,7 @@ export default function PlacementsIndex({
                                                 >
                                                     {item.name}{' '}
                                                     {isFull
-                                                        ? '(Kuota Penuh)'
+                                                        ? '(Kuota penuh)'
                                                         : `(${item.remaining_quota} tersisa)`}
                                                 </SelectItem>
                                             );
@@ -1419,7 +1394,7 @@ export default function PlacementsIndex({
                                 {create.errors.place_id && (
                                     <div className="flex items-start gap-1.5">
                                         <AlertCircle
-                                            className="mt-px size-3.5 shrink-0 text-destructive"
+                                            className="mt-0.5 size-3.5 shrink-0 text-destructive"
                                             aria-hidden="true"
                                         />
                                         <InputError
@@ -1441,9 +1416,12 @@ export default function PlacementsIndex({
                                     htmlFor="create-note"
                                     className="text-[13px] font-medium"
                                 >
-                                    Catatan
+                                    Catatan{' '}
+                                    <span className="font-normal text-muted-foreground">
+                                        (Opsional)
+                                    </span>
                                 </Label>
-                                <Input
+                                <Textarea
                                     id="create-note"
                                     value={create.data.note}
                                     onChange={(event) =>
@@ -1452,18 +1430,19 @@ export default function PlacementsIndex({
                                             event.target.value,
                                         )
                                     }
+                                    placeholder="Tambahkan catatan untuk pengajuan ini, jika perlu."
                                     aria-invalid={Boolean(create.errors.note)}
                                     aria-describedby={
                                         create.errors.note
                                             ? 'create-note-error'
                                             : undefined
                                     }
-                                    className={fieldInputClass}
+                                    className="min-h-24 resize-y border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 dark:border-foreground/40"
                                 />
                                 {create.errors.note && (
                                     <div className="flex items-start gap-1.5">
                                         <AlertCircle
-                                            className="mt-px size-3.5 shrink-0 text-destructive"
+                                            className="mt-0.5 size-3.5 shrink-0 text-destructive"
                                             aria-hidden="true"
                                         />
                                         <InputError
@@ -1475,35 +1454,37 @@ export default function PlacementsIndex({
                             </div>
                         </div>
 
-                        <DialogFooter className="flex-row items-center justify-end gap-2 px-5 pt-6 pb-5 sm:px-6 sm:pb-6">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="submit"
-                                        size="icon"
-                                        disabled={create.processing}
-                                        aria-label={
-                                            create.processing
-                                                ? 'Menyimpan...'
-                                                : 'Kirim pengajuan'
-                                        }
-                                        className="size-11 sm:size-10"
-                                    >
-                                        {create.processing ? (
-                                            <Loader2
-                                                className="size-4 animate-spin motion-reduce:animate-none!"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <Check
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        )}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Kirim pengajuan</TooltipContent>
-                            </Tooltip>
+                        <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t border-border/60 bg-background px-5 py-4 sm:px-6">
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={create.processing}
+                                    className="h-9 px-3 text-sm text-muted-foreground hover:text-foreground"
+                                >
+                                    Batal
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="submit"
+                                disabled={create.processing}
+                                className="h-9 gap-2 px-4 text-sm"
+                            >
+                                {create.processing ? (
+                                    <RefreshDouble
+                                        className="size-4 animate-spin motion-reduce:animate-none"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Check
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {create.processing
+                                    ? 'Menyimpan...'
+                                    : 'Ajukan Penempatan'}
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
@@ -1830,17 +1811,18 @@ export default function PlacementsIndex({
                 open={open === 'edit'}
                 onOpenChange={(value) => !value && close()}
             >
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-md [&>button]:hidden">
-                    <form onSubmit={submitEdit} className="flex flex-col">
-                        <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
-                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
-                                Koreksi penempatan
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl border border-border/60 bg-card p-0 shadow-sm motion-reduce:animate-none! sm:max-w-[520px] [&>button]:hidden">
+                    <form
+                        onSubmit={submitEdit}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        <DialogHeader className="shrink-0 gap-1 px-5 py-4 pr-14 text-left sm:px-6">
+                            <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                                Koreksi Penempatan
                             </DialogTitle>
-                            <DialogDescription className="text-[13px] leading-relaxed">
-                                Tempat magang tidak dapat diubah. Pergantian
-                                guru/pembimbing berlaku untuk seluruh jurnal
-                                pada penempatan ini, termasuk yang sudah
-                                terkirim.
+                            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+                                Perbarui periode dan pembimbing untuk penempatan
+                                ini.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -1850,20 +1832,29 @@ export default function PlacementsIndex({
                                 variant="ghost"
                                 size="icon"
                                 aria-label="Tutup dialog"
-                                className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
+                                className="absolute top-3 right-3 size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3.5 sm:right-4"
                             >
-                                <X className="size-4" aria-hidden="true" />
+                                <Xmark className="size-4" aria-hidden="true" />
                             </Button>
                         </DialogClose>
 
-                        <div className="space-y-4 px-5 sm:px-6">
+                        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">
+                            <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
+                                <p className="text-xs leading-relaxed text-muted-foreground">
+                                    Tempat magang tidak dapat diubah. Pergantian
+                                    guru atau pembimbing lapangan berlaku untuk
+                                    seluruh jurnal pada penempatan ini, termasuk
+                                    yang sudah terkirim.
+                                </p>
+                            </div>
+
                             <DateFields
                                 data={edit.data}
                                 setData={edit.setData}
                                 errors={edit.errors}
                             />
                             <PersonSelect
-                                label="Guru pembimbing"
+                                label="Guru Pembimbing"
                                 value={edit.data.teacher_id}
                                 items={teachers}
                                 onChange={(value) =>
@@ -1872,7 +1863,7 @@ export default function PlacementsIndex({
                                 error={edit.errors.teacher_id}
                             />
                             <PersonSelect
-                                label="Pembimbing lapangan"
+                                label="Pembimbing Lapangan"
                                 value={edit.data.supervisor_id}
                                 items={supervisors.filter(
                                     (item) =>
@@ -1885,35 +1876,37 @@ export default function PlacementsIndex({
                             />
                         </div>
 
-                        <DialogFooter className="flex-row items-center justify-end gap-2 px-5 pt-6 pb-5 sm:px-6 sm:pb-6">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="submit"
-                                        size="icon"
-                                        disabled={edit.processing}
-                                        aria-label={
-                                            edit.processing
-                                                ? 'Menyimpan...'
-                                                : 'Simpan koreksi'
-                                        }
-                                        className="size-11 sm:size-10"
-                                    >
-                                        {edit.processing ? (
-                                            <Loader2
-                                                className="size-4 animate-spin motion-reduce:animate-none!"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <Check
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        )}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Simpan koreksi</TooltipContent>
-                            </Tooltip>
+                        <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t border-border/60 bg-background px-5 py-4 sm:px-6">
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={edit.processing}
+                                    className="h-9 px-3 text-sm text-muted-foreground hover:text-foreground"
+                                >
+                                    Batal
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="submit"
+                                disabled={edit.processing}
+                                className="h-9 gap-2 px-4 text-sm"
+                            >
+                                {edit.processing ? (
+                                    <RefreshDouble
+                                        className="size-4 animate-spin motion-reduce:animate-none"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Check
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {edit.processing
+                                    ? 'Menyimpan...'
+                                    : 'Simpan Perubahan'}
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
@@ -2187,23 +2180,21 @@ function DateFields({
                 <Label htmlFor="start-date" className="text-[13px] font-medium">
                     Mulai
                 </Label>
-                <Input
+                <DateWheelPicker
                     id="start-date"
-                    type="date"
                     value={data.start_date}
-                    onChange={(event) =>
-                        setData('start_date', event.target.value)
-                    }
+                    onChange={(value) => setData('start_date', value)}
+                    placeholder="Pilih tanggal mulai"
+                    className="h-10 border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/40 dark:border-foreground/40"
                     aria-invalid={Boolean(errors.start_date)}
                     aria-describedby={
                         errors.start_date ? 'start-date-error' : undefined
                     }
-                    className={fieldInputClass}
                 />
                 {errors.start_date && (
                     <div className="flex items-start gap-1.5">
                         <AlertCircle
-                            className="mt-px size-3.5 shrink-0 text-destructive"
+                            className="mt-0.5 size-3.5 shrink-0 text-destructive"
                             aria-hidden="true"
                         />
                         <InputError
@@ -2217,23 +2208,22 @@ function DateFields({
                 <Label htmlFor="end-date" className="text-[13px] font-medium">
                     Selesai
                 </Label>
-                <Input
+                <DateWheelPicker
                     id="end-date"
-                    type="date"
                     value={data.end_date}
-                    onChange={(event) =>
-                        setData('end_date', event.target.value)
-                    }
+                    onChange={(value) => setData('end_date', value)}
+                    placeholder="Pilih tanggal selesai"
+                    min={data.start_date || undefined}
+                    className="h-10 border-foreground/50 bg-background text-sm shadow-none focus-visible:border-ring focus-visible:ring-ring/40 data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/40 dark:border-foreground/40"
                     aria-invalid={Boolean(errors.end_date)}
                     aria-describedby={
                         errors.end_date ? 'end-date-error' : undefined
                     }
-                    className={fieldInputClass}
                 />
                 {errors.end_date && (
                     <div className="flex items-start gap-1.5">
                         <AlertCircle
-                            className="mt-px size-3.5 shrink-0 text-destructive"
+                            className="mt-0.5 size-3.5 shrink-0 text-destructive"
                             aria-hidden="true"
                         />
                         <InputError
@@ -2271,7 +2261,10 @@ function PersonSelect({
             <Select value={value} onValueChange={onChange}>
                 <SelectTrigger
                     id={id}
-                    className={selectTriggerClass}
+                    className={
+                        selectTriggerClass +
+                        ' [&_[data-slot=select-value]]:line-clamp-1 [&_[data-slot=select-value]]:text-left [&_[data-slot=select-value]]:whitespace-normal'
+                    }
                     aria-invalid={Boolean(error)}
                     aria-describedby={error ? errorId : undefined}
                 >
@@ -2279,8 +2272,14 @@ function PersonSelect({
                 </SelectTrigger>
                 <SelectContent className="max-w-[calc(100vw-2rem)]">
                     {items.map((item) => (
-                        <SelectItem key={item.id} value={String(item.id)}>
-                            {item.name}
+                        <SelectItem
+                            key={item.id}
+                            value={String(item.id)}
+                            className="whitespace-normal"
+                        >
+                            <span className="block leading-snug">
+                                {item.name}
+                            </span>
                         </SelectItem>
                     ))}
                 </SelectContent>
@@ -2288,7 +2287,7 @@ function PersonSelect({
             {error && (
                 <div className="flex items-start gap-1.5">
                     <AlertCircle
-                        className="mt-px size-3.5 shrink-0 text-destructive"
+                        className="mt-0.5 size-3.5 shrink-0 text-destructive"
                         aria-hidden="true"
                     />
                     <InputError id={errorId} message={error} />

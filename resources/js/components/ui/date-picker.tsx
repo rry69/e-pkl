@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, NavArrowLeft, NavArrowRight } from 'iconoir-react';
 import { Button } from '@/components/ui/button';
 import {
     Popover,
@@ -111,7 +111,7 @@ export function DatePicker({
                         className,
                     )}
                 >
-                    <CalendarDays
+                    <Calendar
                         className="size-4 text-muted-foreground"
                         aria-hidden="true"
                     />
@@ -128,7 +128,7 @@ export function DatePicker({
                         aria-label="Bulan sebelumnya"
                         onClick={() => goToMonth(-1)}
                     >
-                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        <NavArrowLeft className="size-4" aria-hidden="true" />
                     </Button>
                     <p className="text-sm font-medium" aria-live="polite">
                         {MONTHS[month.getMonth()]} {month.getFullYear()}
@@ -142,7 +142,7 @@ export function DatePicker({
                         disabled={nextDisabled}
                         onClick={() => goToMonth(1)}
                     >
-                        <ChevronRight className="size-4" aria-hidden="true" />
+                        <NavArrowRight className="size-4" aria-hidden="true" />
                     </Button>
                 </div>
 

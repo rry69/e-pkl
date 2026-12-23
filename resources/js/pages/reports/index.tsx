@@ -4,18 +4,18 @@ import { motion, useReducedMotion } from 'motion/react';
 import {
     Archive,
     Check,
-    ChevronDown,
-    ChevronsUpDown,
+    ControlSlider,
+    DataTransferBoth,
     Download,
-    FileSpreadsheet,
-    FileText,
     Filter,
-    RotateCcw,
-    Save,
-    SlidersHorizontal,
-    Trash2,
-    X,
-} from 'lucide-react';
+    FloppyDisk,
+    NavArrowDown,
+    Page,
+    Table2Columns,
+    Trash,
+    Undo,
+    Xmark,
+} from 'iconoir-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { SmoothSwitch } from '@/components/kokonutui/smooth-switch';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
@@ -83,6 +83,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { DateWheelPicker } from '@/components/ui/date-wheel-picker';
 import {
     Tooltip,
     TooltipContent,
@@ -611,7 +612,7 @@ export default function ReportsIndex({
                                                 aria-label="Simpan filter saat ini"
                                                 className="size-9"
                                             >
-                                                <Save
+                                                <FloppyDisk
                                                     aria-hidden
                                                     className="size-4"
                                                 />
@@ -670,7 +671,7 @@ export default function ReportsIndex({
                                                             aria-label={`Hapus filter tersimpan ${saved.name}`}
                                                             className="flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                         >
-                                                            <X className="size-4" />
+                                                            <Xmark className="size-4" />
                                                         </button>
                                                     </AlertDialogTrigger>
                                                     <AlertDialogContent className="gap-0 rounded-xl border-0 p-0 shadow-xl">
@@ -696,7 +697,7 @@ export default function ReportsIndex({
                                                                 aria-label="Batal"
                                                                 className="size-9 p-0"
                                                             >
-                                                                <X
+                                                                <Xmark
                                                                     aria-hidden
                                                                     className="size-4"
                                                                 />
@@ -713,7 +714,7 @@ export default function ReportsIndex({
                                                                     )
                                                                 }
                                                             >
-                                                                <Trash2
+                                                                <Trash
                                                                     aria-hidden
                                                                     className="size-4"
                                                                 />
@@ -746,7 +747,7 @@ export default function ReportsIndex({
                                                             aria-label="Detail ekspor"
                                                             className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                         >
-                                                            <SlidersHorizontal
+                                                            <ControlSlider
                                                                 aria-hidden
                                                                 className="size-4"
                                                             />
@@ -782,20 +783,18 @@ export default function ReportsIndex({
                                                         >
                                                             Tanggal mulai
                                                         </Label>
-                                                        <Input
+                                                        <DateWheelPicker
                                                             id="start-date"
-                                                            className="h-9 text-[13px]"
-                                                            type="date"
                                                             value={
                                                                 filterState.start_date
                                                             }
-                                                            onChange={(event) =>
-                                                                setField(
-                                                                    'start_date',
-                                                                )(
-                                                                    event.target
-                                                                        .value,
-                                                                )
+                                                            onChange={setField(
+                                                                'start_date',
+                                                            )}
+                                                            min="2000-01-01"
+                                                            max={
+                                                                filterState.end_date ||
+                                                                undefined
                                                             }
                                                         />
                                                     </div>
@@ -807,20 +806,17 @@ export default function ReportsIndex({
                                                         >
                                                             Tanggal akhir
                                                         </Label>
-                                                        <Input
+                                                        <DateWheelPicker
                                                             id="end-date"
-                                                            className="h-9 text-[13px]"
-                                                            type="date"
                                                             value={
                                                                 filterState.end_date
                                                             }
-                                                            onChange={(event) =>
-                                                                setField(
-                                                                    'end_date',
-                                                                )(
-                                                                    event.target
-                                                                        .value,
-                                                                )
+                                                            onChange={setField(
+                                                                'end_date',
+                                                            )}
+                                                            min={
+                                                                filterState.start_date ||
+                                                                '2000-01-01'
                                                             }
                                                         />
                                                     </div>
@@ -904,7 +900,7 @@ export default function ReportsIndex({
                                     aria-label="Reset filter"
                                     className="size-9"
                                 >
-                                    <RotateCcw aria-hidden className="size-4" />
+                                    <Undo aria-hidden className="size-4" />
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent side="top">
@@ -920,12 +916,12 @@ export default function ReportsIndex({
                                             variant="outline"
                                             className="h-9 gap-1.5 px-2.5 text-xs sm:ml-auto"
                                         >
-                                            <SlidersHorizontal
+                                            <ControlSlider
                                                 aria-hidden
                                                 className="size-4"
                                             />
                                             Jenis rekap
-                                            <ChevronDown
+                                            <NavArrowDown
                                                 aria-hidden
                                                 className="size-3.5 text-muted-foreground"
                                             />
@@ -1017,7 +1013,7 @@ export default function ReportsIndex({
                                                 )
                                             }
                                         >
-                                            <FileSpreadsheet aria-hidden />
+                                            <Table2Columns aria-hidden />
                                             Excel
                                         </DropdownMenuItem>
                                         <DropdownMenuItem
@@ -1027,7 +1023,7 @@ export default function ReportsIndex({
                                                 )
                                             }
                                         >
-                                            <FileText aria-hidden />
+                                            <Page aria-hidden />
                                             PDF
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
@@ -1204,328 +1200,462 @@ export default function ReportsIndex({
                 )}
 
                 {permissions.viewReport && (
-                    <section
-                        aria-labelledby="reports-table-title"
-                        className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs"
-                    >
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-4 py-3">
-                            <h2
-                                id="reports-table-title"
-                                className="text-sm font-semibold"
-                            >
-                                Ringkasan per penempatan
-                            </h2>
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                {rows.length} penempatan
-                            </p>
-                        </div>
-                        <div className="overflow-hidden">
-                            <Table className="w-full table-fixed max-lg:block">
-                                <colgroup>
-                                    <col style={{ width: '22%' }} />
-                                    <col style={{ width: '16%' }} />
-                                    <col style={{ width: '15%' }} />
-                                    <col style={{ width: '10%' }} />
-                                    <col style={{ width: '8%' }} />
-                                    <col style={{ width: '9%' }} />
-                                    <col style={{ width: '8%' }} />
-                                    <col style={{ width: '12%' }} />
-                                </colgroup>
-                                <TableHeader className="max-lg:hidden">
-                                    <TableRow className="border-b-0! bg-muted/40 text-left text-[11px] text-muted-foreground hover:bg-muted/40">
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto py-2 pr-2 pl-4 font-semibold whitespace-normal"
-                                        >
-                                            Peserta
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 font-semibold whitespace-normal"
-                                        >
-                                            Penempatan
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 font-semibold whitespace-normal"
-                                        >
-                                            Pembimbing
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 font-semibold whitespace-normal"
-                                        >
-                                            Status
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
-                                        >
-                                            Hadir
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
-                                        >
-                                            Terlambat
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
-                                        >
-                                            Jurnal
-                                        </TableHead>
-                                        <TableHead
-                                            scope="col"
-                                            className="h-auto py-2 pr-4 pl-2 text-right font-semibold whitespace-normal"
-                                        >
-                                            Nilai akhir
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody className="max-lg:block">
-                                    {rows.length === 0 ? (
-                                        <TableRow className="border-b-0 max-lg:block">
-                                            <TableCell
-                                                colSpan={8}
-                                                className="px-2 py-6 text-center whitespace-normal max-lg:block"
-                                            >
-                                                <Empty className="p-3 md:p-4">
-                                                    <EmptyHeader>
-                                                        <EmptyTitle className="text-sm">
-                                                            Tidak ada data pada
-                                                            filter ini.
-                                                        </EmptyTitle>
-                                                        <EmptyDescription>
-                                                            Coba ubah filter,
-                                                            atau reset untuk
-                                                            menampilkan semua
-                                                            penempatan.
-                                                        </EmptyDescription>
-                                                    </EmptyHeader>
-                                                    <EmptyContent>
-                                                        <Tooltip>
-                                                            <TooltipTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="icon"
-                                                                    onClick={
-                                                                        reset
-                                                                    }
-                                                                    aria-label="Reset filter"
-                                                                    className="size-9"
-                                                                >
-                                                                    <RotateCcw
-                                                                        aria-hidden
-                                                                        className="size-4"
-                                                                    />
-                                                                </Button>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent side="top">
-                                                                Reset filter
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </EmptyContent>
-                                                </Empty>
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        rows.map((row) => (
-                                            <TableRow
-                                                key={row.placement_id}
-                                                className="border-b-0 transition-colors hover:bg-muted/40 max-lg:mx-2 max-lg:my-2 max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-3 max-lg:gap-y-1.5 max-lg:rounded-lg max-lg:bg-muted max-lg:px-3 max-lg:py-3 max-lg:hover:bg-muted"
-                                            >
-                                                <TableCell className="py-2 pr-2 pl-4 align-top whitespace-normal max-lg:col-span-2 max-lg:px-0 max-lg:py-0.5">
-                                                    <div className="flex items-start gap-3">
-                                                        <UserAvatar
-                                                            photoOnly
-                                                            user={{
-                                                                name: row
-                                                                    .student
-                                                                    .name,
-                                                                avatar: row
-                                                                    .student
-                                                                    .avatar,
-                                                            }}
-                                                            className="size-7 shrink-0"
+                    <>
+                        <section
+                            aria-labelledby="reports-table-title"
+                            className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+                        >
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-4 py-3">
+                                <h2
+                                    id="reports-table-title"
+                                    className="text-sm font-semibold"
+                                >
+                                    Ringkasan per penempatan
+                                </h2>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {rows.length} penempatan
+                                </p>
+                            </div>
+                            {rows.length === 0 ? (
+                                <div className="border-t border-border/50 px-4 py-2">
+                                    <Empty className="p-3 md:p-4">
+                                        <EmptyHeader>
+                                            <EmptyTitle className="text-sm">
+                                                Tidak ada data pada filter ini.
+                                            </EmptyTitle>
+                                            <EmptyDescription>
+                                                Coba ubah filter, atau reset
+                                                untuk menampilkan semua
+                                                penempatan.
+                                            </EmptyDescription>
+                                        </EmptyHeader>
+                                        <EmptyContent>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="icon"
+                                                        onClick={reset}
+                                                        aria-label="Reset filter"
+                                                        className="size-9"
+                                                    >
+                                                        <Undo
+                                                            aria-hidden
+                                                            className="size-4"
                                                         />
-                                                        <div className="min-w-0">
-                                                            <p className="text-[13px] leading-[1.35] font-semibold text-foreground">
-                                                                {
-                                                                    row.student
-                                                                        .name
-                                                                }
-                                                            </p>
-                                                            <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                                                {row.student
-                                                                    .nisn ??
-                                                                    '-'}{' '}
-                                                                ·{' '}
-                                                                {row.student
-                                                                    .classroom ??
-                                                                    '-'}{' '}
-                                                                ·{' '}
-                                                                {row.student
-                                                                    .major ??
-                                                                    '-'}
-                                                            </p>
-                                                            {row
-                                                                .attention_reasons
-                                                                .length > 0 && (
-                                                                <div className="mt-1">
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger
-                                                                            asChild
-                                                                        >
-                                                                            <Badge
-                                                                                variant="destructive"
-                                                                                tabIndex={
-                                                                                    0
-                                                                                }
-                                                                                className="cursor-help"
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
+                                                    Reset filter
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </EmptyContent>
+                                    </Empty>
+                                </div>
+                            ) : (
+                                <div className="hidden overflow-hidden lg:block">
+                                    <Table className="w-full table-fixed">
+                                        <colgroup>
+                                            <col style={{ width: '22%' }} />
+                                            <col style={{ width: '16%' }} />
+                                            <col style={{ width: '15%' }} />
+                                            <col style={{ width: '10%' }} />
+                                            <col style={{ width: '8%' }} />
+                                            <col style={{ width: '9%' }} />
+                                            <col style={{ width: '8%' }} />
+                                            <col style={{ width: '12%' }} />
+                                        </colgroup>
+                                        <TableHeader>
+                                            <TableRow className="border-b-0! bg-muted/40 text-left text-[11px] text-muted-foreground hover:bg-muted/40">
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto py-2 pr-2 pl-4 font-semibold whitespace-normal"
+                                                >
+                                                    Peserta
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 font-semibold whitespace-normal"
+                                                >
+                                                    Penempatan
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 font-semibold whitespace-normal"
+                                                >
+                                                    Pembimbing
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 font-semibold whitespace-normal"
+                                                >
+                                                    Status
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
+                                                >
+                                                    Hadir
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
+                                                >
+                                                    Terlambat
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto px-2 py-2 text-right font-semibold whitespace-normal"
+                                                >
+                                                    Jurnal
+                                                </TableHead>
+                                                <TableHead
+                                                    scope="col"
+                                                    className="h-auto py-2 pr-4 pl-2 text-right font-semibold whitespace-normal"
+                                                >
+                                                    Nilai akhir
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {rows.map((row) => (
+                                                <TableRow
+                                                    key={row.placement_id}
+                                                    className="border-b-0 transition-colors hover:bg-muted/40"
+                                                >
+                                                    <TableCell className="py-2 pr-2 pl-4 align-top whitespace-normal">
+                                                        <div className="flex items-start gap-3">
+                                                            <UserAvatar
+                                                                photoOnly
+                                                                user={{
+                                                                    name: row
+                                                                        .student
+                                                                        .name,
+                                                                    avatar: row
+                                                                        .student
+                                                                        .avatar,
+                                                                }}
+                                                                className="size-7 shrink-0"
+                                                            />
+                                                            <div className="min-w-0">
+                                                                <p className="text-[13px] leading-[1.35] font-semibold text-foreground">
+                                                                    {
+                                                                        row
+                                                                            .student
+                                                                            .name
+                                                                    }
+                                                                </p>
+                                                                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                                                    {row.student
+                                                                        .nisn ??
+                                                                        '-'}{' '}
+                                                                    ·{' '}
+                                                                    {row.student
+                                                                        .classroom ??
+                                                                        '-'}{' '}
+                                                                    ·{' '}
+                                                                    {row.student
+                                                                        .major ??
+                                                                        '-'}
+                                                                </p>
+                                                                {row
+                                                                    .attention_reasons
+                                                                    .length >
+                                                                    0 && (
+                                                                    <div className="mt-1">
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger
+                                                                                asChild
                                                                             >
-                                                                                Perlu
-                                                                                perhatian
-                                                                            </Badge>
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent
-                                                                            side="top"
-                                                                            className="max-w-xs"
-                                                                        >
-                                                                            <p className="font-medium">
-                                                                                Perlu
-                                                                                perhatian
-                                                                                karena:
-                                                                            </p>
-                                                                            <ul className="mt-1 list-disc space-y-0.5 ps-4">
-                                                                                {row.attention_reasons.map(
-                                                                                    (
-                                                                                        reason,
-                                                                                    ) => (
-                                                                                        <li
-                                                                                            key={
-                                                                                                reason
-                                                                                            }
-                                                                                        >
-                                                                                            {
-                                                                                                reason
-                                                                                            }
-                                                                                        </li>
-                                                                                    ),
-                                                                                )}
-                                                                            </ul>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                    <ul className="mt-0.5 space-y-0.5 text-[11px] text-destructive">
-                                                                        {row.attention_reasons.map(
-                                                                            (
-                                                                                reason,
-                                                                            ) => (
-                                                                                <li
-                                                                                    key={
-                                                                                        reason
+                                                                                <Badge
+                                                                                    variant="destructive"
+                                                                                    tabIndex={
+                                                                                        0
                                                                                     }
+                                                                                    className="cursor-help"
                                                                                 >
-                                                                                    {
-                                                                                        reason
-                                                                                    }
-                                                                                </li>
-                                                                            ),
-                                                                        )}
-                                                                    </ul>
-                                                                </div>
-                                                            )}
+                                                                                    Perlu
+                                                                                    perhatian
+                                                                                </Badge>
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent
+                                                                                side="top"
+                                                                                className="max-w-xs"
+                                                                            >
+                                                                                <p className="font-medium">
+                                                                                    Perlu
+                                                                                    perhatian
+                                                                                    karena:
+                                                                                </p>
+                                                                                <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                                                                                    {row.attention_reasons.map(
+                                                                                        (
+                                                                                            reason,
+                                                                                        ) => (
+                                                                                            <li
+                                                                                                key={
+                                                                                                    reason
+                                                                                                }
+                                                                                            >
+                                                                                                {
+                                                                                                    reason
+                                                                                                }
+                                                                                            </li>
+                                                                                        ),
+                                                                                    )}
+                                                                                </ul>
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                        <ul className="mt-0.5 space-y-0.5 text-[11px] text-destructive">
+                                                                            {row.attention_reasons.map(
+                                                                                (
+                                                                                    reason,
+                                                                                ) => (
+                                                                                    <li
+                                                                                        key={
+                                                                                            reason
+                                                                                        }
+                                                                                    >
+                                                                                        {
+                                                                                            reason
+                                                                                        }
+                                                                                    </li>
+                                                                                ),
+                                                                            )}
+                                                                        </ul>
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         </div>
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 align-top whitespace-normal">
+                                                        <p className="leading-[1.4] font-semibold text-foreground">
+                                                            {row.place}
+                                                        </p>
+                                                        <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted-foreground">
+                                                            {row.academic_year ??
+                                                                '-'}
+                                                            {row.archived && (
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="gap-1 text-[11px] font-normal"
+                                                                >
+                                                                    <Archive className="size-3" />{' '}
+                                                                    Arsip
+                                                                </Badge>
+                                                            )}
+                                                        </p>
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 align-top whitespace-normal">
+                                                        <p className="leading-[1.4] font-semibold text-foreground">
+                                                            {row.teacher ?? '-'}
+                                                        </p>
+                                                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                                            {row.supervisor ??
+                                                                '-'}
+                                                        </p>
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 align-top whitespace-normal">
+                                                        <StatusBadge
+                                                            status={statusVariant(
+                                                                row.status,
+                                                            )}
+                                                            label={
+                                                                row.status_label
+                                                            }
+                                                            showDot={false}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums">
+                                                        <span>
+                                                            {
+                                                                row.attendance
+                                                                    .hadir
+                                                            }
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums">
+                                                        <span>
+                                                            {
+                                                                row.attendance
+                                                                    .terlambat
+                                                            }
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums">
+                                                        <span>
+                                                            {
+                                                                row.validated_journals
+                                                            }
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="py-2 pr-4 pl-2 text-right align-top font-semibold whitespace-normal tabular-nums">
+                                                        <span>
+                                                            {row.final
+                                                                ? row.final
+                                                                      .display
+                                                                : '-'}
+                                                        </span>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </section>
+
+                        {rows.length > 0 && (
+                            <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                                {rows.map((row) => (
+                                    <li
+                                        key={row.placement_id}
+                                        className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <UserAvatar
+                                                photoOnly
+                                                user={{
+                                                    name: row.student.name,
+                                                    avatar: row.student.avatar,
+                                                }}
+                                                className="size-8 shrink-0"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm leading-snug font-semibold break-words text-foreground">
+                                                            {row.student.name}
+                                                        </p>
+                                                        <p className="mt-0.5 text-[11px] break-words text-muted-foreground">
+                                                            {row.student.nisn ??
+                                                                '-'}{' '}
+                                                            ·{' '}
+                                                            {row.student
+                                                                .classroom ??
+                                                                '-'}{' '}
+                                                            ·{' '}
+                                                            {row.student
+                                                                .major ?? '-'}
+                                                        </p>
                                                     </div>
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 align-top whitespace-normal max-lg:col-span-2 max-lg:px-0 max-lg:py-0.5">
-                                                    <p className="leading-[1.4] font-semibold text-foreground">
-                                                        {row.place}
-                                                    </p>
-                                                    <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted-foreground">
-                                                        {row.academic_year ??
-                                                            '-'}
-                                                        {row.archived && (
-                                                            <Badge
-                                                                variant="secondary"
-                                                                className="gap-1 text-[11px] font-normal"
-                                                            >
-                                                                <Archive className="size-3" />{' '}
-                                                                Arsip
-                                                            </Badge>
-                                                        )}
-                                                    </p>
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 align-top whitespace-normal max-lg:col-span-2 max-lg:px-0 max-lg:py-0.5">
-                                                    <p className="leading-[1.4] font-semibold text-foreground">
-                                                        <span className="text-xs font-normal text-muted-foreground lg:hidden">
-                                                            Guru:{' '}
-                                                        </span>
-                                                        {row.teacher ?? '-'}
-                                                    </p>
-                                                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                                        <span className="text-xs lg:hidden">
-                                                            Pembimbing:{' '}
-                                                        </span>
-                                                        {row.supervisor ?? '-'}
-                                                    </p>
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 align-top whitespace-normal max-lg:col-span-2 max-lg:px-0 max-lg:py-0.5">
                                                     <StatusBadge
                                                         status={statusVariant(
                                                             row.status,
                                                         )}
                                                         label={row.status_label}
                                                         showDot={false}
+                                                        className="shrink-0"
                                                     />
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:px-0 max-lg:py-0.5 max-lg:text-left">
-                                                    <span className="hidden text-xs text-muted-foreground max-lg:inline">
-                                                        Hadir
+                                                </div>
+                                                {row.attention_reasons.length >
+                                                    0 && (
+                                                    <div className="mt-1.5">
+                                                        <Badge variant="destructive">
+                                                            Perlu perhatian
+                                                        </Badge>
+                                                        <ul className="mt-0.5 space-y-0.5 text-[11px] text-destructive">
+                                                            {row.attention_reasons.map(
+                                                                (reason) => (
+                                                                    <li
+                                                                        key={
+                                                                            reason
+                                                                        }
+                                                                    >
+                                                                        {reason}
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="mt-3 grid gap-2">
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <p className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Penempatan
+                                                </p>
+                                                <p className="mt-0.5 text-sm leading-snug font-semibold break-words text-foreground">
+                                                    {row.place}
+                                                </p>
+                                                <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                                                    {row.academic_year ?? '-'}
+                                                    {row.archived && (
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="gap-1 text-[11px] font-normal"
+                                                        >
+                                                            <Archive className="size-3" />{' '}
+                                                            Arsip
+                                                        </Badge>
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <p className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Pembimbing
+                                                </p>
+                                                <p className="mt-0.5 text-xs break-words">
+                                                    <span className="text-muted-foreground">
+                                                        Guru:{' '}
                                                     </span>
-                                                    <span>
-                                                        {row.attendance.hadir}
+                                                    <span className="font-medium text-foreground">
+                                                        {row.teacher ?? '-'}
                                                     </span>
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:px-0 max-lg:py-0.5 max-lg:text-left">
-                                                    <span className="hidden text-xs text-muted-foreground max-lg:inline">
-                                                        Terlambat
+                                                </p>
+                                                <p className="mt-0.5 text-xs break-words">
+                                                    <span className="text-muted-foreground">
+                                                        Pembimbing:{' '}
                                                     </span>
-                                                    <span>
-                                                        {
-                                                            row.attendance
-                                                                .terlambat
-                                                        }
+                                                    <span className="font-medium text-foreground">
+                                                        {row.supervisor ?? '-'}
                                                     </span>
-                                                </TableCell>
-                                                <TableCell className="px-2 py-2 text-right align-top whitespace-normal tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:px-0 max-lg:py-0.5 max-lg:text-left">
-                                                    <span className="hidden text-xs text-muted-foreground max-lg:inline">
-                                                        Jurnal
-                                                    </span>
-                                                    <span>
-                                                        {row.validated_journals}
-                                                    </span>
-                                                </TableCell>
-                                                <TableCell className="py-2 pr-4 pl-2 text-right align-top font-semibold whitespace-normal tabular-nums max-lg:flex max-lg:items-center max-lg:justify-between max-lg:px-0 max-lg:py-0.5 max-lg:text-left">
-                                                    <span className="hidden text-xs font-normal text-muted-foreground max-lg:inline">
-                                                        Nilai akhir
-                                                    </span>
-                                                    <span>
-                                                        {row.final
-                                                            ? row.final.display
-                                                            : '-'}
-                                                    </span>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </section>
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <dl className="mt-2 grid grid-cols-2 gap-2">
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Hadir
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {row.attendance.hadir}
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Terlambat
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {row.attendance.terlambat}
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Jurnal
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {row.validated_journals}
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                    Nilai akhir
+                                                </dt>
+                                                <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                                                    {row.final
+                                                        ? row.final.display
+                                                        : '-'}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </>
                 )}
             </div>
         </>
@@ -1633,7 +1763,7 @@ function ComboboxFilter({
                         <span className="truncate">
                             {selected?.label ?? placeholder}
                         </span>
-                        <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+                        <DataTransferBoth className="size-4 shrink-0 opacity-50" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent

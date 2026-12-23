@@ -13,6 +13,7 @@ import {
     Users,
     X,
 } from 'lucide-react';
+import { Xmark } from 'iconoir-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { RoleForm, type PermissionGroups } from '@/components/role-form';
 import { HoldButton } from '@/components/kokonutui/hold-button';
@@ -76,6 +77,36 @@ type Props = {
     canManageSensitive: boolean;
     sensitivePermissions: string[];
 };
+
+function RoleDialogHeader({
+    title,
+    description,
+}: {
+    title: string;
+    description: string;
+}) {
+    return (
+        <DialogHeader className="shrink-0 gap-1 border-b border-border/60 px-5 py-4 pr-14 text-left sm:px-6">
+            <DialogTitle className="text-base leading-tight font-semibold tracking-tight">
+                {title}
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+                {description}
+            </DialogDescription>
+            <DialogClose asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Tutup dialog"
+                    className="absolute top-2 right-2 size-9 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                    <Xmark className="size-4" aria-hidden="true" />
+                </Button>
+            </DialogClose>
+        </DialogHeader>
+    );
+}
 
 export default function RolesIndex({
     roles,
@@ -452,98 +483,73 @@ export default function RolesIndex({
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {filteredRoles.map((role) => {
-                                    const isSystem =
-                                        role.is_system ??
-                                        SYSTEM_ROLE_NAMES.includes(role.name);
-                                    const isAdmin = role.name === 'admin';
-
-                                    return (
-                                        <li
-                                            key={role.id}
-                                            className="min-w-0 rounded-lg bg-muted p-3"
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        <span className="text-[13px] leading-snug font-semibold break-words text-foreground">
-                                                            {role.label}
-                                                        </span>
-                                                        {renderBadges(
-                                                            isAdmin,
-                                                            isSystem,
-                                                        )}
-                                                    </div>
-                                                    <p className="mt-0.5 font-mono text-xs break-all text-muted-foreground">
-                                                        {role.name}
-                                                    </p>
-                                                </div>
-                                                {canManage &&
-                                                    renderActions(
-                                                        role,
-                                                        isAdmin,
-                                                        isSystem,
-                                                    )}
-                                            </div>
-                                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                                <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
-                                                    <Users
-                                                        className="size-3 shrink-0 text-muted-foreground"
-                                                        aria-hidden="true"
-                                                    />
-                                                    {role.users_count} pengguna
-                                                </span>
-                                                <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
-                                                    <KeyRound
-                                                        className="size-3 shrink-0 text-muted-foreground"
-                                                        aria-hidden="true"
-                                                    />
-                                                    {role.permissions_count}{' '}
-                                                    izin
-                                                </span>
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
                         </>
                     )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {filteredRoles.map((role) => {
+                        const isSystem =
+                            role.is_system ??
+                            SYSTEM_ROLE_NAMES.includes(role.name);
+                        const isAdmin = role.name === 'admin';
+
+                        return (
+                            <li
+                                key={role.id}
+                                className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[13px] leading-snug font-semibold break-words text-foreground">
+                                                {role.label}
+                                            </span>
+                                            {renderBadges(isAdmin, isSystem)}
+                                        </div>
+                                        <p className="mt-0.5 font-mono text-xs break-all text-muted-foreground">
+                                            {role.name}
+                                        </p>
+                                    </div>
+                                    {canManage &&
+                                        renderActions(role, isAdmin, isSystem)}
+                                </div>
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                                        <Users
+                                            className="size-3 shrink-0 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                        {role.users_count} pengguna
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                                        <KeyRound
+                                            className="size-3 shrink-0 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                        {role.permissions_count} izin
+                                    </span>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
             </div>
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-x-hidden overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-xl [&>button]:hidden">
-                    <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
-                        <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
-                            Tambah peran
-                        </DialogTitle>
-                        <DialogDescription className="text-[13px] leading-relaxed">
-                            Pilih hak akses yang melekat pada peran baru ini.
-                        </DialogDescription>
-                        <DialogClose asChild>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Tutup dialog"
-                                className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
-                            >
-                                <X className="size-4" aria-hidden="true" />
-                            </Button>
-                        </DialogClose>
-                    </DialogHeader>
-                    <div className="min-w-0 px-5 pb-5 sm:px-6 sm:pb-6">
-                        <RoleForm
-                            modal
-                            permissionGroups={permissionGroups}
-                            canManageSensitive={canManageSensitive}
-                            sensitivePermissions={sensitivePermissions}
-                            onSuccess={() => setCreateOpen(false)}
-                            onCancel={() => setCreateOpen(false)}
-                        />
-                    </div>
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-xl [&>button]:hidden">
+                    <RoleDialogHeader
+                        title="Tambah peran"
+                        description="Tentukan nama dan hak akses peran baru."
+                    />
+                    <RoleForm
+                        modal
+                        permissionGroups={permissionGroups}
+                        canManageSensitive={canManageSensitive}
+                        sensitivePermissions={sensitivePermissions}
+                        onSuccess={() => setCreateOpen(false)}
+                        onCancel={() => setCreateOpen(false)}
+                    />
                 </DialogContent>
             </Dialog>
 
@@ -551,42 +557,29 @@ export default function RolesIndex({
                 open={editingRole !== null}
                 onOpenChange={(open) => !open && setEditingRole(null)}
             >
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-x-hidden overflow-y-auto border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-xl [&>button]:hidden">
-                    <DialogHeader className="gap-1.5 px-5 pt-5 pr-14 pb-4 text-left sm:px-6 sm:pt-6 sm:pr-16">
-                        <DialogTitle className="text-base leading-tight font-semibold tracking-tight sm:text-lg">
-                            Ubah peran
-                        </DialogTitle>
-                        <DialogDescription className="text-[13px] leading-relaxed">
-                            {editingRole?.name === 'admin'
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border-0 bg-card p-0 shadow-xl motion-reduce:animate-none! sm:max-w-xl [&>button]:hidden">
+                    <RoleDialogHeader
+                        title="Ubah peran"
+                        description={
+                            editingRole?.name === 'admin'
                                 ? 'Peran admin terkunci dan tidak dapat diubah.'
-                                : `Perbarui nama dan hak akses peran ${editingRole?.label} (${editingRole?.users_count ?? 0} pengguna).`}
-                        </DialogDescription>
-                        <DialogClose asChild>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Tutup dialog"
-                                className="absolute top-2 right-2 size-11 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground sm:top-3 sm:right-3 sm:size-9"
-                            >
-                                <X className="size-4" aria-hidden="true" />
-                            </Button>
-                        </DialogClose>
-                    </DialogHeader>
+                                : editingRole
+                                  ? `Perbarui nama dan hak akses peran ${editingRole.label}.`
+                                  : ''
+                        }
+                    />
                     {editingRole && (
-                        <div className="min-w-0 px-5 pb-5 sm:px-6 sm:pb-6">
-                            <RoleForm
-                                key={editingRole.id}
-                                modal
-                                role={editingRole}
-                                permissionGroups={permissionGroups}
-                                locked={editingRole.name === 'admin'}
-                                canManageSensitive={canManageSensitive}
-                                sensitivePermissions={sensitivePermissions}
-                                onSuccess={() => setEditingRole(null)}
-                                onCancel={() => setEditingRole(null)}
-                            />
-                        </div>
+                        <RoleForm
+                            key={editingRole.id}
+                            modal
+                            role={editingRole}
+                            permissionGroups={permissionGroups}
+                            locked={editingRole.name === 'admin'}
+                            canManageSensitive={canManageSensitive}
+                            sensitivePermissions={sensitivePermissions}
+                            onSuccess={() => setEditingRole(null)}
+                            onCancel={() => setEditingRole(null)}
+                        />
                     )}
                 </DialogContent>
             </Dialog>

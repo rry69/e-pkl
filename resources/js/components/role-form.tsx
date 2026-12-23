@@ -1,4 +1,11 @@
 import { Link, router, useForm } from '@inertiajs/react';
+import {
+    Check as CheckIcon,
+    Lock,
+    NavArrowDown,
+    RefreshDouble,
+    ShieldAlert,
+} from 'iconoir-react';
 import { AlertCircle, Check, Loader2, X } from 'lucide-react';
 import { FormEvent, KeyboardEvent, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -7,13 +14,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 export type PermissionGroups = Record<
     string,
@@ -42,6 +49,9 @@ type Props = {
 
 const fieldInputClass =
     'h-11 border-foreground/50 bg-background text-[13px] shadow-none focus-visible:border-ring focus-visible:ring-ring/40 sm:h-10 md:text-[13px] dark:border-foreground/40 dark:bg-background';
+
+const modalFieldInputClass =
+    'h-10 border-input bg-background text-[13px] shadow-none focus-visible:border-ring focus-visible:ring-ring/40';
 
 function FieldError({ id, message }: { id: string; message?: string }) {
     if (!message) return null;
@@ -78,6 +88,9 @@ export function RoleForm({
 
     const groupEntries = Object.entries(permissionGroups);
     const [activeGroup, setActiveGroup] = useState(groupEntries[0]?.[0] ?? '');
+    const [openGroups, setOpenGroups] = useState<Set<string>>(
+        () => new Set(groupEntries[0] ? [groupEntries[0][0]] : []),
+    );
     const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const currentGroup =
         groupEntries.find(([group]) => group === activeGroup)?.[0] ??
@@ -87,6 +100,32 @@ export function RoleForm({
     const currentSelectedCount = currentPermissions.filter((permission) =>
         form.data.permissions.includes(permission.value),
     ).length;
+    const totalPermissions = groupEntries.reduce(
+        (total, [, permissions]) => total + permissions.length,
+        0,
+    );
+    const totalSelectedCount = groupEntries.reduce(
+        (total, [, permissions]) =>
+            total +
+            permissions.filter((permission) =>
+                form.data.permissions.includes(permission.value),
+            ).length,
+        0,
+    );
+
+    const toggleGroup = (group: string) => {
+        setOpenGroups((current) => {
+            const next = new Set(current);
+
+            if (next.has(group)) {
+                next.delete(group);
+            } else {
+                next.add(group);
+            }
+
+            return next;
+        });
+    };
 
     const handleGroupKeyDown = (
         event: KeyboardEvent<HTMLButtonElement>,
@@ -131,112 +170,345 @@ export function RoleForm({
         }
     };
 
+    const deleteRole = () => {
+        if (!role) return;
+
+        router.delete(`/roles/${role.id}`, {
+            preserveState: false,
+            onSuccess: () => onSuccess?.(),
+        });
+    };
+
     const showCancel = !modal;
     const footerVisible = !locked || (showCancel && Boolean(onCancel));
     const showDelete =
         !locked && isEdit && role.name !== 'admin' && !role.is_system;
 
+    const renderAlerts = (withIcons: boolean) => (
+        <>
+            {locked && (
+                <Alert
+                    className={cn(
+                        'border-0 px-3.5 py-2.5',
+                        withIcons ? 'bg-muted/50' : 'bg-muted',
+                    )}
+                >
+                    {withIcons && <Lock aria-hidden="true" />}
+                    <AlertTitle className="text-[13px]">
+                        Peran admin terkunci
+                    </AlertTitle>
+                    <AlertDescription className="text-xs leading-relaxed">
+                        Peran admin selalu memiliki seluruh hak akses dan tidak
+                        dapat diubah atau dihapus.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {!locked && role?.is_system && (
+                <Alert
+                    className={cn(
+                        'border-0 px-3.5 py-2.5',
+                        withIcons ? 'bg-muted/50' : 'bg-muted',
+                    )}
+                >
+                    {withIcons && <ShieldAlert aria-hidden="true" />}
+                    <AlertTitle className="text-[13px]">
+                        Peran sistem
+                    </AlertTitle>
+                    <AlertDescription className="text-xs leading-relaxed">
+                        Perubahan hak akses langsung berlaku untuk semua
+                        pengguna peran ini dan dapat memengaruhi alur utama
+                        aplikasi.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {!locked && !canManageSensitive && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                    Izin sensitif (bertanda khusus admin) hanya dapat diubah
+                    oleh admin.
+                </p>
+            )}
+        </>
+    );
+
+    const renderFields = (modalLayout: boolean) => (
+        <div
+            className={cn(
+                modalLayout
+                    ? 'space-y-3'
+                    : 'grid gap-4 sm:grid-cols-2 sm:items-start',
+            )}
+        >
+            <div className="space-y-1.5">
+                <Label htmlFor="role-label" className="text-[13px] font-medium">
+                    Nama peran
+                </Label>
+                <Input
+                    id="role-label"
+                    value={form.data.label}
+                    onChange={(e) => form.setData('label', e.target.value)}
+                    disabled={locked}
+                    required
+                    aria-invalid={Boolean(form.errors.label)}
+                    aria-describedby={
+                        form.errors.label ? 'role-label-error' : undefined
+                    }
+                    className={
+                        modalLayout ? modalFieldInputClass : fieldInputClass
+                    }
+                />
+                <FieldError id="role-label-error" message={form.errors.label} />
+            </div>
+
+            <div className="space-y-1.5">
+                <Label htmlFor="role-name" className="text-[13px] font-medium">
+                    Kode peran
+                </Label>
+                <Input
+                    id="role-name"
+                    value={form.data.name}
+                    onChange={(e) => form.setData('name', e.target.value)}
+                    disabled={isEdit || locked}
+                    required
+                    aria-invalid={Boolean(form.errors.name)}
+                    aria-describedby={
+                        form.errors.name ? 'role-name-error' : 'role-name-help'
+                    }
+                    className={cn(
+                        modalLayout ? modalFieldInputClass : fieldInputClass,
+                        modalLayout && 'font-mono',
+                    )}
+                />
+                <p
+                    id="role-name-help"
+                    className="text-xs leading-relaxed text-muted-foreground"
+                >
+                    Huruf kecil dan garis bawah, contoh: wakil_kepala_sekolah.
+                </p>
+                <FieldError id="role-name-error" message={form.errors.name} />
+            </div>
+        </div>
+    );
+
+    const renderModalPermissions = () => (
+        <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+                <Label className="text-[13px] font-medium">Hak akses</Label>
+                {totalPermissions > 0 && (
+                    <span className="text-[11px] text-muted-foreground tabular-nums sm:text-xs">
+                        <span className="font-medium text-foreground">
+                            {totalSelectedCount}
+                        </span>
+                        /{totalPermissions} dipilih
+                    </span>
+                )}
+            </div>
+
+            {groupEntries.length > 0 && (
+                <div className="max-h-[min(46dvh,360px)] min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain rounded-lg border border-border/60">
+                    {groupEntries.map(([group, permissions], index) => {
+                        const open = openGroups.has(group);
+                        const groupSelectedCount = permissions.filter(
+                            (permission) =>
+                                form.data.permissions.includes(
+                                    permission.value,
+                                ),
+                        ).length;
+
+                        return (
+                            <div key={group} className="min-w-0">
+                                <button
+                                    type="button"
+                                    aria-expanded={open}
+                                    aria-controls={`role-permission-panel-${index}`}
+                                    onClick={() => toggleGroup(group)}
+                                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+                                >
+                                    <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                                        {group}
+                                    </span>
+                                    <span className="flex shrink-0 items-center gap-2">
+                                        <span
+                                            className={cn(
+                                                'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
+                                                groupSelectedCount > 0
+                                                    ? 'bg-primary/10 text-primary'
+                                                    : 'bg-muted text-muted-foreground',
+                                            )}
+                                        >
+                                            {groupSelectedCount}
+                                        </span>
+                                        <NavArrowDown
+                                            aria-hidden="true"
+                                            className={cn(
+                                                'size-3.5 text-muted-foreground transition-transform duration-200',
+                                                open && 'rotate-180',
+                                            )}
+                                        />
+                                    </span>
+                                </button>
+
+                                <div
+                                    id={`role-permission-panel-${index}`}
+                                    hidden={!open}
+                                    className="border-t border-border/60 px-3 py-2"
+                                >
+                                    <div className="grid gap-0.5 sm:grid-cols-2 sm:gap-x-2">
+                                        {permissions.map((permission) => {
+                                            const adminOnly =
+                                                !canManageSensitive &&
+                                                sensitivePermissions.includes(
+                                                    permission.value,
+                                                );
+                                            const disabled =
+                                                locked || adminOnly;
+
+                                            return (
+                                                <div
+                                                    key={permission.value}
+                                                    className={cn(
+                                                        'flex min-w-0 items-start gap-2 rounded-md px-1.5 py-1.5 transition-colors',
+                                                        !disabled &&
+                                                            'hover:bg-muted/40',
+                                                    )}
+                                                >
+                                                    <Checkbox
+                                                        id={permission.value}
+                                                        className="mt-px"
+                                                        checked={form.data.permissions.includes(
+                                                            permission.value,
+                                                        )}
+                                                        onCheckedChange={(
+                                                            checked,
+                                                        ) =>
+                                                            togglePermission(
+                                                                permission.value,
+                                                                checked ===
+                                                                    true,
+                                                            )
+                                                        }
+                                                        disabled={disabled}
+                                                    />
+                                                    <Label
+                                                        htmlFor={
+                                                            permission.value
+                                                        }
+                                                        className={cn(
+                                                            'min-w-0 text-xs leading-snug font-normal break-words sm:text-[13px]',
+                                                            disabled
+                                                                ? 'cursor-not-allowed text-muted-foreground'
+                                                                : 'cursor-pointer',
+                                                            adminOnly &&
+                                                                'text-muted-foreground',
+                                                        )}
+                                                    >
+                                                        {permission.label}
+                                                        {adminOnly && (
+                                                            <span className="ml-1 text-[11px] text-muted-foreground sm:text-xs">
+                                                                (khusus admin)
+                                                            </span>
+                                                        )}
+                                                    </Label>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            <FieldError
+                id="role-permissions-error"
+                message={form.errors.permissions}
+            />
+        </div>
+    );
+
+    const renderModalFooter = () => (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-card px-5 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+                {showDelete && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <HoldButton
+                                size="icon"
+                                variant="red"
+                                className="size-9 border-0"
+                                completeLabel="Dihapus"
+                                aria-label={`Tahan untuk menghapus peran ${role.label}`}
+                                onHoldComplete={deleteRole}
+                            />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            Tahan untuk menghapus peran
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+            </div>
+
+            <div className="flex items-center gap-2">
+                {onCancel && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={onCancel}
+                        className="h-9 px-3 text-[13px] text-muted-foreground hover:text-foreground"
+                    >
+                        Batal
+                    </Button>
+                )}
+
+                {!locked && (
+                    <Button
+                        type="submit"
+                        size="sm"
+                        disabled={form.processing}
+                        className="h-9 px-3.5 text-[13px]"
+                    >
+                        {form.processing ? (
+                            <RefreshDouble
+                                className="size-3.5 animate-spin motion-reduce:animate-none!"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <CheckIcon
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        )}
+                        {form.processing ? 'Menyimpan...' : submitLabel}
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+
+    if (modal) {
+        return (
+            <form
+                onSubmit={submit}
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
+            >
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+                    {renderAlerts(true)}
+                    {renderFields(true)}
+                    {renderModalPermissions()}
+                </div>
+                {renderModalFooter()}
+            </form>
+        );
+    }
+
     return (
         <form onSubmit={submit} className="flex min-w-0 flex-col">
             <div className="space-y-4">
-                {locked && (
-                    <Alert className="border-0 bg-muted px-3.5 py-2.5">
-                        <AlertTitle className="text-[13px]">
-                            Peran admin terkunci
-                        </AlertTitle>
-                        <AlertDescription className="text-xs leading-relaxed">
-                            Peran admin selalu memiliki seluruh hak akses dan
-                            tidak dapat diubah atau dihapus.
-                        </AlertDescription>
-                    </Alert>
-                )}
-
-                {!locked && role?.is_system && (
-                    <Alert className="border-0 bg-muted px-3.5 py-2.5">
-                        <AlertTitle className="text-[13px]">
-                            Peran sistem
-                        </AlertTitle>
-                        <AlertDescription className="text-xs leading-relaxed">
-                            Perubahan hak akses langsung berlaku untuk semua
-                            pengguna peran ini dan dapat memengaruhi alur utama
-                            aplikasi.
-                        </AlertDescription>
-                    </Alert>
-                )}
-
-                {!locked && !canManageSensitive && (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                        Izin sensitif (bertanda khusus admin) hanya dapat diubah
-                        oleh admin.
-                    </p>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-                    <div className="space-y-1.5">
-                        <Label
-                            htmlFor="role-label"
-                            className="text-[13px] font-medium"
-                        >
-                            Nama peran
-                        </Label>
-                        <Input
-                            id="role-label"
-                            value={form.data.label}
-                            onChange={(e) =>
-                                form.setData('label', e.target.value)
-                            }
-                            disabled={locked}
-                            required
-                            aria-invalid={Boolean(form.errors.label)}
-                            aria-describedby={
-                                form.errors.label
-                                    ? 'role-label-error'
-                                    : undefined
-                            }
-                            className={fieldInputClass}
-                        />
-                        <FieldError
-                            id="role-label-error"
-                            message={form.errors.label}
-                        />
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <Label
-                            htmlFor="role-name"
-                            className="text-[13px] font-medium"
-                        >
-                            Kode peran
-                        </Label>
-                        <Input
-                            id="role-name"
-                            value={form.data.name}
-                            onChange={(e) =>
-                                form.setData('name', e.target.value)
-                            }
-                            disabled={isEdit || locked}
-                            required
-                            aria-invalid={Boolean(form.errors.name)}
-                            aria-describedby={
-                                form.errors.name
-                                    ? 'role-name-error'
-                                    : 'role-name-help'
-                            }
-                            className={fieldInputClass}
-                        />
-                        <p
-                            id="role-name-help"
-                            className="text-xs leading-relaxed text-muted-foreground"
-                        >
-                            Huruf kecil dan garis bawah, contoh:
-                            wakil_kepala_sekolah.
-                        </p>
-                        <FieldError
-                            id="role-name-error"
-                            message={form.errors.name}
-                        />
-                    </div>
-                </div>
+                {renderAlerts(false)}
+                {renderFields(false)}
 
                 <div className="space-y-2.5">
                     <div className="flex items-baseline justify-between gap-2">
@@ -411,12 +683,7 @@ export function RoleForm({
                                         className="size-11 border-0 sm:size-10"
                                         completeLabel="Dihapus"
                                         aria-label={`Tahan untuk menghapus peran ${role.label}`}
-                                        onHoldComplete={() =>
-                                            router.delete(`/roles/${role.id}`, {
-                                                preserveState: false,
-                                                onSuccess: () => onSuccess?.(),
-                                            })
-                                        }
+                                        onHoldComplete={deleteRole}
                                     />
                                 </TooltipTrigger>
                                 <TooltipContent>

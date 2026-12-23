@@ -10,20 +10,19 @@ import {
 } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
-    ChevronDown,
-    ChevronLeft,
-    ChevronRight,
     ClipboardCheck,
     Filter,
+    FloppyDisk,
     Lock,
-    Save,
+    NavArrowDown,
+    NavArrowLeft,
+    NavArrowRight,
     Search,
-    X,
-} from 'lucide-react';
+    Xmark,
+} from 'iconoir-react';
 import { MaskReveal } from '@/components/animata/text/mask-reveal';
 import { HoldButton } from '@/components/kokonutui/hold-button';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
-import { KpiStatCard } from '@/components/kpi-stat-strip';
 import { UserAvatar } from '@/components/user-avatar';
 import {
     AlertDialog,
@@ -83,6 +82,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import InputError from '@/components/input-error';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useIsCompact } from '@/hooks/use-mobile';
@@ -206,33 +210,126 @@ const formatScore = (value: string | number | null): string =>
           }).format(Number(value));
 function StudentIdentity({ student }: { student: Row['student'] }) {
     return (
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
             <UserAvatar
                 photoOnly
                 user={{ name: student.name, avatar: student.avatar }}
-                className="size-9 shrink-0"
+                className="size-8 shrink-0"
             />
-            <div className="grid min-w-0 flex-1 gap-1">
-                <p className="leading-snug font-medium whitespace-normal">
+            <div className="min-w-0 flex-1">
+                <p className="text-sm leading-snug font-semibold whitespace-normal text-foreground">
                     {student.name}
                 </p>
-                <p className="text-xs leading-snug whitespace-normal text-muted-foreground">
-                    {student.major}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge
-                        variant="outline"
-                        className="rounded-full text-[11px]"
-                    >
-                        {student.classroom}
-                    </Badge>
+                <p className="mt-0.5 text-[11px] leading-snug whitespace-normal text-muted-foreground">
+                    <span>{student.major}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span>{student.classroom}</span>
                     {student.nis && (
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
-                            NIS {student.nis}
-                        </span>
+                        <>
+                            <span aria-hidden="true"> · </span>
+                            <span className="tabular-nums">
+                                NIS {student.nis}
+                            </span>
+                        </>
                     )}
-                </div>
+                </p>
             </div>
+        </div>
+    );
+}
+function AssessmentStatCard({
+    label,
+    value,
+    hint,
+    valueClass,
+    tip,
+    variant,
+    percent = 0,
+    bars = [],
+    tone,
+}: {
+    label: string;
+    value: number;
+    hint: string;
+    valueClass?: string;
+    tip: string;
+    variant: 'sparkline' | 'donut' | 'bars' | 'share';
+    percent?: number;
+    bars?: number[];
+    tone?: 'good' | 'warn' | 'danger' | 'muted';
+}) {
+    const barTone =
+        tone === 'good'
+            ? 'bg-emerald-500/80'
+            : tone === 'warn'
+              ? 'bg-amber-500/80'
+              : tone === 'danger'
+                ? 'bg-rose-500/80'
+                : 'bg-muted-foreground/40';
+    const barsTotal = bars.reduce((sum, item) => sum + item, 0);
+    return (
+        <div className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-3.5 sm:p-4">
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span
+                        tabIndex={0}
+                        className="cursor-help text-[11px] font-medium text-muted-foreground"
+                    >
+                        {label}
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                    {tip}
+                </TooltipContent>
+            </Tooltip>
+            <span
+                className={cn(
+                    'mt-2 text-2xl leading-none font-semibold tracking-tight tabular-nums',
+                    valueClass,
+                )}
+            >
+                {value}
+            </span>
+            {variant === 'bars' ? (
+                <div
+                    aria-hidden="true"
+                    className="mt-3 flex h-1 gap-px overflow-hidden rounded-full bg-muted"
+                >
+                    {barsTotal > 0 &&
+                        bars.map((item, index) =>
+                            item > 0 ? (
+                                <span
+                                    key={index}
+                                    className={
+                                        index === 0
+                                            ? 'bg-muted-foreground/40'
+                                            : index === 1
+                                              ? 'bg-amber-500/80'
+                                              : 'bg-emerald-500/80'
+                                    }
+                                    style={{
+                                        width: `${(item / barsTotal) * 100}%`,
+                                    }}
+                                />
+                            ) : null,
+                        )}
+                </div>
+            ) : (
+                <div
+                    aria-hidden="true"
+                    className="mt-3 h-1 overflow-hidden rounded-full bg-muted"
+                >
+                    <span
+                        className={cn('block h-full rounded-full', barTone)}
+                        style={{
+                            width: `${Math.min(100, Math.max(0, percent))}%`,
+                        }}
+                    />
+                </div>
+            )}
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+                {hint}
+            </p>
         </div>
     );
 }
@@ -545,7 +642,7 @@ export default function AssessmentsIndex({
                 effectiveSummary.sebagian,
                 effectiveSummary.lengkap,
             ],
-            tip: 'Seluruh penempatan yang cocok dengan filter saat ini. Grafik bar di kanan: jumlah penempatan per kategori kelengkapan penilaian (belum final, sebagian final, lengkap).',
+            tip: 'Seluruh penempatan yang cocok dengan filter saat ini. Indikator di bawah menunjukkan proporsi penempatan per kategori kelengkapan penilaian (belum final, sebagian final, lengkap).',
         },
         {
             label: 'Belum ada final',
@@ -578,7 +675,7 @@ export default function AssessmentsIndex({
                       )
                     : 0,
             tone: effectiveSummary.sebagian > 0 ? 'warn' : 'muted',
-            tip: 'Satu komponen sudah final, komponen lainnya belum. Cincin di kanan menunjukkan proporsi penempatan sebagian final dari seluruh penempatan.',
+            tip: 'Satu komponen sudah final, komponen lainnya belum. Indikator di bawah menunjukkan proporsi penempatan sebagian final dari seluruh penempatan.',
         },
         myPending !== null
             ? {
@@ -601,7 +698,7 @@ export default function AssessmentsIndex({
                   variant: 'donut',
                   percent: completePercent,
                   tone: effectiveSummary.lengkap > 0 ? 'good' : 'muted',
-                  tip: 'Nilai akhir sudah dapat dihitung untuk penempatan ini. Cincin di kanan menunjukkan proporsi penempatan dengan kedua komponen final dari seluruh penempatan.',
+                  tip: 'Nilai akhir sudah dapat dihitung untuk penempatan ini. Indikator di bawah menunjukkan proporsi penempatan dengan kedua komponen final dari seluruh penempatan.',
               },
     ];
     const panelProps = {
@@ -613,57 +710,60 @@ export default function AssessmentsIndex({
     const componentCell = (row: Row, key: ComponentKey) => {
         const component = row.components[key];
         const isPrimary = primary === key;
+        const isFinal = component.status === 'final';
         return (
-            <div className="grid gap-0.5">
-                <span className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <div className="grid gap-1">
+                <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                     {shortLabel[key]}
                     {isPrimary && component.can_edit && (
-                        <Badge
-                            variant="secondary"
-                            className="px-1.5 py-0 text-[10px]"
-                        >
+                        <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">
                             Tugas Anda
-                        </Badge>
+                        </span>
                     )}
                 </span>
-                <span className="flex items-baseline gap-1.5">
-                    <span className="text-sm font-semibold">
+                <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm leading-none font-semibold text-foreground tabular-nums">
                         {formatScore(component.score)}
                     </span>
                     <span
-                        className={
-                            component.status === 'final'
-                                ? 'text-xs font-medium text-emerald-600 dark:text-emerald-400'
-                                : 'text-xs text-muted-foreground'
-                        }
+                        className={cn(
+                            'rounded-full px-1.5 py-px text-[10px] leading-tight font-medium',
+                            isFinal
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+                        )}
                     >
-                        {component.status === 'final' ? 'Final' : 'Draft'}
+                        {isFinal ? 'Final' : 'Draft'}
                     </span>
                 </span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
                     Bobot {component.weight}%
                 </span>
             </div>
         );
     };
     const finalCell = (row: Row) => (
-        <div className="grid gap-0.5">
+        <div className="grid gap-1">
             {row.final ? (
                 <>
-                    <span className="text-base font-bold">
-                        {row.final.display}
-                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                            (mentah {row.final.raw})
+                    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                        <span className="text-lg leading-none font-semibold tracking-tight text-foreground">
+                            {row.final.display}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                            mentah {row.final.raw}
                         </span>
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="inline-flex w-fit items-center rounded-full bg-emerald-500/10 px-1.5 py-px text-[10px] leading-tight font-medium text-emerald-700 dark:text-emerald-400">
                         Kedua komponen final
                     </span>
                 </>
             ) : (
                 <>
-                    <span className="text-sm text-muted-foreground">—</span>
-                    <span className="text-[11px] whitespace-nowrap text-muted-foreground">
+                    <span className="text-lg leading-none font-semibold text-muted-foreground/50">
+                        —
+                    </span>
+                    <span className="inline-flex w-fit items-center rounded-full bg-muted px-1.5 py-px text-[10px] leading-tight font-medium text-muted-foreground tabular-nums">
                         {row.progress.final_count}/2 final
                     </span>
                 </>
@@ -687,7 +787,7 @@ export default function AssessmentsIndex({
     return (
         <>
             <Head title="Penilaian PKL" />
-            <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:p-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <h1 className="text-2xl font-bold tracking-tight">
@@ -704,7 +804,7 @@ export default function AssessmentsIndex({
                     className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4"
                 >
                     {stats.map((stat) => (
-                        <KpiStatCard
+                        <AssessmentStatCard
                             key={stat.label}
                             label={stat.label}
                             tip={stat.tip}
@@ -713,9 +813,8 @@ export default function AssessmentsIndex({
                             percent={stat.percent}
                             bars={stat.bars}
                             valueClass={stat.valueClass}
-                            footerNote={stat.hint}
-                            footerTone={stat.tone}
-                            chartTone={stat.tone}
+                            hint={stat.hint}
+                            tone={stat.tone}
                         />
                     ))}
                 </div>
@@ -742,8 +841,8 @@ export default function AssessmentsIndex({
                         </Button>
                     </div>
                 )}
-                <Card className="gap-0 rounded-xl border border-border bg-card py-0 shadow-xs">
-                    <CardContent className="p-4">
+                <Card className="gap-0 rounded-xl border border-border/60 bg-card py-0 shadow-none">
+                    <CardContent className="p-3 sm:p-3.5">
                         <Collapsible
                             open={filterOpen}
                             onOpenChange={setFilterPanel}
@@ -752,7 +851,7 @@ export default function AssessmentsIndex({
                                 className={cn(
                                     'flex flex-wrap items-center justify-between gap-2',
                                     filterOpen &&
-                                        'mb-3 border-b border-border/60 pb-3',
+                                        'mb-2.5 border-b border-border/50 pb-2.5',
                                 )}
                             >
                                 <h2 className="text-sm font-semibold text-foreground">
@@ -764,7 +863,7 @@ export default function AssessmentsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-8 text-xs text-muted-foreground hover:text-foreground"
+                                            className="h-7 text-xs text-muted-foreground hover:text-foreground"
                                         >
                                             <Filter className="mr-1 size-3.5" />
                                             Filter
@@ -776,7 +875,7 @@ export default function AssessmentsIndex({
                                                     {activeFilterCount}
                                                 </Badge>
                                             )}
-                                            <ChevronDown
+                                            <NavArrowDown
                                                 aria-hidden
                                                 className={cn(
                                                     'size-3.5 transition-transform motion-reduce:transition-none',
@@ -791,17 +890,17 @@ export default function AssessmentsIndex({
                                             variant="ghost"
                                             size="sm"
                                             onClick={clearFilters}
-                                            className="h-8 text-xs text-muted-foreground hover:text-foreground"
+                                            className="h-7 text-xs text-muted-foreground hover:text-foreground"
                                         >
-                                            <X className="mr-1 size-3.5" />
+                                            <Xmark className="mr-1 size-3.5" />
                                             Reset
                                         </Button>
                                     )}
                                 </div>
                             </div>
                             <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
-                                <div className="grid gap-3">
-                                    <div className="grid flex-1 gap-1.5">
+                                <div className="grid gap-2.5">
+                                    <div className="grid flex-1 gap-1">
                                         <Label htmlFor="assessment-search">
                                             Cari siswa atau tempat
                                         </Label>
@@ -824,7 +923,7 @@ export default function AssessmentsIndex({
                                         </div>
                                     </div>
                                     <div
-                                        className={`grid gap-3 ${filterGridClass}`}
+                                        className={`grid gap-2.5 ${filterGridClass}`}
                                     >
                                         <div className="grid gap-1.5">
                                             <Label htmlFor="assessment-status">
@@ -1053,7 +1152,7 @@ export default function AssessmentsIndex({
                             return (
                                 <Card
                                     key={row.placement_id}
-                                    className="gap-0 rounded-xl border border-border bg-card py-0 shadow-xs"
+                                    className="gap-0 rounded-xl border border-border/60 bg-card py-0 shadow-none"
                                 >
                                     <CardContent className="p-4">
                                         <div className="grid gap-3">
@@ -1062,10 +1161,12 @@ export default function AssessmentsIndex({
                                                     <StudentIdentity
                                                         student={row.student}
                                                     />
-                                                    <p className="mt-1 text-xs break-words text-muted-foreground">
-                                                        {row.place}
+                                                    <p className="mt-1 text-[11px] leading-snug break-words text-muted-foreground">
+                                                        <span className="font-medium text-foreground">
+                                                            {row.place}
+                                                        </span>
                                                         {row.academic_year
-                                                            ? ` (${row.academic_year})`
+                                                            ? ` · Periode ${row.academic_year}`
                                                             : ''}
                                                     </p>
                                                 </div>
@@ -1091,7 +1192,7 @@ export default function AssessmentsIndex({
                                                 {orderedKeys.map((key) => (
                                                     <div
                                                         key={key}
-                                                        className="rounded-lg bg-muted/40 p-2.5"
+                                                        className="min-w-0 rounded-lg bg-muted/30 p-2.5"
                                                     >
                                                         {componentCell(
                                                             row,
@@ -1100,7 +1201,7 @@ export default function AssessmentsIndex({
                                                     </div>
                                                 ))}
                                             </div>
-                                            <div className="flex items-end justify-between gap-3 border-t pt-3">
+                                            <div className="flex items-end justify-between gap-3 border-t border-border/50 pt-2.5">
                                                 <div className="grid min-w-0 flex-1 gap-1">
                                                     <Progress
                                                         value={
@@ -1109,7 +1210,7 @@ export default function AssessmentsIndex({
                                                         aria-label={
                                                             row.progress.label
                                                         }
-                                                        className="h-1.5"
+                                                        className="h-1"
                                                     />
                                                     <span className="text-[11px] leading-snug text-muted-foreground">
                                                         {row.progress.label}
@@ -1129,19 +1230,27 @@ export default function AssessmentsIndex({
                 ) : (
                     <Card
                         key={renderCurrentPage}
-                        className={`gap-0 overflow-hidden rounded-xl border border-border bg-card py-0 shadow-xs [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
+                        className={`gap-0 overflow-hidden rounded-xl border border-border/60 bg-card py-0 shadow-none [--tw-ease:cubic-bezier(0.16,1,0.3,1)] [overflow-anchor:none] motion-reduce:animate-none ${pageAnimClass}`}
                     >
                         <Table>
                             <TableHeader>
-                                <TableRow className="border-b-0! bg-muted/40 hover:bg-muted/40">
-                                    <TableHead className="pl-4">
+                                <TableRow className="border-b border-border/50 bg-muted/30 hover:bg-muted/30">
+                                    <TableHead className="h-9 pl-4 text-[11px] font-semibold">
                                         Siswa
                                     </TableHead>
-                                    <TableHead>Tempat PKL</TableHead>
-                                    <TableHead>Lapangan</TableHead>
-                                    <TableHead>Sekolah</TableHead>
-                                    <TableHead>Nilai akhir</TableHead>
-                                    <TableHead className="pr-4 text-right">
+                                    <TableHead className="h-9 text-[11px] font-semibold">
+                                        Tempat PKL
+                                    </TableHead>
+                                    <TableHead className="h-9 text-[11px] font-semibold">
+                                        Lapangan
+                                    </TableHead>
+                                    <TableHead className="h-9 text-[11px] font-semibold">
+                                        Sekolah
+                                    </TableHead>
+                                    <TableHead className="h-9 text-[11px] font-semibold">
+                                        Nilai akhir
+                                    </TableHead>
+                                    <TableHead className="h-9 pr-4 text-right">
                                         <span className="sr-only">Aksi</span>
                                     </TableHead>
                                 </TableRow>
@@ -1151,51 +1260,58 @@ export default function AssessmentsIndex({
                                     return (
                                         <TableRow
                                             key={row.placement_id}
-                                            className="border-b-0 transition-colors hover:bg-muted/40"
+                                            className="border-b border-border/50 transition-colors hover:bg-muted/30"
                                         >
-                                            <TableCell className="pl-4">
+                                            <TableCell className="py-3 pl-4 align-top">
                                                 <StudentIdentity
                                                     student={row.student}
                                                 />
                                             </TableCell>
-                                            <TableCell>
-                                                <p className="whitespace-normal">
-                                                    {row.place}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {row.academic_year ?? '-'}
-                                                </p>
-                                                <StatusBadge
-                                                    status={
-                                                        row.status === 'selesai'
-                                                            ? 'active'
-                                                            : 'warning'
-                                                    }
-                                                    label={
-                                                        row.status === 'selesai'
-                                                            ? 'Selesai'
-                                                            : 'Aktif'
-                                                    }
-                                                    showDot={false}
-                                                />
+                                            <TableCell className="py-3 align-top whitespace-normal">
+                                                <div className="grid justify-items-start gap-1">
+                                                    <p className="text-sm leading-snug font-medium text-foreground">
+                                                        {row.place}
+                                                    </p>
+                                                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                        Periode{' '}
+                                                        {row.academic_year ??
+                                                            '-'}
+                                                    </p>
+                                                    <StatusBadge
+                                                        status={
+                                                            row.status ===
+                                                            'selesai'
+                                                                ? 'active'
+                                                                : 'warning'
+                                                        }
+                                                        label={
+                                                            row.status ===
+                                                            'selesai'
+                                                                ? 'Selesai'
+                                                                : 'Aktif'
+                                                        }
+                                                        showDot={false}
+                                                        className="px-2 py-0 text-[11px]"
+                                                    />
+                                                </div>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="py-3 align-top">
                                                 {componentCell(row, 'lapangan')}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="py-3 align-top">
                                                 {componentCell(row, 'sekolah')}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="py-3 align-top">
                                                 {finalCell(row)}
                                                 <Progress
                                                     value={row.progress.percent}
                                                     aria-label={
                                                         row.progress.label
                                                     }
-                                                    className="mt-1.5 h-1.5 w-28"
+                                                    className="mt-2 h-1 w-24"
                                                 />
                                             </TableCell>
-                                            <TableCell className="pr-4 text-right">
+                                            <TableCell className="py-3 pr-4 text-right align-top">
                                                 {openButton(row)}
                                             </TableCell>
                                         </TableRow>
@@ -1233,7 +1349,7 @@ export default function AssessmentsIndex({
                                             goToPage(currentPage - 1);
                                         }}
                                     >
-                                        <ChevronLeft aria-hidden="true" />
+                                        <NavArrowLeft aria-hidden="true" />
                                     </PaginationLink>
                                 </PaginationItem>
                                 {paginationItems.map((item, i) =>
@@ -1273,7 +1389,7 @@ export default function AssessmentsIndex({
                                             goToPage(currentPage + 1);
                                         }}
                                     >
-                                        <ChevronRight aria-hidden="true" />
+                                        <NavArrowRight aria-hidden="true" />
                                     </PaginationLink>
                                 </PaginationItem>
                             </PaginationContent>
@@ -1286,63 +1402,117 @@ export default function AssessmentsIndex({
                         if (!open) closeRow();
                     }}
                 >
-                    <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] gap-4 overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
                         {expandedRow && (
                             <>
-                                <DialogHeader className="gap-3 pr-8">
-                                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                                        <div className="grid min-w-0 gap-1.5">
-                                            <DialogTitle>
-                                                Penilaian{' '}
-                                                {expandedRow.student.name}
-                                            </DialogTitle>
-                                            <DialogDescription asChild>
-                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="rounded-full text-[11px]"
-                                                    >
+                                <DialogHeader className="shrink-0 gap-2 border-b border-border/60 px-4 py-3.5 pr-11 sm:px-5">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
+                                        <div className="flex min-w-0 items-start gap-3">
+                                            <UserAvatar
+                                                photoOnly
+                                                user={{
+                                                    name: expandedRow.student
+                                                        .name,
+                                                    avatar: expandedRow.student
+                                                        .avatar,
+                                                }}
+                                                className="size-10 shrink-0"
+                                            />
+                                            <div className="grid min-w-0 gap-1">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <DialogTitle className="text-base leading-snug font-semibold sm:text-lg">
+                                                        Penilaian{' '}
                                                         {
                                                             expandedRow.student
-                                                                .classroom
+                                                                .name
                                                         }
-                                                    </Badge>
-                                                    <span>
-                                                        {
-                                                            expandedRow.student
-                                                                .major
+                                                    </DialogTitle>
+                                                    <StatusBadge
+                                                        status={
+                                                            expandedRow.status ===
+                                                            'selesai'
+                                                                ? 'active'
+                                                                : 'warning'
                                                         }
-                                                    </span>
-                                                    {expandedRow.student
-                                                        .nis && (
-                                                        <span className="tabular-nums">
-                                                            NIS{' '}
+                                                        label={
+                                                            expandedRow.status ===
+                                                            'selesai'
+                                                                ? 'Selesai'
+                                                                : 'Aktif'
+                                                        }
+                                                        showDot={false}
+                                                        className="px-2 py-0 text-[11px]"
+                                                    />
+                                                </div>
+                                                <DialogDescription asChild>
+                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                                                        <span>
                                                             {
                                                                 expandedRow
-                                                                    .student.nis
+                                                                    .student
+                                                                    .classroom
                                                             }
                                                         </span>
-                                                    )}
-                                                </div>
-                                            </DialogDescription>
+                                                        <span aria-hidden="true">
+                                                            ·
+                                                        </span>
+                                                        <span>
+                                                            {
+                                                                expandedRow
+                                                                    .student
+                                                                    .major
+                                                            }
+                                                        </span>
+                                                        {expandedRow.student
+                                                            .nis && (
+                                                            <>
+                                                                <span aria-hidden="true">
+                                                                    ·
+                                                                </span>
+                                                                <span className="tabular-nums">
+                                                                    NIS{' '}
+                                                                    {
+                                                                        expandedRow
+                                                                            .student
+                                                                            .nis
+                                                                    }
+                                                                </span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </DialogDescription>
+                                            </div>
                                         </div>
-                                        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                                            <Progress
-                                                value={
-                                                    expandedRow.progress.percent
-                                                }
-                                                aria-label={
-                                                    expandedRow.progress.label
-                                                }
-                                                className="h-1.5 w-14 shrink-0"
-                                            />
-                                            <span className="whitespace-normal">
+                                        <div className="grid min-w-0 gap-1.5 sm:justify-items-end">
+                                            <span className="text-[11px] font-medium text-muted-foreground">
                                                 {expandedRow.progress.label}
                                             </span>
+                                            <div className="flex items-center gap-2">
+                                                <Progress
+                                                    value={
+                                                        expandedRow.progress
+                                                            .percent
+                                                    }
+                                                    aria-label={
+                                                        expandedRow.progress
+                                                            .label
+                                                    }
+                                                    className="h-1 w-24 shrink-0"
+                                                />
+                                                <span className="text-[11px] font-medium text-foreground tabular-nums">
+                                                    {
+                                                        expandedRow.progress
+                                                            .percent
+                                                    }
+                                                    %
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 </DialogHeader>
-                                <Panel row={expandedRow} {...panelProps} />
+                                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                                    <Panel row={expandedRow} {...panelProps} />
+                                </div>
                             </>
                         )}
                     </DialogContent>
@@ -1397,31 +1567,31 @@ function Panel({
 }) {
     return (
         <div className="grid gap-3">
-            <div className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:grid-cols-[1.3fr_1fr_1fr]">
+            <div className="grid gap-2.5 rounded-lg bg-muted/30 px-3.5 py-3 sm:grid-cols-[1.3fr_1fr_1fr]">
                 <div className="grid gap-0.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">
+                    <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                         Tempat PKL
                     </span>
-                    <span className="text-sm leading-snug font-medium">
+                    <span className="text-[13px] leading-snug font-semibold text-foreground">
                         {row.place}
                     </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                        {row.academic_year ?? '-'}
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                        Periode {row.academic_year ?? '-'}
                     </span>
                 </div>
                 <div className="grid gap-0.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">
+                    <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                         Guru pembimbing
                     </span>
-                    <span className="text-sm leading-snug">
+                    <span className="text-[13px] leading-snug text-foreground">
                         {row.teacher_name ?? '-'}
                     </span>
                 </div>
                 <div className="grid gap-0.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">
+                    <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                         Pembimbing lapangan
                     </span>
-                    <span className="text-sm leading-snug">
+                    <span className="text-[13px] leading-snug text-foreground">
                         {row.supervisor_name ?? '-'}
                     </span>
                 </div>
@@ -1433,10 +1603,12 @@ function Panel({
                 orderedKeys={orderedKeys}
                 onDirtyChange={onDirtyChange}
             />
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-primary/5 px-3.5 py-3 sm:px-4">
-                <div className="grid gap-0.5">
-                    <span className="text-sm font-medium">Nilai akhir</span>
-                    <span className="text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 px-3.5 py-2.5">
+                <div className="grid min-w-0 gap-0.5">
+                    <span className="text-xs font-semibold text-foreground">
+                        Nilai akhir
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
                         {row.final
                             ? `Gabungan ${row.components.lapangan.weight}% lapangan dan ${row.components.sekolah.weight}% sekolah`
                             : 'Menunggu kedua komponen final'}
@@ -1444,20 +1616,17 @@ function Panel({
                 </div>
                 {row.final ? (
                     <span className="flex items-baseline gap-2 tabular-nums">
-                        <span className="text-2xl leading-none font-bold tracking-tight">
+                        <span className="text-xl leading-none font-semibold tracking-tight text-foreground">
                             {row.final.display}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                             mentah {row.final.raw}
                         </span>
                     </span>
                 ) : (
-                    <Badge
-                        variant="secondary"
-                        className="rounded-full font-normal text-muted-foreground tabular-nums"
-                    >
+                    <span className="inline-flex items-center rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                         {row.progress.final_count}/2 final
-                    </Badge>
+                    </span>
                 )}
             </div>
             {canManage && (
@@ -1511,60 +1680,57 @@ function AuditHistory({
         }
     };
     return (
-        <Collapsible
-            open={open}
-            onOpenChange={setOpen}
-            className="rounded-xl border bg-background"
-        >
+        <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg">
             <CollapsibleTrigger asChild>
                 <button
                     type="button"
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-xl p-3.5 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg py-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                     <span>
                         Riwayat penilaian ({audits.length}
                         {total > audits.length ? ` dari ${total}` : ''})
                     </span>
-                    <ChevronDown
+                    <NavArrowDown
                         aria-hidden
                         className={cn(
-                            'ml-auto size-4 text-muted-foreground transition-transform motion-reduce:transition-none',
+                            'ml-auto size-3.5 transition-transform motion-reduce:transition-none',
                             open && 'rotate-180',
                         )}
                     />
                 </button>
             </CollapsibleTrigger>
             <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
-                <div className="border-t px-3.5 pt-3 pb-3.5 sm:px-4">
-                    <ul className="grid gap-3">
+                <div className="pt-1">
+                    <ul className="divide-y divide-border/50">
                         {audits.map((audit) => (
                             <li
                                 key={audit.key}
-                                className="grid gap-1.5 border-b pb-3 text-xs last:border-0 last:pb-0"
+                                className="grid gap-1 py-2.5 text-xs first:pt-1.5 last:pb-0"
                             >
-                                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                                    <div className="grid gap-0.5">
-                                        <span className="font-medium">
+                                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
+                                    <div className="min-w-0">
+                                        <span className="font-medium text-foreground">
                                             {auditLabel(audit.action)}
                                         </span>
                                         <span className="text-muted-foreground">
-                                            {audit.user ?? 'Sistem'}
+                                            {' '}
+                                            · {audit.user ?? 'Sistem'}
                                         </span>
                                     </div>
                                     <div className="grid justify-items-end gap-0.5 text-right">
-                                        <span className="font-medium tabular-nums">
+                                        <span className="font-medium text-foreground tabular-nums">
                                             {audit.action === 'corrected' &&
                                             audit.old_score !== null
                                                 ? `${audit.old_score} → ${audit.new_score ?? '-'}`
                                                 : (audit.new_score ?? '-')}
                                         </span>
-                                        <span className="text-muted-foreground tabular-nums">
+                                        <span className="text-[11px] text-muted-foreground tabular-nums">
                                             {audit.created_at ?? '-'}
                                         </span>
                                     </div>
                                 </div>
                                 {audit.note && (
-                                    <p className="rounded-md bg-muted/50 px-2.5 py-1.5 text-muted-foreground">
+                                    <p className="text-[11px] leading-relaxed text-muted-foreground">
                                         {audit.action === 'corrected'
                                             ? 'Alasan'
                                             : 'Catatan'}
@@ -1579,7 +1745,7 @@ function AuditHistory({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="mt-3"
+                            className="mt-2.5 h-7 text-xs"
                             disabled={loading}
                             onClick={loadMore}
                         >
@@ -1737,13 +1903,13 @@ function AssessmentGrid({
         lapangan,
         sekolah,
     };
-    const cell = 'border-t border-l p-2.5 sm:p-3';
+    const cell = 'border-t border-l border-border/50 p-2.5 sm:p-3';
     const labelCell =
-        'border-t p-2.5 text-[11px] leading-snug font-medium text-muted-foreground max-sm:col-span-2 sm:p-3 sm:text-xs';
+        'border-t border-border/50 p-2.5 text-[11px] leading-snug font-medium text-muted-foreground max-sm:col-span-2 sm:p-3 sm:text-xs';
     return (
-        <div className="overflow-hidden rounded-xl border bg-background">
+        <div className="overflow-hidden rounded-xl border border-border/60 bg-background">
             <div className="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_minmax(0,1fr)] max-sm:grid-cols-2 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="p-2.5 text-[11px] font-medium text-muted-foreground max-sm:col-span-2 sm:p-3 sm:text-xs">
+                <div className="bg-muted/30 p-2.5 text-[11px] font-semibold text-muted-foreground max-sm:col-span-2 sm:p-3">
                     Aspek
                 </div>
                 {orderedKeys.map((key, index) => {
@@ -1753,18 +1919,20 @@ function AssessmentGrid({
                         <div
                             key={key}
                             className={cn(
-                                'grid content-start gap-1 border-l p-2.5 sm:p-3',
+                                'grid content-start gap-1 border-l border-border/50 bg-muted/30 p-2.5 sm:p-3',
                                 index === 0 && 'max-sm:border-l-0',
-                                isPrimary && data.can_edit && 'bg-primary/5',
+                                isPrimary &&
+                                    data.can_edit &&
+                                    'bg-primary/[0.04]',
                             )}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                                <p className="flex flex-wrap items-center gap-1.5 text-xs font-medium sm:text-sm">
+                                <p className="flex flex-wrap items-center gap-1.5 text-xs leading-snug font-semibold text-foreground sm:text-sm">
                                     {data.name}
                                     {isPrimary && data.can_edit && (
-                                        <Badge className="px-1.5 py-0 text-[10px]">
+                                        <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">
                                             Tugas Anda
-                                        </Badge>
+                                        </span>
                                     )}
                                 </p>
                                 <StatusBadge
@@ -1779,14 +1947,15 @@ function AssessmentGrid({
                                             : 'Draft'
                                     }
                                     showDot={false}
+                                    className="px-2 py-0 text-[11px]"
                                 />
                             </div>
-                            <p className="flex flex-wrap gap-x-2 text-[11px] text-muted-foreground sm:text-xs">
-                                <span>{componentLabel[key]}</span>
-                                <span>
-                                    {data.evaluator ?? 'Belum ada penilai'}
-                                </span>
-                                <span>Bobot {data.weight}%</span>
+                            <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+                                {componentLabel[key]} ·{' '}
+                                {data.evaluator ?? 'Belum ada penilai'}
+                            </p>
+                            <p className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                Bobot {data.weight}%
                             </p>
                         </div>
                     );
@@ -1824,7 +1993,7 @@ function AssessmentGrid({
                                                 max={100}
                                                 step="0.01"
                                                 inputMode="decimal"
-                                                className="tabular-nums"
+                                                className="h-9 tabular-nums"
                                                 value={
                                                     controller.form.data
                                                         .aspects[aspect.key]
@@ -1941,7 +2110,7 @@ function AssessmentGrid({
                         </div>
                     );
                 })}
-                <div className="border-t p-2.5 max-sm:hidden sm:p-3" />
+                <div className="border-t border-border/50 p-2.5 max-sm:hidden sm:p-3" />
                 {orderedKeys.map((key, index) => {
                     const data = row.components[key];
                     const controller = controllers[key];
@@ -1999,18 +2168,18 @@ function AssessmentGrid({
                                             form={controller.formId}
                                             size="sm"
                                             variant="outline"
-                                            className="flex-1"
+                                            className="h-8 flex-1 text-xs"
                                             disabled={
                                                 controller.form.processing
                                             }
                                         >
-                                            <Save className="mr-2 size-4" />{' '}
+                                            <FloppyDisk className="mr-1.5 size-3.5" />
                                             Draft
                                         </Button>
                                         <Button
                                             type="button"
                                             size="sm"
-                                            className="flex-1"
+                                            className="h-8 flex-1 text-xs"
                                             disabled={
                                                 controller.form.processing
                                             }
@@ -2326,24 +2495,29 @@ function WeightsForm({
     return (
         <form
             onSubmit={submit}
-            className="grid gap-3 rounded-xl border bg-background p-3.5 sm:p-4"
+            className="grid gap-3 rounded-lg bg-muted/30 px-3.5 py-3 sm:px-4"
         >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">Bobot penilaian</p>
+                <p className="text-xs font-semibold tracking-wide text-foreground">
+                    Bobot penilaian
+                </p>
                 <span
                     className={cn(
-                        'text-xs tabular-nums',
+                        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
                         totalWeight === 100
-                            ? 'text-muted-foreground'
-                            : 'font-medium text-destructive',
+                            ? 'bg-background/70 text-muted-foreground'
+                            : 'bg-destructive/10 text-destructive',
                     )}
                 >
                     Total {totalWeight}%
                 </span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <div className="grid gap-1.5">
-                    <Label htmlFor={`weight-lapangan-${row.placement_id}`}>
+            <div className="grid gap-2.5 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,7.5rem)_minmax(0,1fr)] sm:items-end">
+                <div className="grid gap-1">
+                    <Label
+                        htmlFor={`weight-lapangan-${row.placement_id}`}
+                        className="text-[11px] text-muted-foreground"
+                    >
                         Lapangan (%)
                     </Label>
                     <Input
@@ -2351,14 +2525,18 @@ function WeightsForm({
                         type="number"
                         min={0}
                         max={100}
+                        className="h-9 bg-background tabular-nums"
                         value={form.data.lapangan}
                         onChange={(event) =>
                             form.setData('lapangan', event.target.value)
                         }
                     />
                 </div>
-                <div className="grid gap-1.5">
-                    <Label htmlFor={`weight-sekolah-${row.placement_id}`}>
+                <div className="grid gap-1">
+                    <Label
+                        htmlFor={`weight-sekolah-${row.placement_id}`}
+                        className="text-[11px] text-muted-foreground"
+                    >
                         Sekolah (%)
                     </Label>
                     <Input
@@ -2366,6 +2544,7 @@ function WeightsForm({
                         type="number"
                         min={0}
                         max={100}
+                        className="h-9 bg-background tabular-nums"
                         value={form.data.sekolah}
                         onChange={(event) =>
                             form.setData('sekolah', event.target.value)
@@ -2375,32 +2554,36 @@ function WeightsForm({
                 <Button
                     type="submit"
                     variant="outline"
+                    size="sm"
+                    className="h-9 sm:justify-self-end"
                     disabled={form.processing}
                 >
                     Simpan bobot
                 </Button>
             </div>
-            <div className="border-t pt-3">
+            <div className="border-t border-border/50 pt-3">
                 {totalWeight === 100 ? (
-                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                            Simulasi
-                        </span>
-                        <span>
-                            {hasBothScores
-                                ? 'Dengan skor tersimpan siswa ini:'
-                                : 'Contoh skor Lapangan 80 dan Sekolah 90:'}
-                        </span>
-                        <span className="tabular-nums">
-                            {formatNumber.format(lapanganScore)} ×{' '}
-                            {lapanganWeight}% +{' '}
-                            {formatNumber.format(sekolahScore)} ×{' '}
-                            {sekolahWeight}% =
-                        </span>
-                        <span className="font-semibold text-foreground tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                Simulasi nilai akhir
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                {hasBothScores
+                                    ? 'Dengan skor tersimpan siswa ini:'
+                                    : 'Contoh skor Lapangan 80 dan Sekolah 90:'}
+                            </p>
+                            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                                {formatNumber.format(lapanganScore)} ×{' '}
+                                {lapanganWeight}% +{' '}
+                                {formatNumber.format(sekolahScore)} ×{' '}
+                                {sekolahWeight}% =
+                            </p>
+                        </div>
+                        <span className="rounded-md bg-primary/10 px-2.5 py-1 text-lg leading-none font-semibold text-primary tabular-nums">
                             {formatNumber.format(preview)}
                         </span>
-                    </p>
+                    </div>
                 ) : (
                     <p className="text-xs font-medium text-destructive">
                         Total bobot saat ini {totalWeight}% — harus 100% untuk

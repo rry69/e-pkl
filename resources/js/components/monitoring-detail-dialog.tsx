@@ -1,18 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshDouble, WarningCircle } from 'iconoir-react';
 import { StatusBadge } from '@/components/kokonutui/status-badge';
-import { KpiStatCell } from '@/components/kpi-stat-strip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -30,6 +21,11 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 type Student = {
@@ -331,89 +327,102 @@ export function MonitoringDetailDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 duration-300 sm:max-w-4xl lg:max-w-5xl">
                 {/* Header Modal */}
-                <div className="border-b px-5 py-4 pr-12 sm:px-6">
-                    <DialogHeader className="flex-row items-center gap-3.5 text-left">
-                        <span
-                            aria-hidden="true"
-                            className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary"
-                        >
-                            {initials(currentName)}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <DialogTitle className="truncate text-lg font-bold tracking-tight text-foreground">
-                                    {currentName}
-                                </DialogTitle>
-                                {activePayload && (
-                                    <StatusBadge
-                                        status={
-                                            placementStatusTone[
-                                                activePayload.placement.status
-                                            ] ?? 'inactive'
-                                        }
-                                        label={`Penempatan ${activePayload.placement.status}`}
-                                    />
-                                )}
-                            </div>
-                            <DialogDescription className="mt-2 flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                                {activePayload ? (
-                                    <>
-                                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-                                            NIS{' '}
-                                            {
-                                                activePayload.placement.student
-                                                    .nis
-                                            }
-                                        </span>
-                                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground">
-                                            {activePayload.placement.student
-                                                .classroom?.name ?? 'Kelas'}
-                                        </span>
-                                        <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground">
-                                            {activePayload.placement.student
-                                                .major?.name ?? 'Jurusan'}
-                                        </span>
-                                        <span className="inline-flex items-center rounded-md border border-border/80 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-2xs">
-                                            Rekap 30 hari s/d{' '}
-                                            {formatShortDate(date)}
-                                        </span>
-                                    </>
-                                ) : (
-                                    <span className="text-muted-foreground">
-                                        Memuat rincian rekap kehadiran 30 hari…
-                                    </span>
-                                )}
-                            </DialogDescription>
+                <DialogHeader className="flex-row items-center gap-3 border-b border-border/60 px-4 py-3 pr-11 text-left sm:px-5">
+                    <span
+                        aria-hidden="true"
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                    >
+                        {initials(currentName)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <DialogTitle className="truncate text-base font-semibold tracking-tight text-foreground">
+                                {currentName}
+                            </DialogTitle>
+                            {activePayload && (
+                                <StatusBadge
+                                    status={
+                                        placementStatusTone[
+                                            activePayload.placement.status
+                                        ] ?? 'inactive'
+                                    }
+                                    label={`Penempatan ${activePayload.placement.status}`}
+                                />
+                            )}
                         </div>
-                    </DialogHeader>
-                </div>
+                        <DialogDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            {activePayload ? (
+                                <>
+                                    <span className="font-mono">
+                                        NIS{' '}
+                                        {activePayload.placement.student.nis}
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-muted-foreground/40"
+                                    >
+                                        ·
+                                    </span>
+                                    <span>
+                                        {activePayload.placement.student
+                                            .classroom?.name ?? 'Kelas'}
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-muted-foreground/40"
+                                    >
+                                        ·
+                                    </span>
+                                    <span>
+                                        {activePayload.placement.student.major
+                                            ?.name ?? 'Jurusan'}
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-muted-foreground/40"
+                                    >
+                                        ·
+                                    </span>
+                                    <span>
+                                        Rekap 30 hari s/d{' '}
+                                        {formatShortDate(date)}
+                                    </span>
+                                </>
+                            ) : (
+                                <span>
+                                    Memuat rincian rekap kehadiran 30 hari…
+                                </span>
+                            )}
+                        </DialogDescription>
+                    </div>
+                </DialogHeader>
 
                 {/* Konten Scrollable */}
-                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
                     {loading && !activePayload && (
                         <div
                             aria-busy="true"
-                            className="space-y-5"
+                            className="space-y-4"
                             role="status"
                         >
                             <span className="sr-only">
                                 Memuat data rekap 30 hari…
                             </span>
-                            <div className="space-y-4 rounded-xl border p-5">
-                                <Skeleton className="h-5 w-48" />
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    <Skeleton className="h-14 w-full" />
-                                    <Skeleton className="h-14 w-full" />
-                                    <Skeleton className="h-14 w-full" />
-                                    <Skeleton className="h-14 w-full" />
+                            <div className="space-y-3 rounded-lg bg-muted/30 p-4">
+                                <Skeleton className="h-4 w-48" />
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                    <Skeleton className="h-12 w-full" />
+                                    <Skeleton className="h-12 w-full" />
+                                    <Skeleton className="h-12 w-full" />
+                                    <Skeleton className="h-12 w-full" />
                                 </div>
                             </div>
-                            <div className="space-y-3 rounded-xl border p-4">
-                                <Skeleton className="h-16 w-full" />
-                                <Skeleton className="h-2.5 w-full rounded-full" />
+                            <div className="space-y-3 rounded-lg bg-muted/30 p-4">
+                                <Skeleton className="h-14 w-full" />
+                                <Skeleton className="h-3 w-full rounded-full" />
                             </div>
-                            <div className="space-y-3 rounded-xl border p-5">
-                                <Skeleton className="h-6 w-52" />
+                            <div className="space-y-2.5">
+                                <Skeleton className="h-5 w-52" />
                                 <Skeleton className="h-44 w-full" />
                             </div>
                         </div>
@@ -421,7 +430,7 @@ export function MonitoringDetailDialog({
 
                     {failed && (
                         <Alert variant="destructive">
-                            <AlertCircle className="size-4" />
+                            <WarningCircle className="size-4" />
                             <AlertTitle>Gagal memuat rekap 30 hari</AlertTitle>
                             <AlertDescription className="mt-2 flex items-center gap-3">
                                 <span>
@@ -435,7 +444,7 @@ export function MonitoringDetailDialog({
                                     className="h-7 gap-1.5 text-xs"
                                     onClick={() => setRetry((r) => r + 1)}
                                 >
-                                    <RefreshCw className="size-3" />
+                                    <RefreshDouble className="size-3" />
                                     Coba lagi
                                 </Button>
                             </AlertDescription>
@@ -444,58 +453,58 @@ export function MonitoringDetailDialog({
 
                     {activePayload && (
                         <>
-                            {/* Rincian Penempatan PKL (Tanpa Icon, Minimalis) */}
-                            <div className="rounded-lg border bg-muted/20 p-4">
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border">
-                                    <div className="space-y-1 lg:pr-4">
-                                        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                            {/* Rincian Penempatan PKL */}
+                            <section className="rounded-lg bg-muted/30 px-3.5 py-3">
+                                <dl className="grid grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div className="min-w-0">
+                                        <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                                             Tempat Magang (DUDI)
-                                        </p>
-                                        <p className="text-sm font-semibold text-foreground">
+                                        </dt>
+                                        <dd className="mt-0.5 text-[13px] leading-snug font-semibold text-foreground">
                                             {activePayload.placement.place.name}
-                                        </p>
-                                        {activePayload.placement.place
-                                            .address && (
-                                            <p className="line-clamp-1 text-xs text-muted-foreground">
-                                                {
-                                                    activePayload.placement
-                                                        .place.address
-                                                }
-                                            </p>
-                                        )}
+                                            {activePayload.placement.place
+                                                .address && (
+                                                <span className="mt-0.5 block text-[11px] leading-snug font-normal text-muted-foreground">
+                                                    {
+                                                        activePayload.placement
+                                                            .place.address
+                                                    }
+                                                </span>
+                                            )}
+                                        </dd>
                                     </div>
 
-                                    <div className="space-y-1 lg:px-4">
-                                        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                    <div className="min-w-0">
+                                        <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                                             Guru Pembimbing
-                                        </p>
-                                        <p className="text-sm font-medium text-foreground">
+                                        </dt>
+                                        <dd className="mt-0.5 text-[13px] leading-snug font-medium text-foreground">
                                             {activePayload.placement.teacher
                                                 ?.name ?? '—'}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
+                                        </dd>
+                                        <dd className="text-[11px] leading-snug text-muted-foreground">
                                             Pembimbing Sekolah
-                                        </p>
+                                        </dd>
                                     </div>
 
-                                    <div className="space-y-1 lg:px-4">
-                                        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                    <div className="min-w-0">
+                                        <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                                             Pembimbing Lapangan
-                                        </p>
-                                        <p className="text-sm font-medium text-foreground">
+                                        </dt>
+                                        <dd className="mt-0.5 text-[13px] leading-snug font-medium text-foreground">
                                             {activePayload.placement.supervisor
                                                 ?.name ?? '—'}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
+                                        </dd>
+                                        <dd className="text-[11px] leading-snug text-muted-foreground">
                                             Mentor Industri
-                                        </p>
+                                        </dd>
                                     </div>
 
-                                    <div className="space-y-1 lg:pl-4">
-                                        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                    <div className="min-w-0">
+                                        <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                                             Periode PKL
-                                        </p>
-                                        <p className="text-sm font-medium text-foreground tabular-nums">
+                                        </dt>
+                                        <dd className="mt-0.5 text-[13px] leading-snug font-medium text-foreground tabular-nums">
                                             {formatPeriodDate(
                                                 activePayload.placement
                                                     .start_date,
@@ -505,36 +514,63 @@ export function MonitoringDetailDialog({
                                                 activePayload.placement
                                                     .end_date,
                                             )}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
+                                        </dd>
+                                        <dd className="text-[11px] leading-snug text-muted-foreground">
                                             Masa penempatan siswa
-                                        </p>
+                                        </dd>
                                     </div>
-                                </div>
-                            </div>
+                                </dl>
+                            </section>
 
-                            {/* KPI Stat Strip 30 Hari */}
-                            <Card className="gap-0 overflow-hidden py-0 shadow-none">
-                                <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 xl:grid-cols-6">
+                            {/* Statistik & Komposisi Kehadiran 30 Hari */}
+                            <section className="rounded-lg bg-muted/30 px-3.5 py-3">
+                                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
                                     {summaryCards.map((item) => (
-                                        <KpiStatCell
+                                        <div
                                             key={item.label}
-                                            label={item.label}
-                                            value={item.value}
-                                            note={item.note}
-                                            valueClass={item.valueClass}
-                                            tip={item.tip}
-                                        />
+                                            className="min-w-0"
+                                        >
+                                            <dt className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <span
+                                                            tabIndex={0}
+                                                            className="cursor-help"
+                                                        >
+                                                            {item.label}
+                                                        </span>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent side="top">
+                                                        <span className="block max-w-xs">
+                                                            {item.tip}
+                                                        </span>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </dt>
+                                            <dd className="mt-1">
+                                                <span
+                                                    className={cn(
+                                                        'block text-lg leading-none font-semibold tracking-tight tabular-nums',
+                                                        item.valueClass,
+                                                    )}
+                                                >
+                                                    {item.value}
+                                                </span>
+                                                <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
+                                                    {item.note}
+                                                </span>
+                                            </dd>
+                                        </div>
                                     ))}
                                 </dl>
 
-                                <div className="space-y-3 border-t p-3 sm:p-4">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-xs font-medium text-muted-foreground">
+                                <div className="mt-3 border-t border-border/60 pt-3">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                        <p className="text-[11px] font-medium text-muted-foreground">
                                             Komposisi kehadiran 30 hari
                                             pengamatan
                                         </p>
-                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                        <span className="text-[11px] text-muted-foreground tabular-nums">
                                             Akumulasi s/d {formatLongDate(date)}
                                         </span>
                                     </div>
@@ -543,7 +579,7 @@ export function MonitoringDetailDialog({
                                         aria-label={compositionItems
                                             .map((c) => `${c.label} ${c.value}`)
                                             .join(', ')}
-                                        className="flex h-2.5 gap-px overflow-hidden rounded-full bg-muted"
+                                        className="mt-2 flex h-3 gap-px overflow-hidden rounded-full bg-muted"
                                     >
                                         {compositionItems.map((c, i) =>
                                             c.value > 0 ? (
@@ -557,221 +593,338 @@ export function MonitoringDetailDialog({
                                             ) : null,
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
+                                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                        {compositionItems.map((c) => (
+                                            <span
+                                                key={c.label}
+                                                className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={cn(
+                                                        'size-2 shrink-0 rounded-full',
+                                                        c.bar,
+                                                    )}
+                                                />
+                                                <span>{c.label}</span>
+                                                <span className="font-medium text-foreground tabular-nums">
+                                                    {c.value}
+                                                </span>
+                                            </span>
+                                        ))}
+                                    </div>
+                                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                                         Hari libur dan akhir pekan dikecualikan
                                         dari perhitungan persentase tingkat
                                         kehadiran siswa.
                                     </p>
                                 </div>
-                            </Card>
+                            </section>
 
                             {/* Tabel Histori Kehadiran Harian */}
-                            <Card className="gap-0 pb-0 shadow-none">
-                                <CardHeader className="px-4 pt-4 sm:px-5">
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                        <div>
-                                            <CardTitle className="text-base sm:text-lg">
-                                                Histori Kehadiran Harian
-                                            </CardTitle>
-                                            <CardDescription className="mt-1">
-                                                Rincian status presensi dan jam
-                                                masuk/pulang dalam 30 hari
-                                                jendela pengamatan.
-                                            </CardDescription>
-                                        </div>
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            Total {activePayload.days.length}{' '}
-                                            hari
-                                        </span>
+                            <section>
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-0.5">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-foreground">
+                                            Histori Kehadiran Harian
+                                        </h3>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                            Rincian status presensi dan jam
+                                            masuk/pulang dalam 30 hari jendela
+                                            pengamatan.
+                                        </p>
                                     </div>
-                                </CardHeader>
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                        Total {activePayload.days.length} hari
+                                    </span>
+                                </div>
 
-                                <CardContent className="px-0">
-                                    <div className="overflow-x-auto border-t">
-                                        <Table className="max-md:block md:min-w-[680px]">
-                                            <caption className="sr-only">
-                                                Tabel histori presensi harian
-                                                siswa PKL
-                                            </caption>
-                                            <TableHeader className="bg-muted/40 max-md:hidden">
-                                                <TableRow className="hover:bg-transparent">
-                                                    <TableHead className="h-9 pr-3 pl-4 text-xs font-semibold sm:pl-5">
-                                                        Tanggal
-                                                    </TableHead>
-                                                    <TableHead className="h-9 px-3 text-xs font-semibold">
-                                                        Status kehadiran
-                                                    </TableHead>
-                                                    <TableHead className="h-9 px-3 text-xs font-semibold">
-                                                        <span className="inline-flex items-center gap-1">
-                                                            Jam presensi
-                                                            <span className="font-normal text-muted-foreground/70">
-                                                                (masuk → pulang)
-                                                            </span>
+                                <div className="mt-2 hidden md:block">
+                                    <Table className="md:min-w-[640px]">
+                                        <caption className="sr-only">
+                                            Tabel histori presensi harian siswa
+                                            PKL
+                                        </caption>
+                                        <TableHeader className="bg-muted/30">
+                                            <TableRow className="border-b border-border/60 hover:bg-transparent">
+                                                <TableHead className="h-8 pr-3 pl-3 text-[11px] font-semibold">
+                                                    Tanggal
+                                                </TableHead>
+                                                <TableHead className="h-8 px-3 text-[11px] font-semibold">
+                                                    Status kehadiran
+                                                </TableHead>
+                                                <TableHead className="h-8 px-3 text-[11px] font-semibold">
+                                                    <span className="inline-flex items-center gap-1">
+                                                        Jam presensi
+                                                        <span className="font-normal text-muted-foreground/70">
+                                                            (masuk → pulang)
                                                         </span>
-                                                    </TableHead>
-                                                    <TableHead className="h-9 pr-4 pl-3 text-xs font-semibold sm:pr-5">
-                                                        Catatan / keterangan
-                                                    </TableHead>
+                                                    </span>
+                                                </TableHead>
+                                                <TableHead className="h-8 pr-3 pl-3 text-[11px] font-semibold">
+                                                    Catatan / keterangan
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {activePayload.days.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={4}
+                                                        className="py-8 text-center text-xs text-muted-foreground"
+                                                    >
+                                                        Tidak ada data kehadiran
+                                                        untuk periode ini.
+                                                    </TableCell>
                                                 </TableRow>
-                                            </TableHeader>
-                                            <TableBody className="max-md:block">
-                                                {activePayload.days.length ===
-                                                0 ? (
-                                                    <TableRow className="max-md:block">
-                                                        <TableCell
-                                                            colSpan={4}
-                                                            className="py-10 text-center text-sm text-muted-foreground max-md:block"
+                                            ) : (
+                                                activePayload.days.map((d) => {
+                                                    const {
+                                                        day,
+                                                        dateFormatted,
+                                                        isWeekend,
+                                                    } = formatDayAndDate(
+                                                        d.date,
+                                                    );
+                                                    const isCurrentDate =
+                                                        d.date === date;
+
+                                                    return (
+                                                        <TableRow
+                                                            key={d.date}
+                                                            className={cn(
+                                                                'border-b border-border/50 hover:bg-muted/30',
+                                                                isCurrentDate &&
+                                                                    'bg-primary/[0.03] dark:bg-primary/[0.05]',
+                                                            )}
                                                         >
-                                                            Tidak ada data
-                                                            kehadiran untuk
-                                                            periode ini.
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ) : (
-                                                    activePayload.days.map(
-                                                        (d) => {
-                                                            const {
-                                                                day,
-                                                                dateFormatted,
-                                                                isWeekend,
-                                                            } =
-                                                                formatDayAndDate(
-                                                                    d.date,
-                                                                );
-                                                            const isCurrentDate =
-                                                                d.date === date;
-
-                                                            return (
-                                                                <TableRow
-                                                                    key={d.date}
-                                                                    className={cn(
-                                                                        'hover:bg-muted/40 max-md:block max-md:border-b max-md:border-border max-md:px-4 max-md:py-3',
-                                                                        isCurrentDate &&
-                                                                            'bg-primary/[0.03] dark:bg-primary/[0.05]',
-                                                                        isWeekend &&
-                                                                            'opacity-80',
-                                                                    )}
-                                                                >
-                                                                    <TableCell className="py-2.5 pr-3 pl-4 text-sm tabular-nums max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal sm:pl-5">
-                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
-                                                                            Tanggal
-                                                                        </span>
-                                                                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                                                            <Badge
-                                                                                variant="outline"
-                                                                                className={cn(
-                                                                                    'w-11 justify-center text-[10px] font-semibold uppercase',
-                                                                                    isWeekend
-                                                                                        ? 'border-muted-foreground/30 text-muted-foreground'
-                                                                                        : 'border-primary/20 bg-primary/5 text-primary',
-                                                                                )}
-                                                                            >
-                                                                                {
-                                                                                    day
-                                                                                }
-                                                                            </Badge>
-                                                                            <span className="font-medium">
-                                                                                {
-                                                                                    dateFormatted
-                                                                                }
-                                                                            </span>
-                                                                            {isCurrentDate && (
-                                                                                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                                                                                    Dipilih
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                    </TableCell>
-
-                                                                    <TableCell className="px-3 py-2.5 max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal">
-                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
-                                                                            Status
-                                                                        </span>
-                                                                        <div className="min-w-0">
-                                                                            <StatusBadge
-                                                                                status={
-                                                                                    toneByStatus[
-                                                                                        d
-                                                                                            .status
-                                                                                    ] ??
-                                                                                    'inactive'
-                                                                                }
-                                                                                label={
-                                                                                    d.status_label
-                                                                                }
+                                                            <TableCell className="py-2 pr-3 pl-3 text-[13px] tabular-nums">
+                                                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                                    <span
+                                                                        className={cn(
+                                                                            'w-7 shrink-0 text-[11px] font-semibold tracking-wide uppercase',
+                                                                            isWeekend
+                                                                                ? 'text-muted-foreground/60'
+                                                                                : 'text-muted-foreground',
+                                                                        )}
+                                                                    >
+                                                                        {day}
+                                                                    </span>
+                                                                    <span className="font-medium text-foreground">
+                                                                        {
+                                                                            dateFormatted
+                                                                        }
+                                                                    </span>
+                                                                    {isCurrentDate && (
+                                                                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+                                                                            <span
+                                                                                aria-hidden="true"
+                                                                                className="size-1.5 rounded-full bg-primary"
                                                                             />
-                                                                        </div>
-                                                                    </TableCell>
-
-                                                                    <TableCell className="px-3 py-2.5 text-sm tabular-nums max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal">
-                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
-                                                                            Jam
+                                                                            Dipilih
                                                                         </span>
-                                                                        <div className="min-w-0">
-                                                                            {d.check_in_at ||
-                                                                            d.check_out_at ? (
-                                                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                                                    <span className="font-medium">
-                                                                                        {d.check_in_at ??
-                                                                                            '–'}
-                                                                                    </span>
-                                                                                    <ArrowRight
-                                                                                        className="size-3 shrink-0 text-muted-foreground/50"
-                                                                                        aria-hidden="true"
-                                                                                    />
-                                                                                    <span className="font-medium">
-                                                                                        {d.check_out_at ??
-                                                                                            '–'}
-                                                                                    </span>
-                                                                                </div>
-                                                                            ) : (
-                                                                                <span className="text-muted-foreground">
-                                                                                    —
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                    </TableCell>
+                                                                    )}
+                                                                </div>
+                                                            </TableCell>
 
-                                                                    <TableCell className="py-2.5 pr-4 pl-3 text-xs text-muted-foreground max-md:grid max-md:grid-cols-[4rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:px-0 max-md:py-1 max-md:whitespace-normal sm:pr-5">
-                                                                        <span className="text-xs font-medium text-muted-foreground md:hidden">
-                                                                            Catatan
+                                                            <TableCell className="px-3 py-2">
+                                                                <div className="min-w-0">
+                                                                    <StatusBadge
+                                                                        status={
+                                                                            toneByStatus[
+                                                                                d
+                                                                                    .status
+                                                                            ] ??
+                                                                            'inactive'
+                                                                        }
+                                                                        label={
+                                                                            d.status_label
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                            </TableCell>
+
+                                                            <TableCell className="px-3 py-2 text-[13px] tabular-nums">
+                                                                <div className="min-w-0">
+                                                                    {d.check_in_at ||
+                                                                    d.check_out_at ? (
+                                                                        <span className="inline-flex flex-wrap items-center gap-1">
+                                                                            <span className="font-medium text-foreground">
+                                                                                {d.check_in_at ??
+                                                                                    '–'}
+                                                                            </span>
+                                                                            <ArrowRight
+                                                                                className="size-3 shrink-0 text-muted-foreground/60"
+                                                                                aria-hidden="true"
+                                                                            />
+                                                                            <span className="font-medium text-foreground">
+                                                                                {d.check_out_at ??
+                                                                                    '–'}
+                                                                            </span>
                                                                         </span>
-                                                                        <div className="min-w-0">
-                                                                            {d.note ? (
-                                                                                <span className="text-foreground/90">
-                                                                                    {
-                                                                                        d.note
-                                                                                    }
-                                                                                </span>
-                                                                            ) : d.status ===
-                                                                              'libur' ? (
-                                                                                <span className="text-muted-foreground/60 italic">
-                                                                                    Hari
-                                                                                    libur
-                                                                                </span>
-                                                                            ) : (
-                                                                                <span>
-                                                                                    —
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            );
-                                                        },
-                                                    )
-                                                )}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                </CardContent>
-                            </Card>
+                                                                    ) : (
+                                                                        <span className="text-muted-foreground">
+                                                                            —
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </TableCell>
+
+                                                            <TableCell className="py-2 pr-3 pl-3 text-[11px] leading-snug text-muted-foreground">
+                                                                <div className="min-w-0">
+                                                                    {d.note ? (
+                                                                        <span className="text-foreground/80">
+                                                                            {
+                                                                                d.note
+                                                                            }
+                                                                        </span>
+                                                                    ) : d.status ===
+                                                                      'libur' ? (
+                                                                        <span className="text-muted-foreground/60 italic">
+                                                                            Hari
+                                                                            libur
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span>
+                                                                            —
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+
+                                <ul className="mt-2 grid gap-2 md:hidden">
+                                    {activePayload.days.length === 0 ? (
+                                        <li className="rounded-xl border border-border/60 bg-card p-3.5 text-center text-xs text-muted-foreground">
+                                            Tidak ada data kehadiran untuk
+                                            periode ini.
+                                        </li>
+                                    ) : (
+                                        activePayload.days.map((d) => {
+                                            const {
+                                                day,
+                                                dateFormatted,
+                                                isWeekend,
+                                            } = formatDayAndDate(d.date);
+                                            const isCurrentDate =
+                                                d.date === date;
+
+                                            return (
+                                                <li
+                                                    key={d.date}
+                                                    className={cn(
+                                                        'rounded-xl border border-border/60 bg-card p-3.5',
+                                                        isCurrentDate &&
+                                                            'border-primary/30 bg-primary/[0.03] dark:bg-primary/[0.05]',
+                                                    )}
+                                                >
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                            <span
+                                                                className={cn(
+                                                                    'w-7 shrink-0 text-[11px] font-semibold tracking-wide uppercase',
+                                                                    isWeekend
+                                                                        ? 'text-muted-foreground/60'
+                                                                        : 'text-muted-foreground',
+                                                                )}
+                                                            >
+                                                                {day}
+                                                            </span>
+                                                            <span className="text-sm font-medium text-foreground">
+                                                                {dateFormatted}
+                                                            </span>
+                                                            {isCurrentDate && (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        className="size-1.5 rounded-full bg-primary"
+                                                                    />
+                                                                    Dipilih
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <StatusBadge
+                                                            status={
+                                                                toneByStatus[
+                                                                    d.status
+                                                                ] ?? 'inactive'
+                                                            }
+                                                            label={
+                                                                d.status_label
+                                                            }
+                                                            showDot={false}
+                                                        />
+                                                    </div>
+                                                    <dl className="mt-2.5 grid gap-2">
+                                                        <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                            <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                                Jam presensi
+                                                            </dt>
+                                                            <dd className="mt-0.5 text-xs tabular-nums">
+                                                                {d.check_in_at ||
+                                                                d.check_out_at ? (
+                                                                    <span className="inline-flex flex-wrap items-center gap-1">
+                                                                        <span className="font-medium text-foreground">
+                                                                            {d.check_in_at ??
+                                                                                '–'}
+                                                                        </span>
+                                                                        <ArrowRight
+                                                                            className="size-3 shrink-0 text-muted-foreground/60"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                        <span className="font-medium text-foreground">
+                                                                            {d.check_out_at ??
+                                                                                '–'}
+                                                                        </span>
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-muted/30 p-2.5">
+                                                            <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                                                Catatan
+                                                            </dt>
+                                                            <dd className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                                                {d.note ? (
+                                                                    <span className="text-foreground/80">
+                                                                        {d.note}
+                                                                    </span>
+                                                                ) : d.status ===
+                                                                  'libur' ? (
+                                                                    <span className="text-muted-foreground/60 italic">
+                                                                        Hari
+                                                                        libur
+                                                                    </span>
+                                                                ) : (
+                                                                    <span>
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </dd>
+                                                        </div>
+                                                    </dl>
+                                                </li>
+                                            );
+                                        })
+                                    )}
+                                </ul>
+                            </section>
                         </>
                     )}
                 </div>
 
                 {/* Footer Modal */}
-                <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t bg-muted/20 px-5 py-3 sm:px-6">
+                <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-4 py-2.5 sm:px-5">
                     {(activePayload?.canDecide ?? canDecide) && (
                         <Button
                             asChild

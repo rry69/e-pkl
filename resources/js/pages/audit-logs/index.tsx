@@ -695,244 +695,231 @@ export default function AuditLogsIndex({
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:hidden">
-                                {auditLogs.data.map((log) => {
-                                    const entityLabel =
-                                        entityLabels[log.entity_type] ??
-                                        log.entity_type;
-                                    const dateStr = log.created_at.slice(0, 10);
-                                    const timeStr = log.created_at.slice(
-                                        11,
-                                        16,
-                                    );
-
-                                    return (
-                                        <li
-                                            key={log.id}
-                                            className="min-w-0 rounded-lg bg-muted p-3"
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        {renderActionBadge(
-                                                            log.action,
-                                                        )}
-                                                        <span className="text-xs font-medium break-words text-foreground">
-                                                            {entityLabel}
-                                                            {log.entity_id
-                                                                ? ` #${log.entity_id}`
-                                                                : ''}
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                                                        <UserAvatar
-                                                            user={{
-                                                                name:
-                                                                    log.user
-                                                                        ?.name ??
-                                                                    'Sistem',
-                                                            }}
-                                                            photoOnly
-                                                            className="size-5 shrink-0 text-[10px]"
-                                                        />
-                                                        <span className="min-w-0 font-medium break-words text-foreground">
-                                                            {log.user?.name ??
-                                                                'Sistem'}
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                                                        <span className="tabular-nums">
-                                                            <span className="font-medium text-foreground">
-                                                                {dateStr}
-                                                            </span>{' '}
-                                                            · {timeStr}
-                                                        </span>
-                                                        {log.ip_address && (
-                                                            <span className="font-mono break-all">
-                                                                {log.ip_address}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                {renderDetailButton(log)}
-                                            </div>
-                                            {log.reason && (
-                                                <p className="mt-2 text-xs leading-relaxed break-words text-foreground">
-                                                    <span className="font-medium text-muted-foreground">
-                                                        Catatan:{' '}
-                                                    </span>
-                                                    {log.reason}
-                                                </p>
-                                            )}
-                                            <div
-                                                className={cn(
-                                                    'flex flex-wrap items-center gap-1',
-                                                    log.reason
-                                                        ? 'mt-1.5'
-                                                        : 'mt-2',
-                                                )}
-                                            >
-                                                {renderChangeDiff(log)}
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
                         </>
                     )}
-
-                    {auditLogs.last_page > 1 && (
-                        <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-3 sm:px-4 sm:pb-4">
-                            <p
-                                className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
-                                aria-live="polite"
-                            >
-                                Halaman{' '}
-                                <span className="font-medium text-foreground">
-                                    {auditLogs.current_page}
-                                </span>{' '}
-                                dari {auditLogs.last_page}
-                                <span className="hidden sm:inline">
-                                    {' '}
-                                    · {auditLogs.total} catatan
-                                </span>
-                                <span className="sr-only sm:hidden">
-                                    , {auditLogs.total} catatan
-                                </span>
-                            </p>
-                            <Pagination
-                                aria-label="Navigasi halaman log aktivitas"
-                                className="mx-0 w-auto shrink-0 justify-end"
-                            >
-                                <PaginationContent className="flex-nowrap gap-1">
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman sebelumnya"
-                                            aria-disabled={
-                                                !auditLogs.links[0]?.url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !auditLogs.links[0]?.url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                if (auditLogs.links[0]?.url) {
-                                                    router.get(
-                                                        auditLogs.links[0].url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'auditLogs',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                    {auditLogs.links
-                                        .slice(1, -1)
-                                        .map((link, idx) => {
-                                            const label = link.label
-                                                .replace(/<[^>]*>/g, '')
-                                                .trim();
-                                            return label.includes('...') ||
-                                                label.includes('…') ? (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationEllipsis className="size-8" />
-                                                </PaginationItem>
-                                            ) : (
-                                                <PaginationItem
-                                                    key={idx}
-                                                    className="hidden sm:block"
-                                                >
-                                                    <PaginationLink
-                                                        href="#"
-                                                        isActive={link.active}
-                                                        aria-label={`Halaman ${label}`}
-                                                        className="size-8 tabular-nums"
-                                                        onClick={(event) => {
-                                                            event.preventDefault();
-                                                            if (
-                                                                link.url &&
-                                                                !link.active
-                                                            ) {
-                                                                router.get(
-                                                                    link.url,
-                                                                    {},
-                                                                    {
-                                                                        preserveState: true,
-                                                                        only: [
-                                                                            'auditLogs',
-                                                                            'filters',
-                                                                        ],
-                                                                    },
-                                                                );
-                                                            }
-                                                        }}
-                                                    >
-                                                        {label}
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            );
-                                        })}
-                                    <PaginationItem>
-                                        <PaginationLink
-                                            href="#"
-                                            aria-label="Halaman berikutnya"
-                                            aria-disabled={
-                                                !auditLogs.links[
-                                                    auditLogs.links.length - 1
-                                                ]?.url
-                                            }
-                                            className={cn(
-                                                'size-8',
-                                                !auditLogs.links[
-                                                    auditLogs.links.length - 1
-                                                ]?.url &&
-                                                    'pointer-events-none opacity-50',
-                                            )}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                const lastLink =
-                                                    auditLogs.links[
-                                                        auditLogs.links.length -
-                                                            1
-                                                    ];
-                                                if (lastLink?.url) {
-                                                    router.get(
-                                                        lastLink.url,
-                                                        {},
-                                                        {
-                                                            preserveState: true,
-                                                            only: [
-                                                                'auditLogs',
-                                                                'filters',
-                                                            ],
-                                                        },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <ChevronRight aria-hidden="true" />
-                                        </PaginationLink>
-                                    </PaginationItem>
-                                </PaginationContent>
-                            </Pagination>
-                        </div>
-                    )}
                 </Card>
+
+                <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+                    {auditLogs.data.map((log) => {
+                        const entityLabel =
+                            entityLabels[log.entity_type] ?? log.entity_type;
+                        const dateStr = log.created_at.slice(0, 10);
+                        const timeStr = log.created_at.slice(11, 16);
+
+                        return (
+                            <li
+                                key={log.id}
+                                className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {renderActionBadge(log.action)}
+                                            <span className="text-xs font-medium break-words text-foreground">
+                                                {entityLabel}
+                                                {log.entity_id
+                                                    ? ` #${log.entity_id}`
+                                                    : ''}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+                                            <UserAvatar
+                                                user={{
+                                                    name:
+                                                        log.user?.name ??
+                                                        'Sistem',
+                                                }}
+                                                photoOnly
+                                                className="size-5 shrink-0 text-[10px]"
+                                            />
+                                            <span className="min-w-0 font-medium break-words text-foreground">
+                                                {log.user?.name ?? 'Sistem'}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                                            <span className="tabular-nums">
+                                                <span className="font-medium text-foreground">
+                                                    {dateStr}
+                                                </span>{' '}
+                                                · {timeStr}
+                                            </span>
+                                            {log.ip_address && (
+                                                <span className="font-mono break-all">
+                                                    {log.ip_address}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {renderDetailButton(log)}
+                                </div>
+                                {log.reason && (
+                                    <p className="mt-2 text-xs leading-relaxed break-words text-foreground">
+                                        <span className="font-medium text-muted-foreground">
+                                            Catatan:{' '}
+                                        </span>
+                                        {log.reason}
+                                    </p>
+                                )}
+                                <div
+                                    className={cn(
+                                        'flex flex-wrap items-center gap-1',
+                                        log.reason ? 'mt-1.5' : 'mt-2',
+                                    )}
+                                >
+                                    {renderChangeDiff(log)}
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                {auditLogs.last_page > 1 && (
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                        <p
+                            className="min-w-0 text-[11px] text-muted-foreground tabular-nums sm:text-xs"
+                            aria-live="polite"
+                        >
+                            Halaman{' '}
+                            <span className="font-medium text-foreground">
+                                {auditLogs.current_page}
+                            </span>{' '}
+                            dari {auditLogs.last_page}
+                            <span className="hidden sm:inline">
+                                {' '}
+                                · {auditLogs.total} catatan
+                            </span>
+                            <span className="sr-only sm:hidden">
+                                , {auditLogs.total} catatan
+                            </span>
+                        </p>
+                        <Pagination
+                            aria-label="Navigasi halaman log aktivitas"
+                            className="mx-0 w-auto shrink-0 justify-end"
+                        >
+                            <PaginationContent className="flex-nowrap gap-1">
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman sebelumnya"
+                                        aria-disabled={!auditLogs.links[0]?.url}
+                                        className={cn(
+                                            'size-8',
+                                            !auditLogs.links[0]?.url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            if (auditLogs.links[0]?.url) {
+                                                router.get(
+                                                    auditLogs.links[0].url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'auditLogs',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronLeft aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                                {auditLogs.links
+                                    .slice(1, -1)
+                                    .map((link, idx) => {
+                                        const label = link.label
+                                            .replace(/<[^>]*>/g, '')
+                                            .trim();
+                                        return label.includes('...') ||
+                                            label.includes('…') ? (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationEllipsis className="size-8" />
+                                            </PaginationItem>
+                                        ) : (
+                                            <PaginationItem
+                                                key={idx}
+                                                className="hidden sm:block"
+                                            >
+                                                <PaginationLink
+                                                    href="#"
+                                                    isActive={link.active}
+                                                    aria-label={`Halaman ${label}`}
+                                                    className="size-8 tabular-nums"
+                                                    onClick={(event) => {
+                                                        event.preventDefault();
+                                                        if (
+                                                            link.url &&
+                                                            !link.active
+                                                        ) {
+                                                            router.get(
+                                                                link.url,
+                                                                {},
+                                                                {
+                                                                    preserveState: true,
+                                                                    only: [
+                                                                        'auditLogs',
+                                                                        'filters',
+                                                                    ],
+                                                                },
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    {label}
+                                                </PaginationLink>
+                                            </PaginationItem>
+                                        );
+                                    })}
+                                <PaginationItem>
+                                    <PaginationLink
+                                        href="#"
+                                        aria-label="Halaman berikutnya"
+                                        aria-disabled={
+                                            !auditLogs.links[
+                                                auditLogs.links.length - 1
+                                            ]?.url
+                                        }
+                                        className={cn(
+                                            'size-8',
+                                            !auditLogs.links[
+                                                auditLogs.links.length - 1
+                                            ]?.url &&
+                                                'pointer-events-none opacity-50',
+                                        )}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            const lastLink =
+                                                auditLogs.links[
+                                                    auditLogs.links.length - 1
+                                                ];
+                                            if (lastLink?.url) {
+                                                router.get(
+                                                    lastLink.url,
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        only: [
+                                                            'auditLogs',
+                                                            'filters',
+                                                        ],
+                                                    },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <ChevronRight aria-hidden="true" />
+                                    </PaginationLink>
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </div>
 
             <Dialog
