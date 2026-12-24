@@ -13,6 +13,8 @@
 <p align="center">
   <a href="README.en.md"><strong>English</strong></a>
   &nbsp;·&nbsp;
+  <a href="docs/DOKUMENTASI-LENGKAP.md"><strong>Dokumentasi Lengkap</strong></a>
+  &nbsp;·&nbsp;
   <a href="docs/PRD-e-PKL.md">PRD</a>
   &nbsp;·&nbsp;
   <a href="docs/PERMISSIONS.md">Katalog Permission</a>
@@ -236,10 +238,12 @@ tests/              # Feature & unit test
 
 ## Dokumentasi
 
+- [Dokumentasi Lengkap Sistem](docs/DOKUMENTASI-LENGKAP.md) — panduan komprehensif arsitektur, 52 migrasi database, katalog 37 permission, fungsionalitas end-to-end, formula kalkulasi (Haversine & metrik), seeder, dan deployment
 - [PRD e-PKL](docs/PRD-e-PKL.md) — kebutuhan produk dan ruang lingkup
 - [Katalog Permission](docs/PERMISSIONS.md) — daftar permission per peran
 - [Panduan Pengujian](docs/PANDUAN-PENGUJIAN.md) — skenario pengujian alur autentikasi dan hak akses
 - [Kontrak Template Dokumen](docs/superpowers/specs/2026-12-05-document-template-contract.md) — format dokumen PDF
+- [Runbook Staging Deployment](docs/staging-deployment.md) — panduan hosting tanpa Redis
 
 ---
 

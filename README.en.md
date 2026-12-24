@@ -13,6 +13,8 @@
 <p align="center">
   <a href="README.md"><strong>Bahasa Indonesia</strong></a>
   &nbsp;·&nbsp;
+  <a href="docs/DOKUMENTASI-LENGKAP.md"><strong>Complete Documentation</strong></a>
+  &nbsp;·&nbsp;
   <a href="docs/PRD-e-PKL.md">PRD</a>
   &nbsp;·&nbsp;
   <a href="docs/PERMISSIONS.md">Permission Catalog</a>
@@ -236,10 +238,12 @@ tests/              # Feature & unit tests
 
 ## Documentation
 
+- [Complete System Documentation](docs/DOKUMENTASI-LENGKAP.md) — comprehensive guide covering architecture, 52 database migrations, 37 permissions catalog, end-to-end features, calculation formulas (Haversine & attendance metrics), seeders, and deployment runbooks (in Indonesian)
 - [e-PKL PRD](docs/PRD-e-PKL.md) — product requirements and scope (in Indonesian)
 - [Permission Catalog](docs/PERMISSIONS.md) — permission list per role
 - [Testing Guide](docs/PANDUAN-PENGUJIAN.md) — test scenarios for authentication and access control
 - [Document Template Contract](docs/superpowers/specs/2026-12-05-document-template-contract.md) — PDF document format
+- [Staging Deployment Runbook](docs/staging-deployment.md) — guide for hosting without Redis
 
 ---
 
